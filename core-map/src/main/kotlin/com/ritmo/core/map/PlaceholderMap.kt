@@ -1,29 +1,48 @@
 package com.ritmo.core.map
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.ritmo.core.model.Hazard
 import com.ritmo.core.theme.RitmoTheme
-import com.ritmo.core.theme.tokens.MapPalette
+import com.ritmo.core.theme.slots.MapMarkerParams
+import com.ritmo.core.theme.slots.VehicleParams
+import kotlin.math.roundToInt
 
 /** What the placeholder map shows. */
 enum class PlaceholderScene { City, Motorway }
 
 /**
- * Stylised map drawn in the theme's map palette. Stands in for the MapLibre map until phase 2,
- * so screens, themes and screenshot tests can be built now. Draws in a 1000 x 1000 world that is
- * scaled to fill the available space.
+ * Where the own vehicle sits on screen, as fractions of the map size. The map is shifted so that the
+ * vehicle's world position lands here.
+ */
+data class MapAnchor(val x: Float = 0.5f, val y: Float = 0.744f)
+
+/**
+ * Stylised map drawn with the theme's map palette and decoration style. Stands in for the MapLibre map until
+ * phase 2. The city scene is the composition of the designs in the ontwerpen folder (390 x 844), so screenshots
+ * can be compared with them one to one.
  */
 @Composable
 fun PlaceholderMap(
@@ -31,114 +50,262 @@ fun PlaceholderMap(
     scene: PlaceholderScene = PlaceholderScene.City,
     showRoute: Boolean = false,
     showTraffic: Boolean = false,
+    hazard: Hazard? = null,
+    showVehicle: Boolean = true,
+    anchor: MapAnchor = MapAnchor(),
     zoom: Float = 1f,
 ) {
-    val palette = RitmoTheme.map
-    Canvas(modifier.semantics { contentDescription = "Kaart" }) {
-        drawRect(palette.land)
-        val s = minOf(size.width, size.height) / WORLD * 1.4f * zoom
-        withTransform({
-            translate(size.width / 2, size.height / 2)
-            scale(s, s, pivot = Offset.Zero)
-            translate(-WORLD / 2, -WORLD / 2)
-        }) {
-            when (scene) {
-                PlaceholderScene.City -> drawCity(palette, showRoute, showTraffic)
-                PlaceholderScene.Motorway -> drawMotorway(palette, showRoute, showTraffic)
+    val theme = RitmoTheme.current
+    val measurer = rememberTextMeasurer()
+    val labelStyle = theme.typography.caption.copy(fontSize = 11.sp, lineHeight = 13.sp)
+    val shieldStyle = theme.typography.label.copy(fontSize = 12.sp, lineHeight = 14.sp)
+    val world = if (scene == PlaceholderScene.City) CityWorld else MotorwayWorld
+    BoxWithConstraints(modifier.semantics { contentDescription = "Kaart" }) {
+        val density = LocalDensity.current
+        val w = with(density) { maxWidth.toPx() }
+        val h = with(density) { maxHeight.toPx() }
+        // Portrait: the design width fills the screen. Landscape: zoom in like ontwerpen/LiggendKlassiek.
+        val unit = with(density) { 1.dp.toPx() }
+        val scale = (if (w <= h) w / WORLD_WIDTH else unit * 1.05f) * zoom
+        val origin = Offset(anchor.x * w - world.vehicle.x * scale, anchor.y * h - world.vehicle.y * scale)
+        Canvas(Modifier.fillMaxSize()) {
+            drawRect(theme.map.land)
+            val painter = MapPainter(this, theme.map, theme.spec.mapDecor, theme.variant.extras, scale, origin, size)
+            withTransform({
+                translate(origin.x, origin.y)
+                scale(scale, scale, pivot = Offset.Zero)
+            }) {
+                world.draw(painter, showRoute, showTraffic)
+                painter.finish()
             }
+            painter.texts.forEach { shield ->
+                val layout = measurer.measure(shield.text, shieldStyle.copy(color = shield.color))
+                val c = painter.toScreen(shield.world)
+                val pad = Offset(7.dp.toPx(), 3.dp.toPx())
+                val tl = Offset(c.x - layout.size.width / 2f - pad.x, c.y - layout.size.height / 2f - pad.y)
+                val box = Size(layout.size.width + pad.x * 2, layout.size.height + pad.y * 2)
+                drawRoundRect(shield.background, tl, box, CornerRadius(4.dp.toPx()))
+                shield.border?.let { drawRect(it, tl, box, style = Stroke(2.dp.toPx())) }
+                drawText(layout, topLeft = tl + pad)
+            }
+            world.labels.forEach { (text, at, kind) ->
+                val color =
+                    if (kind ==
+                        LabelKind.Park
+                    ) {
+                        theme.variant.extra("parkLabel", theme.map.label)
+                    } else {
+                        theme.map.label
+                    }
+                val p = painter.toScreen(at)
+                drawText(measurer, text, Offset(p.x, p.y - 13.sp.toPx()), TextStyle(color = color).merge(labelStyle))
+            }
+        }
+        if (hazard != null) {
+            Placed(world.hazard, scale, origin) { theme.slots.mapMarker(MapMarkerParams(hazard), Modifier) }
+        }
+        if (showVehicle) {
+            Placed(world.vehicle, scale, origin) { theme.slots.vehicle(VehicleParams(), Modifier) }
         }
     }
 }
 
-private const val WORLD = 1000f
+/** Places [content] centred on a world point. */
+@Composable
+private fun Placed(at: Offset, scale: Float, origin: Offset, content: @Composable () -> Unit) {
+    Box(
+        Modifier
+            .layout { measurable, constraints ->
+                val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+                layout(constraints.maxWidth, constraints.maxHeight) {
+                    val x = origin.x + at.x * scale
+                    val y = origin.y + at.y * scale
+                    // Markers with a label keep their symbol (left part) on the point.
+                    val symbolWidth = minOf(placeable.width, placeable.height)
+                    placeable.place(
+                        IntOffset((x - symbolWidth / 2f).roundToInt(), (y - placeable.height / 2f).roundToInt()),
+                    )
+                }
+            },
+        contentAlignment = Alignment.TopStart,
+    ) { content() }
+}
 
-private fun DrawScope.drawCity(p: MapPalette, showRoute: Boolean, showTraffic: Boolean) {
-    // Fields, parks and water.
-    drawRect(p.field, Offset(0f, 0f), Size(320f, 260f))
-    drawRect(p.park, Offset(640f, 80f), Size(260f, 180f))
-    drawOval(p.water, Offset(80f, 640f), Size(300f, 180f))
-    drawRect(p.water, Offset(0f, 860f), Size(1000f, 60f))
-    repeat(14) { i -> drawCircle(p.tree, 14f, Offset(660f + (i % 7) * 34f, 110f + (i / 7) * 90f)) }
-    // Building blocks.
-    for (bx in 0..4) {
-        for (by in 0..3) {
-            val x = 360f + bx * 120f
-            val y = 320f + by * 120f
-            if (x < 1000f) drawRoundRect(p.block, Offset(x + 14f, y + 14f), Size(92f, 92f), CornerRadius(6f))
+internal const val WORLD_WIDTH = 390f
+
+internal enum class LabelKind { Street, Park }
+
+/** A scene: what to draw, where the vehicle and the hazard are, and the labels. */
+internal interface MapWorld {
+    val vehicle: Offset
+    val hazard: Offset
+    val labels: List<Triple<String, Offset, LabelKind>>
+
+    fun draw(p: MapPainter, showRoute: Boolean, showTraffic: Boolean)
+}
+
+/** The city from the designs: A12 across the top, Stationsweg, the park, the route turning left. */
+internal object CityWorld : MapWorld {
+    override val vehicle = Offset(195f, 628f)
+    override val hazard = Offset(195f, 452f)
+    override val labels =
+        listOf(
+            Triple("Stationsweg", Offset(214f, 324f), LabelKind.Street),
+            Triple("Stadspark", Offset(262f, 432f), LabelKind.Park),
+        )
+
+    private val roadsX = (-3..6).map { 70f + it * 125f }
+    private val roadsY = listOf(-120f, 200f, 520f, 840f, 1160f)
+    private val blockRows = listOf(-106f to -6f, 214f to 312f, 538f to 698f, 856f to 1000f)
+    private val park = Offset(222f, 352f) to Offset(390f, 502f)
+
+    override fun draw(p: MapPainter, showRoute: Boolean, showTraffic: Boolean) {
+        for (x in roadsX) {
+            for ((top, bottom) in blockRows) {
+                val left = x + 16f
+                val right = left + 92f
+                val overlapsPark =
+                    right > park.first.x && left < park.second.x && bottom > park.first.y && top < park.second.y
+                if (!overlapsPark) p.block(Offset(left, top), Offset(right, bottom))
+            }
         }
-    }
-    // Minor street grid.
-    for (i in 0..5) {
-        val c = 350f + i * 120f
-        drawLine(p.minorRoad, Offset(c, 300f), Offset(c, 820f), 14f)
-        drawLine(p.minorRoad, Offset(340f, c - 30f), Offset(1000f, c - 30f), 14f)
-    }
-    // Major roads.
-    drawLine(p.majorRoad, Offset(-20f, 300f), Offset(1020f, 300f), 26f)
-    drawLine(p.majorRoad, Offset(340f, -20f), Offset(340f, 1020f), 26f)
-    // Motorway along the top.
-    drawMotorwaySegment(p, Offset(-20f, 40f), Offset(1020f, 40f), lanes = 3)
-    if (showTraffic) {
-        drawLine(p.busy, Offset(400f, 300f), Offset(700f, 300f), 10f, StrokeCap.Round)
-        drawLine(p.jam, Offset(700f, 300f), Offset(980f, 300f), 10f, StrokeCap.Round)
-    }
-    if (showRoute) {
-        val route =
+        p.park(park.first, park.second)
+        p.water(
             Path().apply {
-                moveTo(500f, 1020f)
-                lineTo(470f, 740f)
-                lineTo(470f, 560f)
-                lineTo(340f, 560f)
-                lineTo(340f, 300f)
-                lineTo(820f, 300f)
-            }
-        drawPath(route, p.route.copy(alpha = 0.35f), style = Stroke(30f, cap = StrokeCap.Round))
-        drawPath(route, p.route, style = Stroke(16f, cap = StrokeCap.Round))
+                moveTo(-800f, -800f)
+                lineTo(140f, -800f)
+                lineTo(140f, 0f)
+                cubicTo(118f, 60f, 150f, 120f, 96f, 172f)
+                cubicTo(66f, 200f, 0f, 196f, 0f, 196f)
+                lineTo(-800f, 196f)
+                close()
+            },
+        )
+        p.decorations(DecorScene.City)
+        p.motorway(Offset(-2000f, 258f), Offset(2400f, 258f), lanesPerSide = 1)
+        roadsX.filter { it != 195f }.forEach { x ->
+            p.minorRoad(
+                Path().apply {
+                    moveTo(x, -2000f)
+                    lineTo(x, 3000f)
+                },
+            )
+        }
+        roadsY.forEach { y ->
+            p.minorRoad(
+                Path().apply {
+                    moveTo(-2000f, y)
+                    lineTo(2400f, y)
+                },
+            )
+        }
+        p.minorRoad(
+            Path().apply {
+                moveTo(230f, 844f)
+                cubicTo(260f, 770f, 300f, 730f, 390f, 712f)
+                lineTo(2400f, 700f)
+            },
+        )
+        p.majorRoad(
+            Path().apply {
+                moveTo(-2000f, 330f)
+                lineTo(2400f, 330f)
+            },
+        )
+        p.majorRoad(
+            Path().apply {
+                moveTo(195f, -2000f)
+                lineTo(195f, 3000f)
+            },
+        )
+        p.junctions(listOf(Offset(195f, 200f), Offset(195f, 520f), Offset(70f, 330f), Offset(320f, 330f)))
+        if (showTraffic) {
+            p.traffic(
+                Path().apply {
+                    moveTo(340f, 330f)
+                    lineTo(560f, 330f)
+                },
+                jam = false,
+            )
+            p.traffic(
+                Path().apply {
+                    moveTo(560f, 330f)
+                    lineTo(900f, 330f)
+                },
+                jam = true,
+            )
+        }
+        p.shield("A12", Offset(262f, 258f))
+        if (showRoute) {
+            p.route(
+                Path().apply {
+                    moveTo(195f, 1600f)
+                    lineTo(195f, 330f)
+                    lineTo(-2000f, 330f)
+                },
+            )
+        }
     }
 }
 
-private fun DrawScope.drawMotorway(p: MapPalette, showRoute: Boolean, showTraffic: Boolean) {
-    drawRect(p.field, Offset(0f, 0f), Size(360f, 1000f))
-    drawRect(p.park, Offset(700f, 0f), Size(300f, 420f))
-    drawRect(p.water, Offset(760f, 560f), Size(240f, 440f))
-    repeat(10) { i -> drawCircle(p.tree, 16f, Offset(80f + (i % 3) * 70f, 120f + i * 80f)) }
-    // Exit ramp to the right.
-    val exit =
+/** A motorway northwards with an exit to the right and a gantry. */
+internal object MotorwayWorld : MapWorld {
+    override val vehicle = Offset(207f, 628f)
+    override val hazard = Offset(207f, 400f)
+    override val labels = listOf(Triple("Houten", Offset(318f, 118f), LabelKind.Street))
+
+    private val exit =
         Path().apply {
-            moveTo(600f, 640f)
-            cubicTo(640f, 520f, 700f, 420f, 1020f, 300f)
+            moveTo(222f, 640f)
+            cubicTo(232f, 470f, 262f, 330f, 420f, 210f)
+            lineTo(2400f, 160f)
         }
-    drawPath(exit, p.motorwayEdge, style = Stroke(44f))
-    drawPath(exit, p.motorway, style = Stroke(36f))
-    drawMotorwaySegment(p, Offset(500f, 1020f), Offset(500f, -20f), lanes = 4)
-    // Gantry with matrix signs.
-    drawRect(p.gantry, Offset(380f, 380f), Size(240f, 10f))
-    if (showTraffic) drawLine(p.busy, Offset(560f, 220f), Offset(560f, -20f), 12f, StrokeCap.Round)
-    if (showRoute) {
-        val route =
-            Path().apply {
-                moveTo(560f, 1020f)
-                lineTo(560f, 700f)
-                cubicTo(580f, 600f, 640f, 500f, 700f, 450f)
-                cubicTo(780f, 380f, 900f, 330f, 1020f, 300f)
-            }
-        drawPath(route, p.route, style = Stroke(14f, cap = StrokeCap.Round))
-    }
-}
 
-private fun DrawScope.drawMotorwaySegment(p: MapPalette, from: Offset, to: Offset, lanes: Int) {
-    val laneWidth = 40f
-    val width = laneWidth * lanes * 2 + 30f
-    drawLine(p.motorwayEdge, from, to, width + 10f)
-    drawLine(p.motorway, from, to, width)
-    drawLine(p.median, from, to, 22f)
-    val dir = (to - from).let { it / it.getDistance() }
-    val normal = Offset(-dir.y, dir.x)
-    val dash = PathEffect.dashPathEffect(floatArrayOf(28f, 26f))
-    for (side in listOf(-1f, 1f)) {
-        for (i in 1 until lanes) {
-            val o = normal * (side * (15f + laneWidth * i))
-            drawLine(p.laneMarking, from + o, to + o, 3f, pathEffect = dash)
+    override fun draw(p: MapPainter, showRoute: Boolean, showTraffic: Boolean) {
+        p.field(Offset(-2000f, -2000f), Offset(110f, 3000f))
+        p.park(Offset(300f, 380f), Offset(1400f, 900f))
+        p.water(Path().apply { addRect(Rect(300f, 1000f, 1400f, 3000f)) })
+        for (i in 0 until 6) {
+            val x = 300f + (i % 3) * 70f
+            val y = -40f + (i / 3) * 70f
+            p.block(Offset(x, y), Offset(x + 52f, y + 52f))
+        }
+        p.decorations(DecorScene.Motorway)
+        p.minorRoad(
+            Path().apply {
+                moveTo(-2000f, 60f)
+                lineTo(2400f, 60f)
+            },
+        )
+        p.majorRoad(
+            Path().apply {
+                moveTo(300f, 150f)
+                lineTo(2400f, 120f)
+            },
+        )
+        p.ramp(exit)
+        p.motorway(Offset(190f, 3000f), Offset(190f, -2000f), lanesPerSide = 2)
+        p.gantry(Offset(130f, 300f), Offset(250f, 300f))
+        if (showTraffic) {
+            p.traffic(
+                Path().apply {
+                    moveTo(207f, 150f)
+                    lineTo(207f, -800f)
+                },
+                jam = true,
+            )
+        }
+        p.shield("A12", Offset(140f, 780f))
+        if (showRoute) {
+            p.route(
+                Path().apply {
+                    moveTo(207f, 1600f)
+                    lineTo(207f, 700f)
+                    lineTo(222f, 640f)
+                    cubicTo(232f, 470f, 262f, 330f, 420f, 210f)
+                    lineTo(2400f, 160f)
+                },
+            )
         }
     }
 }

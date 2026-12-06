@@ -16,13 +16,14 @@ enum class Maneuver(val iconKey: String) {
     ARRIVE("arrive"),
 }
 
-/** One instruction for the compact and the large instruction card. */
+/** One instruction for the instruction banner. [thenManeuver] and [thenRoad] describe the action after it. */
 data class Instruction(
     val maneuver: Maneuver,
     val distanceMeters: Int,
     val road: String,
     val towards: String? = null,
     val thenManeuver: Maneuver? = null,
+    val thenRoad: String? = null,
     val exitNumber: String? = null,
 )
 

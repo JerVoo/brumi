@@ -511,3 +511,15 @@ Uitgaande van één ervaren Android-ontwikkelaar voltijds plus een backend-ontwi
 * [Stiftung Warentest: Blitzer-Apps in Duitsland](https://www.test.de/Blitzer-App-Ist-die-Warnung-vor-Radarfallen-legal-4417419-0/)
 * [DATEX II-feed Verkeerscentrum Vlaanderen](https://www.vlaanderen.be/datavindplaats/catalogus/datex2-feed-verkeerscentrum-vlaanderen-full-version)
 * [Autobahn-API](https://freepublicapis.com/autobahn-api-de) · [Mobilithek-data via BayernInfo](https://bayerninfo.de/en/about-bayerninfo-1/data-offer/private-transport-data)
+
+## Afwijkingen van het plan (in overleg)
+
+- **Play Console** wordt voorlopig overgeslagen: de app is eerst voor persoonlijk gebruik en wordt als APK geïnstalleerd (sideload). Testen gebeurt op een emulator tot er een telefoon beschikbaar is.
+- **Thema's in v1:** op verzoek van de opdrachtgever zitten naast de klassieke thema's ook vroege versies van **Pixel RPG, Retro Arcade, Steampunk en Cyberpunk** in de app (wijkt af van werkwijze punt 3 in CLAUDE.md).
+- **Klassieke dag/nacht-varianten** volgen de ontwerpen: Klassiek licht gebruikt 's nachts het donkere palet, Klassiek donker is altijd donker, Klassiek nacht is altijd het oranje nachtpalet.
+- **Bouwomgeving:** JDK 21, `compileSdk` 37.1 (`targetSdk` blijft 36), aparte modules voor model, thema, kaart, navigatie en data.
+
+## Logboek
+
+- **2026-12-06** — Fase 0 en 1 gebouwd: projectstructuur met convention plugins, thema-engine met themapakketten (JSON), dag/nacht-varianten, contrasttests, screenshottests per thema (staand en liggend), onboarding, startscherm, navigatiescherm met demostappen (matrixborden, flitser + omleiding, afrit met rijstroken, afslaan in de stad), meldscherm en menu.
+- **2026-12-06** — Thema's opnieuw afgestemd op de ontwerpen in `ontwerpen/`: Klassiek licht, donker en nacht gecorrigeerd. Pixel RPG, Retro Arcade, Steampunk en Cyberpunk toegevoegd, met eigen lettertypes (OFL), kaartdecoratie en vervangen onderdelen (hele navigatie-indeling bij Pixel RPG en Retro Arcade). Elk scherm is in elk thema vergeleken met de ontwerprenders.

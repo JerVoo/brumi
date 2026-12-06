@@ -43,10 +43,11 @@
     "pixel"
   ],
   "slots": {
-    "reportTooltip": "pixel",
-    "instructionBanner": "pixel",
-    "instructionCompact": "pixel",
-    "actionButton": "pixel",
-    "vehicle": "pixel"
-  }
+    "navigationHud": "rpg",
+    "instructionBanner": "rpg",
+    "currentSpeed": "rpg",
+    "vehicle": "rpg",
+    "mapMarker": "rpg"
+  },
+  "mapDecor": "pixel"
 }

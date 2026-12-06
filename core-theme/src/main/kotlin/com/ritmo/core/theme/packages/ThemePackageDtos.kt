@@ -25,12 +25,18 @@ internal data class ThemeDto(
     val icons: List<String> = emptyList(),
     /** Slot name to slot style, for example "vehicle": "pixel". */
     val slots: Map<String, String> = emptyMap(),
+    /** classic, pixel, arcade, steampunk or neon. */
+    val mapDecor: String = "classic",
+    /** Display words, for example "left": "bakboord". */
+    val words: Map<String, String> = emptyMap(),
 )
 
 @Serializable
 internal data class FontsDto(
-    val display: String = "default",
-    val body: String = "default",
+    val display: String = "sans",
+    val body: String = "sans",
+    val number: String? = null,
+    val accent: String? = null,
     val displayWeight: Int = 800,
     val uppercaseLabels: Boolean = false,
     val letterSpacingEm: Float = 0f,
@@ -45,7 +51,12 @@ internal data class ShapeDto(
 )
 
 @Serializable
-internal data class ShapesDto(val panel: ShapeDto, val control: ShapeDto, val badge: ShapeDto)
+internal data class ShapesDto(
+    val panel: ShapeDto,
+    val control: ShapeDto,
+    val badge: ShapeDto,
+    val chip: ShapeDto? = null,
+)
 
 @Serializable
 internal data class EffectDto(
@@ -71,6 +82,7 @@ internal data class VariantDto(
     val speedSign: SpeedSignDto,
     val matrix: MatrixDto,
     val mapStyle: String? = null,
+    val extras: Map<String, String> = emptyMap(),
 )
 
 @Serializable
@@ -89,6 +101,15 @@ internal data class ColorsDto(
     val warning: String,
     val onWarning: String,
     val scrim: String,
+    val onPanelMuted: String? = null,
+    val accentDeep: String? = null,
+    val onAccentMuted: String? = null,
+    val control: String? = null,
+    val controlBorder: String? = null,
+    val warningBorder: String? = null,
+    val reportIcon: String? = null,
+    val locateIcon: String? = null,
+    val speedNumber: String? = null,
 )
 
 @Serializable
@@ -113,6 +134,13 @@ internal data class MapDto(
     val label: String,
     val tree: String,
     val gantry: String,
+    val hazard: String? = null,
+    val blockOutline: String? = null,
+    val roadEdge: String? = null,
+    val decor: String? = null,
+    val decorAlt: String? = null,
+    val shield: String? = null,
+    val onShield: String? = null,
 )
 
 @Serializable
@@ -129,7 +157,13 @@ internal data class BadgeDto(
 internal data class ReportTileDto(val background: String, val content: String, val border: String)
 
 @Serializable
-internal data class SpeedSignDto(val fill: String, val ring: String, val text: String)
+internal data class SpeedSignDto(
+    val fill: String,
+    val ring: String,
+    val text: String,
+    val innerRing: String? = null,
+    val glow: String? = null,
+)
 
 @Serializable
 internal data class MatrixDto(

@@ -23,8 +23,20 @@ class ThemePackageTest {
     private val themes = TestThemes.all
 
     @Test
-    fun `catalogue contains the three classic themes and the internal test theme`() {
-        assertEquals(listOf("klassiek-licht", "klassiek-donker", "klassiek-nacht", "test-pixel"), themes.map { it.id })
+    fun `catalogue contains the classic themes, the four early themes and the internal test theme`() {
+        assertEquals(
+            listOf(
+                "klassiek-licht",
+                "klassiek-donker",
+                "klassiek-nacht",
+                "pixel-rpg",
+                "retro-arcade",
+                "steampunk",
+                "cyberpunk",
+                "test-pixel",
+            ),
+            themes.map { it.id },
+        )
         assertTrue(themes.single { it.id == "test-pixel" }.internal)
     }
 
@@ -81,20 +93,31 @@ class ThemePackageTest {
     fun `test theme overrides at least four slots and has a texture`() {
         val test = themes.single { it.id == "test-pixel" }
         assertTrue(
-            test.overriddenSlots.containsAll(listOf("reportTooltip", "vehicle", "instructionBanner", "actionButton")),
+            test.overriddenSlots.containsAll(listOf("navigationHud", "vehicle", "instructionBanner", "mapMarker")),
         )
         assertTrue(test.texture != null)
         assertNotSame(DefaultSlots.vehicle, test.slots.vehicle)
-        assertNotSame(DefaultSlots.reportTooltip, test.slots.reportTooltip)
+        assertNotSame(DefaultSlots.navigationHud, test.slots.navigationHud)
         assertNotSame(DefaultSlots.instructionBanner, test.slots.instructionBanner)
-        assertNotSame(DefaultSlots.actionButton, test.slots.actionButton)
+        assertNotSame(DefaultSlots.mapMarker, test.slots.mapMarker)
     }
 
     @Test
-    fun `classic themes use the default slots`() {
-        themes.filter { it.group == "Klassiek" }.forEach { theme ->
+    fun `klassiek licht and donker use the default slots, the other themes replace components`() {
+        themes.filter { it.id in listOf("klassiek-licht", "klassiek-donker") }.forEach { theme ->
             assertSame(DefaultSlots.vehicle, theme.slots.vehicle)
             assertTrue(theme.overriddenSlots.isEmpty())
+        }
+        themes.filter { it.id !in listOf("klassiek-licht", "klassiek-donker") }.forEach { theme ->
+            assertTrue("${theme.id} should replace components", theme.overriddenSlots.size >= 3)
+            assertNotSame("${theme.id} vehicle", DefaultSlots.vehicle, theme.slots.vehicle)
+        }
+    }
+
+    @Test
+    fun `games themes rearrange the navigation screen`() {
+        listOf("pixel-rpg", "retro-arcade").forEach { id ->
+            assertNotSame(id, DefaultSlots.navigationHud, themes.single { it.id == id }.slots.navigationHud)
         }
     }
 
@@ -140,6 +163,10 @@ class ThemePackageTest {
             listOf(
                 Triple("onPanel/panel", contrast(c.onPanel, c.panel), TEXT),
                 Triple("onPanel/panelAlt", contrast(c.onPanel, c.panelAlt), TEXT),
+                Triple("onPanelMuted/panel", contrast(c.onPanelMuted, c.panel), LARGE),
+                Triple("onPanel/control", contrast(c.onPanel, c.control), TEXT),
+                Triple("speedNumber/control", contrast(c.speedNumber, c.control), LARGE),
+                Triple("onAccentMuted/accentDeep", contrast(c.onAccentMuted, c.accentDeep), LARGE),
                 Triple("onAccent/accent", contrast(c.onAccent, c.accent), LARGE),
                 Triple("onDanger/danger", contrast(c.onDanger, c.danger), LARGE),
                 Triple("positiveText/panel", contrast(c.positiveText, c.panel), LARGE),
@@ -147,6 +174,7 @@ class ThemePackageTest {
                 Triple("map route/land", contrast(m.route, m.land), GRAPHIC),
                 Triple("map vehicle/land", contrast(m.vehicle, m.land), GRAPHIC),
                 Triple("map jam/land", contrast(m.jam, m.land), GRAPHIC),
+                Triple("map hazard/land", contrast(m.hazard, m.land), GRAPHIC),
                 Triple("map label/land", contrast(m.label, m.land), GRAPHIC),
                 Triple("speed sign text/fill", contrast(v.speedSign.text, v.speedSign.fill), TEXT),
             )

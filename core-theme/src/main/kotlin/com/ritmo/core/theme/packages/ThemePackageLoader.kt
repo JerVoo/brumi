@@ -14,6 +14,8 @@ import com.ritmo.core.theme.slots.SlotLibrary
 import com.ritmo.core.theme.tokens.BadgeShape
 import com.ritmo.core.theme.tokens.BadgeStyle
 import com.ritmo.core.theme.tokens.ColorRef
+import com.ritmo.core.theme.tokens.FontLibrary
+import com.ritmo.core.theme.tokens.MapDecor
 import com.ritmo.core.theme.tokens.MapPalette
 import com.ritmo.core.theme.tokens.MatrixStyle
 import com.ritmo.core.theme.tokens.ReportTileStyle
@@ -55,6 +57,12 @@ class ThemePackageLoader(private val source: ThemeFileSource) {
             } catch (e: IllegalArgumentException) {
                 throw ThemePackageException("Theme '$id': ${e.message}", e)
             }
+        listOfNotNull(dto.fonts.display, dto.fonts.body, dto.fonts.number, dto.fonts.accent).forEach { key ->
+            if (key !in FontLibrary.keys) throw ThemePackageException("Theme '$id': unknown font '$key'")
+        }
+        val decor =
+            MapDecor.entries.firstOrNull { it.name.equals(dto.mapDecor, ignoreCase = true) }
+                ?: throw ThemePackageException("Theme '$id': unknown map decor '${dto.mapDecor}'")
         return ThemeSpec(
             id = dto.id,
             name = dto.name,
@@ -64,17 +72,27 @@ class ThemePackageLoader(private val source: ThemeFileSource) {
             night = variant(dto.night),
             fonts =
                 ThemeFonts(
-                    dto.fonts.display,
-                    dto.fonts.body,
-                    dto.fonts.displayWeight,
-                    dto.fonts.uppercaseLabels,
-                    dto.fonts.letterSpacingEm,
+                    displayKey = dto.fonts.display,
+                    bodyKey = dto.fonts.body,
+                    numberKey = dto.fonts.number ?: dto.fonts.display,
+                    accentKey = dto.fonts.accent ?: dto.fonts.body,
+                    displayWeight = dto.fonts.displayWeight,
+                    uppercaseLabels = dto.fonts.uppercaseLabels,
+                    letterSpacingEm = dto.fonts.letterSpacingEm,
                 ),
-            shapes = ThemeShapes(shape(dto.shapes.panel), shape(dto.shapes.control), shape(dto.shapes.badge)),
+            shapes =
+                ThemeShapes(
+                    panel = shape(dto.shapes.panel),
+                    control = shape(dto.shapes.control),
+                    badge = shape(dto.shapes.badge),
+                    chip = shape(dto.shapes.chip ?: dto.shapes.control),
+                ),
             borderWidth = dto.borderWidth.dp,
             effect = effect(dto.effect),
             texture = dto.texture?.let { texture(it) },
             icons = ThemeIcons(iconIds.map { iconSet(it) }),
+            mapDecor = decor,
+            words = dto.words,
             slots = slots,
             overriddenSlots = dto.slots.keys,
         )
@@ -92,17 +110,23 @@ class ThemePackageLoader(private val source: ThemeFileSource) {
             val v = decode<VariantDto>("variants/$id.json")
             val c = v.colors
             val m = v.map
+            val onPanel = color(c.onPanel)
+            val accent = color(c.accent)
+            val onAccent = color(c.onAccent)
+            val panel = color(c.panel)
+            val border = color(c.border)
+            val jam = color(m.jam)
             ThemeVariant(
                 id = v.id,
                 colors =
                     ThemeColors(
                         background = color(c.background),
-                        panel = color(c.panel),
+                        panel = panel,
                         panelAlt = color(c.panelAlt),
-                        onPanel = color(c.onPanel),
-                        border = color(c.border),
-                        accent = color(c.accent),
-                        onAccent = color(c.onAccent),
+                        onPanel = onPanel,
+                        border = border,
+                        accent = accent,
+                        onAccent = onAccent,
                         danger = color(c.danger),
                         onDanger = color(c.onDanger),
                         positive = color(c.positive),
@@ -111,6 +135,15 @@ class ThemePackageLoader(private val source: ThemeFileSource) {
                         onWarning = color(c.onWarning),
                         scrim = color(c.scrim),
                         isDark = v.dark,
+                        onPanelMuted = c.onPanelMuted?.let { color(it) } ?: onPanel,
+                        accentDeep = c.accentDeep?.let { color(it) } ?: accent,
+                        onAccentMuted = c.onAccentMuted?.let { color(it) } ?: onAccent,
+                        control = c.control?.let { color(it) } ?: panel,
+                        controlBorder = c.controlBorder?.let { color(it) } ?: border,
+                        warningBorder = c.warningBorder?.let { color(it) } ?: color(c.onWarning),
+                        reportIcon = c.reportIcon?.let { color(it) } ?: color(c.danger),
+                        locateIcon = c.locateIcon?.let { color(it) } ?: accent,
+                        speedNumber = c.speedNumber?.let { color(it) } ?: onPanel,
                     ),
                 map =
                     MapPalette(
@@ -128,12 +161,19 @@ class ThemePackageLoader(private val source: ThemeFileSource) {
                         route = color(m.route),
                         routeAlternative = color(m.routeAlternative),
                         busy = color(m.busy),
-                        jam = color(m.jam),
+                        jam = jam,
                         vehicle = color(m.vehicle),
                         vehicleInner = color(m.vehicleInner),
                         label = color(m.label),
                         tree = color(m.tree),
                         gantry = color(m.gantry),
+                        hazard = m.hazard?.let { color(it) } ?: jam,
+                        blockOutline = m.blockOutline?.let { color(it) } ?: color(m.block),
+                        roadEdge = m.roadEdge?.let { color(it) } ?: color(m.minorRoad),
+                        decor = m.decor?.let { color(it) } ?: color(m.tree),
+                        decorAlt = m.decorAlt?.let { color(it) } ?: color(m.label),
+                        shield = m.shield?.let { color(it) } ?: jam,
+                        onShield = m.onShield?.let { color(it) } ?: color(m.vehicleInner),
                     ),
                 reportColors =
                     v.reportColors
@@ -166,9 +206,11 @@ class ThemePackageLoader(private val source: ThemeFileSource) {
                     ),
                 speedSign =
                     SpeedSignStyle(
-                        color(v.speedSign.fill),
-                        color(v.speedSign.ring),
-                        color(v.speedSign.text),
+                        fill = color(v.speedSign.fill),
+                        ring = color(v.speedSign.ring),
+                        text = color(v.speedSign.text),
+                        innerRing = v.speedSign.innerRing?.let { color(it) },
+                        glow = v.speedSign.glow?.let { color(it) },
                     ),
                 matrix =
                     MatrixStyle(
@@ -179,6 +221,7 @@ class ThemePackageLoader(private val source: ThemeFileSource) {
                         color(v.matrix.frame),
                     ),
                 mapStyleAsset = v.mapStyle,
+                extras = v.extras.mapValues { color(it.value) },
             )
         }
 

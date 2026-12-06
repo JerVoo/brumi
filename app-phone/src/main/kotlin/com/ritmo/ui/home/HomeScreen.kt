@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
@@ -31,6 +30,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.ritmo.core.data.history.RecentDestination
 import com.ritmo.core.data.settings.AppSettings
+import com.ritmo.core.map.MapAnchor
 import com.ritmo.core.map.PlaceholderMap
 import com.ritmo.core.map.PlaceholderScene
 import com.ritmo.core.model.Format
@@ -40,7 +40,6 @@ import com.ritmo.core.theme.components.ThemedIcon
 import com.ritmo.core.theme.components.themedSurface
 import com.ritmo.core.theme.slots.ActionButtonParams
 import com.ritmo.core.theme.slots.ToastParams
-import com.ritmo.core.theme.slots.VehicleParams
 import com.ritmo.ui.components.ListRow
 import com.ritmo.ui.components.SectionTitle
 import com.ritmo.ui.components.isLandscape
@@ -128,18 +127,9 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions) {
             Modifier.fillMaxSize(),
             PlaceholderScene.City,
             showTraffic = state.showTraffic,
+            anchor = if (landscape) MapAnchor(0.68f, 0.62f) else MapAnchor(0.5f, 0.6f),
             zoom = state.zoom,
         )
-        // Own position.
-        Box(
-            Modifier.fillMaxSize().padding(start = if (landscape) 380.dp else 0.dp),
-            contentAlignment = if (landscape) Alignment.Center else Alignment.Center,
-        ) {
-            t.slots.vehicle(
-                VehicleParams(bearing = 0f, size = 52.dp),
-                Modifier.offset(y = if (landscape) 0.dp else 60.dp),
-            )
-        }
 
         Box(Modifier.fillMaxSize().safeDrawingPadding().padding(12.dp)) {
             // Search, menu and quick picks.

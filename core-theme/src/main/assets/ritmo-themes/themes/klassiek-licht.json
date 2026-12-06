@@ -5,8 +5,9 @@
   "day": "licht",
   "night": "donker",
   "fonts": {
-    "display": "sans",
-    "body": "sans"
+    "display": "inter",
+    "body": "inter",
+    "displayWeight": 800
   },
   "shapes": {
     "panel": {
@@ -15,17 +16,21 @@
     },
     "control": {
       "type": "rounded",
-      "size": 14
+      "size": 16
     },
     "badge": {
       "type": "rounded",
       "size": 8
+    },
+    "chip": {
+      "type": "pill"
     }
   },
-  "borderWidth": 1,
+  "borderWidth": 0,
   "effect": {
     "type": "shadow",
-    "color": "#29141E32",
+    "color": "#40000000",
     "size": 6
-  }
+  },
+  "mapDecor": "classic"
 }

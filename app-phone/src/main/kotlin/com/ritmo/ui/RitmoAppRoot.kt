@@ -69,6 +69,7 @@ fun RitmoAppRoot(themes: ThemeRegistry, appViewModel: AppViewModel = hiltViewMod
                     showDemoControls = BuildConfig.DEBUG,
                     onToggleSound = { appViewModel.setSpokenInstructions(!settings.spokenInstructions) },
                     onOpenMenu = { nav.navigate(MenuDest(navigating = true)) },
+                    onStop = { nav.popBackStack(HomeDest, inclusive = false) },
                 )
             }
             composable<MenuDest> { entry ->

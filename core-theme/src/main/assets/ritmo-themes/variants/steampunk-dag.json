@@ -1,0 +1,100 @@
+{
+  "id": "steampunk-dag",
+  "dark": false,
+  "colors": {
+    "background": "#D8C39A",
+    "panel": "#3A2414",
+    "panelAlt": "#2B1A0E",
+    "onPanel": "#F2DDB0",
+    "border": "#B87333",
+    "accent": "#B87333",
+    "onAccent": "#1A0E06",
+    "danger": "#B87333",
+    "onDanger": "#1A0E06",
+    "positive": "#E8C68A",
+    "positiveText": "#E8C68A",
+    "warning": "#F2DDB0",
+    "onWarning": "#8A1F12",
+    "scrim": "#99000000",
+    "onPanelMuted": "#D9C29A",
+    "control": "#2B1A0E",
+    "controlBorder": "#B87333",
+    "warningBorder": "#B87333",
+    "reportIcon": "#E8C68A",
+    "locateIcon": "#E8C68A",
+    "speedNumber": "#F2DDB0"
+  },
+  "map": {
+    "land": "#D8C39A",
+    "field": "#CDB585",
+    "park": "#A9B27A",
+    "water": "#8FA9A0",
+    "block": "#CDB585",
+    "minorRoad": "#7A5530",
+    "majorRoad": "#B87333",
+    "motorway": "#8C5A2B",
+    "motorwayEdge": "#5B3A1E",
+    "laneMarking": "#E8C68A",
+    "median": "#5B3A1E",
+    "route": "#1E6A63",
+    "routeAlternative": "#5B8C83",
+    "busy": "#C08A30",
+    "jam": "#C0392B",
+    "vehicle": "#2B1A0E",
+    "vehicleInner": "#E8C68A",
+    "label": "#2B1A0E",
+    "tree": "#7A8A50",
+    "gantry": "#5B3A1E",
+    "hazard": "#C0392B",
+    "blockOutline": "#8A6A40",
+    "roadEdge": "#5B3A1E",
+    "decor": "#8A6A40",
+    "decorAlt": "#C4AB7C",
+    "shield": "#2B1A0E",
+    "onShield": "#E8C68A"
+  },
+  "reportColors": {
+    "flitser": "#D7261E",
+    "file": "#E8590C",
+    "ongeluk": "#7B2CBF",
+    "werk": "#FF7A00",
+    "politie": "#1A4FB5",
+    "gevaar": "#F2B705",
+    "traject": "#1A6DE0",
+    "stil": "#0E7C86",
+    "wegdek": "#8B5A2B",
+    "dicht": "#C8102E",
+    "pech": "#5A6B7B"
+  },
+  "badge": {
+    "shape": "circle",
+    "fill": "@report",
+    "stroke": "#2B1A0E",
+    "strokeWidth": 2.5,
+    "glyph": "@contrast",
+    "glyphScale": 0.6
+  },
+  "reportTile": {
+    "background": "#2B1A0E",
+    "content": "#F2DDB0",
+    "border": "@report"
+  },
+  "speedSign": {
+    "fill": "#F2DDB0",
+    "ring": "#B87333",
+    "innerRing": "#C0392B",
+    "text": "#2B1A0E"
+  },
+  "matrix": {
+    "background": "#0B0B0C",
+    "cell": "#000000",
+    "red": "#E5322B",
+    "white": "#F2F2F2",
+    "frame": "#0B0B0C"
+  },
+  "mapStyle": null,
+  "extras": {
+    "bannerDistance": "#E8C68A",
+    "bannerSub": "#F2DDB0"
+  }
+}

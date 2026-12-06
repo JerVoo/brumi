@@ -107,8 +107,18 @@ data class ThemeShapes(
     val control: ShapeSpec,
     /** Small badges and the lane boxes. */
     val badge: ShapeSpec,
+    /** Chips, tags and prominent buttons such as Stop. */
+    val chip: ShapeSpec = control,
 ) {
     val panelShape: Shape = panel.toShape()
     val controlShape: Shape = control.toShape()
     val badgeShape: Shape = badge.toShape()
+    val chipShape: Shape = chip.toShape()
+
+    /** Panel shape with only the top corners shaped, for sheets docked to the bottom edge. */
+    val sheetShape: Shape =
+        when (panel) {
+            is ShapeSpec.Rounded -> RoundedCornerShape(topStart = panel.radius + 4.dp, topEnd = panel.radius + 4.dp)
+            else -> RectangleShape
+        }
 }

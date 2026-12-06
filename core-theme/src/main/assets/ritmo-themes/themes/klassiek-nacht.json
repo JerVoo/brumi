@@ -5,8 +5,9 @@
   "day": "nacht",
   "night": "nacht",
   "fonts": {
-    "display": "sans",
-    "body": "sans"
+    "display": "inter",
+    "body": "inter",
+    "displayWeight": 800
   },
   "shapes": {
     "panel": {
@@ -15,15 +16,28 @@
     },
     "control": {
       "type": "rounded",
-      "size": 14
+      "size": 16
     },
     "badge": {
       "type": "rounded",
       "size": 8
+    },
+    "chip": {
+      "type": "pill"
     }
   },
   "borderWidth": 2,
   "effect": {
     "type": "none"
-  }
+  },
+  "slots": {
+    "instructionBanner": "night",
+    "hazardNotice": "night",
+    "tripPanel": "night",
+    "mapControls": "night",
+    "currentSpeed": "night",
+    "vehicle": "night",
+    "mapMarker": "night"
+  },
+  "mapDecor": "classic"
 }
