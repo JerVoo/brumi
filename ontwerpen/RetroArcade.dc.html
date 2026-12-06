@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<title>Retro arcade</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=Courier+Prime:wght@400;700&family=VT323&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; overflow: hidden; font-family: Silkscreen, monospace; background: #221D36; color: #EDE7FF">
+<svg width="390" height="844" viewBox="0 0 390 844" aria-hidden="true" shape-rendering="crispEdges" style="position: absolute; inset: 0">
+<defs>
+<pattern id="scan" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="1" fill="#000000" opacity="0.22"></rect></pattern>
+<pattern id="dash" width="6" height="48" patternUnits="userSpaceOnUse"><rect width="6" height="20" fill="#F2C94C"></rect></pattern>
+<pattern id="dashh" width="48" height="6" patternUnits="userSpaceOnUse"><rect width="20" height="6" fill="#F2C94C"></rect></pattern>
+<radialGradient id="lamp"><stop offset="0" stop-color="#FFE7C2" stop-opacity="0.28"></stop><stop offset="1" stop-color="#FFE7C2" stop-opacity="0"></stop></radialGradient>
+</defs>
+<rect width="390" height="844" fill="#221D36"></rect>
+<g fill="#4A4066"><rect x="0" y="0" width="150" height="280"></rect><rect x="240" y="0" width="150" height="280"></rect><rect x="0" y="380" width="150" height="250"></rect><rect x="240" y="380" width="150" height="250"></rect><rect x="0" y="720" width="150" height="124"></rect><rect x="240" y="720" width="150" height="124"></rect></g>
+<rect x="0" y="150" width="390" height="70" fill="#14283A"></rect>
+<g fill="#2C6A78"><rect x="20" y="168" width="14" height="4"></rect><rect x="70" y="186" width="18" height="4"></rect><rect x="120" y="170" width="14" height="4"></rect><rect x="260" y="180" width="18" height="4"></rect><rect x="320" y="166" width="14" height="4"></rect><rect x="350" y="196" width="18" height="4"></rect></g>
+<rect x="150" y="150" width="90" height="70" fill="#2A2440"></rect>
+<g><rect x="16" y="24" width="120" height="104" fill="#2F5E5A"></rect><rect x="16" y="24" width="120" height="6" fill="#F2EEFF"></rect><rect x="96" y="30" width="40" height="98" fill="#6A3343"></rect></g>
+<g><rect x="256" y="24" width="120" height="104" fill="#5A3A5E"></rect><rect x="256" y="24" width="120" height="6" fill="#F2EEFF"></rect></g>
+<g><rect x="16" y="404" width="120" height="96" fill="#2F5E5A"></rect><rect x="16" y="404" width="120" height="6" fill="#F2EEFF"></rect><rect x="16" y="520" width="120" height="90" fill="#6A3343"></rect><rect x="16" y="520" width="120" height="6" fill="#F2EEFF"></rect></g>
+<g><rect x="256" y="404" width="120" height="206" fill="#3A2A5A"></rect><rect x="256" y="404" width="120" height="6" fill="#F2EEFF"></rect><rect x="280" y="450" width="40" height="4" fill="#E0457B"></rect><rect x="330" y="560" width="30" height="4" fill="#E0457B"></rect></g>
+<g><rect x="16" y="740" width="120" height="104" fill="#2F4E6A"></rect><rect x="16" y="740" width="120" height="6" fill="#F2EEFF"></rect><rect x="256" y="740" width="120" height="104" fill="#2F5E5A"></rect><rect x="256" y="740" width="120" height="6" fill="#F2EEFF"></rect></g>
+<g shape-rendering="crispEdges"><rect x="0" y="232" width="390" height="54" fill="#16122A"></rect><rect x="0" y="232" width="390" height="4" fill="#F2EEFF"></rect><rect x="0" y="282" width="390" height="4" fill="#F2EEFF"></rect><rect x="0" y="257" width="390" height="4" fill="#E0457B"></rect><rect x="0" y="244" width="390" height="3" fill="url(#dashh)"></rect><rect x="0" y="270" width="390" height="3" fill="url(#dashh)"></rect><rect x="296" y="244" width="52" height="26" fill="#E0457B"></rect><rect x="298" y="246" width="48" height="22" fill="#3A1830"></rect><text x="322" y="262" text-anchor="middle" font-family="Silkscreen" font-size="12" fill="#F2EEFF">A12</text></g>
+<rect x="192" y="0" width="6" height="150" fill="url(#dash)"></rect><rect x="192" y="380" width="6" height="464" fill="url(#dash)"></rect>
+<rect x="0" y="327" width="150" height="6" fill="url(#dashh)"></rect><rect x="240" y="327" width="150" height="6" fill="url(#dashh)"></rect>
+<rect x="0" y="672" width="150" height="6" fill="url(#dashh)"></rect><rect x="240" y="672" width="150" height="6" fill="url(#dashh)"></rect>
+<rect x="160" y="300" width="70" height="544" fill="#F2C94C" opacity="0.16"></rect>
+<rect x="0" y="300" width="160" height="60" fill="#F2C94C" opacity="0.16"></rect>
+<g fill="#F2C94C"><path d="M195 540 l10 10 h-6 v8 h-8 v-8 h-6 z"></path><path d="M195 470 l10 10 h-6 v8 h-8 v-8 h-6 z"></path><path d="M195 400 l10 10 h-6 v8 h-8 v-8 h-6 z"></path><path d="M110 330 l10 -10 v6 h8 v8 h-8 v6 z"></path><path d="M50 330 l10 -10 v6 h8 v8 h-8 v6 z"></path></g>
+<g transform="translate(160 300)" fill="#FFD84A"><rect x="18" y="20" width="12" height="20"></rect><rect x="14" y="16" width="4" height="28"></rect><rect x="10" y="20" width="4" height="20"></rect><rect x="6" y="24" width="4" height="12"></rect><rect x="2" y="28" width="4" height="4"></rect><rect x="30" y="20" width="10" height="12"></rect></g>
+<g transform="translate(168 424)"><rect width="54" height="34" fill="#3A1830" stroke="#E0457B" stroke-width="3"></rect><rect x="14" y="8" width="26" height="18" fill="#EDE7FF"></rect><rect x="22" y="12" width="10" height="10" fill="#E0457B"></rect><rect x="40" y="4" width="8" height="5" fill="#FF6B6B"></rect></g>
+<g transform="translate(172 586)"><rect x="0" y="0" width="46" height="66" fill="#E0457B"></rect><rect x="4" y="4" width="38" height="58" fill="#14101F"></rect><rect x="8" y="8" width="30" height="14" fill="#5EE0E6"></rect><rect x="8" y="26" width="30" height="16" fill="#E0457B"></rect><rect x="14" y="28" width="18" height="12" fill="#F2EEFF"></rect><rect x="8" y="46" width="30" height="10" fill="#5EE0E6"></rect><rect x="0" y="12" width="3" height="8" fill="#FF3B3B"></rect><rect x="43" y="12" width="3" height="8" fill="#FF3B3B"></rect></g>
+<g fill="#F2EEFF" opacity="0.75"><rect x="40" y="250" width="6" height="3"></rect><rect x="300" y="300" width="6" height="3"></rect><rect x="120" y="366" width="4" height="4"></rect><rect x="350" y="356" width="6" height="3"></rect><rect x="60" y="650" width="6" height="3"></rect><rect x="290" y="690" width="4" height="4"></rect><rect x="210" y="250" width="6" height="3"></rect><rect x="20" y="700" width="4" height="4"></rect><rect x="370" y="640" width="6" height="3"></rect><rect x="140" y="80" width="4" height="4"></rect><rect x="230" y="110" width="6" height="3"></rect></g>
+<circle cx="150" cy="300" r="70" fill="url(#lamp)"></circle><circle cx="240" cy="380" r="70" fill="url(#lamp)"></circle><circle cx="240" cy="640" r="70" fill="url(#lamp)"></circle>
+<rect width="390" height="844" fill="url(#scan)"></rect>
+</svg>
+
+<div style="position: absolute; top: 14px; left: 12px; width: 214px; background: #F4F0E6; color: #2A1E4A; padding: 12px 14px 18px; transform: rotate(-1.5deg); box-shadow: 4px 5px 0 rgba(0,0,0,0.35); display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 12px; font-weight: 700; color: #5B2A9E; letter-spacing: 1px">ROUTE · NAVIGATIE</span>
+<span style="font-family: 'Courier Prime', monospace; font-size: 26px; font-weight: 700; line-height: 1">300 m</span>
+<span style="font-family: 'Courier Prime', monospace; font-size: 17px; line-height: 1.2">→ links de<br>Stationsweg op</span>
+<span style="align-self: flex-start; background: #1E1838; color: #5EE0E6; padding: 3px 8px; font-family: VT323, monospace; font-size: 20px">FLITSER 400 M</span>
+<span style="font-family: VT323, monospace; font-size: 20px; color: #5B2A9E">AFSTAND 8,4 KM</span>
+</div>
+
+<div style="position: absolute; top: 18px; right: 12px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px">
+<div style="background: #14101F; border: 2px solid #5EE0E6; padding: 4px 10px; display: flex; flex-direction: column; align-items: flex-end"><span style="font-size: 8px; color: #A9F1F4">AANKOMST</span><span style="font-family: VT323, monospace; font-size: 34px; line-height: 1">00:07</span></div>
+<div style="background: #14101F; border: 2px solid #4A4066; padding: 4px 10px; font-family: VT323, monospace; font-size: 22px; color: #FFD84A">12 MIN</div>
+<button aria-label="Pauze" style="width: 48px; height: 44px; border: 2px solid #4A4066; background: #14101F; color: #EDE7FF; font-family: Silkscreen, monospace; font-size: 16px">II</button>
+</div>
+
+<div style="position: absolute; left: 12px; bottom: 22px; width: 112px; height: 112px; border-radius: 50%; border: 4px solid #5EE0E6; background: #221D36; overflow: hidden; box-sizing: border-box">
+<svg width="104" height="104" viewBox="0 0 104 104" aria-hidden="true" shape-rendering="crispEdges"><rect width="104" height="104" fill="#2A2440"></rect><g fill="#3E3560"><rect x="8" y="8" width="34" height="30"></rect><rect x="62" y="8" width="34" height="30"></rect><rect x="8" y="56" width="34" height="40"></rect><rect x="62" y="56" width="34" height="40"></rect></g><rect x="46" y="44" width="10" height="60" fill="#F2C94C" opacity="0.6"></rect><rect x="0" y="42" width="56" height="10" fill="#F2C94C" opacity="0.6"></rect><rect x="47" y="74" width="8" height="8" fill="#E0457B"></rect><rect x="96" y="44" width="8" height="8" fill="#5EE0E6"></rect></svg>
+</div>
+
+<div style="position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px">
+<button style="width: 120px; height: 56px; border: 3px solid #4A4066; background: #14101F; color: #EDE7FF; font-family: VT323, monospace; font-size: 24px; letter-spacing: 1px">MELDEN</button>
+<span style="font-size: 9px; color: #A99BD0">▲ = STOP</span>
+</div>
+
+<div style="position: absolute; right: 12px; bottom: 22px; width: 116px; display: flex; flex-direction: column; align-items: center">
+<div style="width: 50px; height: 50px; border-radius: 50%; background: #F4F0E6; border: 6px solid #E03B3B; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font-family: VT323, monospace; font-size: 24px; color: #14101F; margin-bottom: -6px; z-index: 1">50</div>
+<svg width="116" height="64" viewBox="0 0 116 64" aria-hidden="true"><path d="M10 60 A48 48 0 0 1 106 60" fill="none" stroke="#3E3560" stroke-width="8"></path><path d="M10 60 A48 48 0 0 1 80 18" fill="none" stroke="#5EE0E6" stroke-width="8"></path></svg>
+<div style="margin-top: -30px; font-family: VT323, monospace; font-size: 30px; line-height: 1">48</div>
+<span style="font-size: 9px; color: #A99BD0">KM/U</span>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

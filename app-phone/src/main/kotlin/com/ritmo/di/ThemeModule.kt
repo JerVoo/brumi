@@ -1,0 +1,23 @@
+package com.ritmo.di
+
+import android.content.Context
+import com.ritmo.BuildConfig
+import com.ritmo.core.theme.ThemeRegistry
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
+import javax.inject.Singleton
+
+@Module
+@InstallIn(SingletonComponent::class)
+object ThemeModule {
+    /** The internal test theme is only available in debug builds. */
+    @Provides
+    @Singleton
+    fun themeRegistry(
+        @ApplicationContext context: Context,
+    ): ThemeRegistry =
+        ThemeRegistry.fromAssets(context, includeInternal = BuildConfig.DEBUG)
+}

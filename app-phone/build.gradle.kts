@@ -1,0 +1,78 @@
+import java.util.Properties
+
+plugins {
+    id("ritmo.android.application")
+    id("ritmo.android.compose")
+    id("ritmo.hilt")
+    id("ritmo.screenshot")
+    id("ritmo.serialization")
+}
+
+// Release signing for sideloading. Values come from local.properties or environment variables, never from git.
+val localProps =
+    Properties().apply {
+        rootProject
+            .file("local.properties")
+            .takeIf { it.exists() }
+            ?.inputStream()
+            ?.use { load(it) }
+    }
+
+fun secret(name: String): String? = System.getenv(name) ?: localProps.getProperty(name)
+
+android {
+    namespace = "com.ritmo"
+
+    defaultConfig {
+        applicationId = "com.ritmo"
+        versionCode = 1
+        versionName = "0.1.0"
+    }
+
+    signingConfigs {
+        val storePath = secret("RITMO_KEYSTORE_PATH")
+        if (storePath != null) {
+            create("release") {
+                storeFile = file(storePath)
+                storePassword = secret("RITMO_KEYSTORE_PASSWORD")
+                keyAlias = secret("RITMO_KEY_ALIAS")
+                keyPassword = secret("RITMO_KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+        }
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.findByName("release")
+        }
+    }
+
+    buildFeatures {
+        buildConfig = true
+    }
+}
+
+dependencies {
+    implementation(project(":core-model"))
+    implementation(project(":core-theme"))
+    implementation(project(":core-map"))
+    implementation(project(":core-navigation"))
+    implementation(project(":core-data"))
+
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.navigation.compose)
+    implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)
+    implementation(libs.kotlinx.coroutines.android)
+
+    testImplementation(libs.androidx.test.core)
+}

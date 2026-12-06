@@ -1,0 +1,513 @@
+# Navigatie-app · ontwikkelplan Android
+
+Dec 3, 2026 · @Jeroen
+
+## Samenvatting
+
+Versie 1 is een Android-navigatieapp voor telefoon en Android Auto, gebouwd op open kaartdata (OpenStreetMap), met live verkeer uit NDW-open data, snelheidslimieten, flitsers en meldingen van gebruikers. In v1 zitten alleen de drie klassieke thema's (licht, donker, nacht). De overige thema's volgen in de laatste fase. De thema-engine wordt vanaf dag één zo gebouwd dat een thema later niet alleen kleuren, maar ook vormen, iconen, het eigen voertuig, kaartdecoraties en hele schermonderdelen kan vervangen.
+
+**Scope v1**
+
+- Platform: Android-telefoon (staand en liggend) en Android Auto. Geen iOS, geen Android Automotive OS (in de auto ingebouwd).
+- Regio: Nederland eerst. Daarna België, Luxemburg en Duitsland, allemaal binnen v1. Per land zijn eigen bronnen nodig voor verkeer en snelheden (fase 6 en 7), en in Duitsland gaat de flitserfunctie uit (zie juridisch).
+- Functies: vrije kaart, zoeken en geschiedenis, routeplanning met routekeuze, turn-by-turn navigatie met gesproken instructies, rijstrookbegeleiding, snelheidslimieten en huidige snelheid, live verkeer (files, werkzaamheden, matrixborden), omleidingsadvies, meldingen (flitser, file, ongeluk, politie, gevaar, stilstaand voertuig, slecht wegdek en meer), tussenstops en een aankomstscherm.
+- Buiten scope v1: openbaar vervoer, fiets- en looproutes, offline kaarten, accounts met profielen, stoplichtfases (iVRI/Talking Traffic is geen open data).
+
+**Uitgangspunten voor de ontwikkelaar**
+
+- De twee klikbare prototypes zijn de functionele en visuele referentie: [telefoon](https://claude.ai/artifact/6wTD5Edi48WqyeFCF9qcMG) en [Android Auto](https://claude.ai/artifact/9cw8fXV9xkTfRife9WRWXP). Alle thema-ontwerpen staan op het [ontwerpcanvas](https://claude.ai/artifact/FMg3JZ7952a5afZHScnXb6).
+- Kotlin, Jetpack Compose voor de telefoon, Android for Cars App Library voor Android Auto.
+- Open bronnen waar het kan, zodat er geen kosten per kaartweergave of route zijn en de kaart volledig zelf te stylen is (een voorwaarde voor de thema's).
+- Elke fase levert een werkende, testbare build op. Een fase is pas klaar als de acceptatiecriteria gehaald zijn.
+
+## Benodigdheden vooraf
+
+Voor de start zijn een Google Play-ontwikkelaarsaccount, een server voor routering en zoeken, en een paar gratis accounts voor databronnen nodig. Bijna alle data is open en kosteloos; de vaste kosten zitten vooral in hosting.
+
+### Accounts en toegang
+
+| Wat | Waarvoor | Kosten | Nodig vanaf |
+| --- | --- | --- | --- |
+| [Google Play Console](https://support.google.com/googleplay/android-developer/answer/14151465) | Publiceren, testtracks, Android Auto-review | $25 eenmalig | Fase 0 |
+| GitHub (of GitLab) | Code, issues, CI met GitHub Actions | Gratis voor een klein team | Fase 0 |
+| Firebase | Crashrapportage (Crashlytics) en optioneel analytics | Gratis tier | Fase 1 |
+| [Mapillary](https://www.mapillary.com/developer/api-documentation) | Verkeersborden (snelheidsborden) als aanvulling op limieten | Gratis, account met client token | Fase 6 |
+| [NDW Open Data](https://docs.ndw.nu/en/) | Files, werkzaamheden, incidenten, matrixborden | Gratis, geen account voor de open feeds | Fase 7 |
+| [RWS maximumsnelheden](https://data.overheid.nl/dataset/67549-maximum-snelhedenkaart---wegvakken--rws-) | Snelheidslimieten per wegvak in NL | Gratis download | Fase 6 |
+| Server (bijv. Hetzner of een andere EU-host) | Valhalla (routes), Photon (zoeken), eigen backend, kaarttegels | Ongeveer €50–€120 per maand (schatting; Duitsland maakt routegraaf en zoekindex flink groter) | Fase 2 |
+| Domeinnaam en e-mail | Privacyverklaring, supportadres, API-domein | Ongeveer €15 per jaar (schatting) | Fase 0 |
+
+**Play Console: persoonlijk of organisatie.** Een nieuw persoonlijk account moet eerst een gesloten test draaien met minstens 12 testers die 14 dagen achter elkaar meedoen, voordat publicatie naar productie mag. Een organisatieaccount heeft die eis niet, maar vraagt een D-U-N-S-nummer en bedrijfsverificatie. Beslis dit in fase 0, want omzetten kan niet: je moet dan opnieuw registreren.
+
+### Hardware en software
+
+- Android Studio (laatste stabiele versie) en JDK 17 of hoger.
+- Minimaal twee testtelefoons: één recent toestel en één middenklasse-toestel van een paar jaar oud (prestaties van de kaart).
+- Android Auto testen: de Desktop Head Unit (DHU) uit de Android SDK voor dagelijks werk, plus minimaal één echte auto of los aftermarket-scherm met Android Auto voor rijtesten.
+- Een tweede ontwikkelaarsaccount op de telefoon met Android Auto in ontwikkelaarsmodus (onbekende bronnen toestaan) om eigen builds in de auto te tonen.
+
+### Juridisch en privacy
+
+- **Privacy (AVG):** de app verwerkt locatiegegevens. Nodig: een privacyverklaring, het formulier Data safety in Play Console, minimale opslag van ritten op de server (geen herleidbare ritgeschiedenis) en een verwerkersovereenkomst met de hostingpartij.
+- **Bronvermelding:** OpenStreetMap (ODbL) en Mapillary vragen naamsvermelding in de app. Laat vooraf toetsen of het combineren van eigen meldingen met OSM-data een afgeleide database onder de ODbL oplevert.
+- **Flitsers:** in Nederland zijn flitsmeldingen in apps gangbaar (Flitsmeister, Waze). In Duitsland verbiedt § 23 lid 1c StVO bestuurders om tijdens het rijden een app met flitserwaarschuwingen te gebruiken, ook via de telefoon van een passagier (zie Bronnen). De app schakelt daarom in Duitsland flitsers en politiecontroles automatisch uit op basis van de locatie. Laat de regels voor België en Luxemburg vóór lancering toetsen.
+- **Straatbeeld bij aankomst:** de voorwaarden van Google Maps Platform voor de EER verbieden Street View Static-beelden in combinatie met welke kaart dan ook ([bron](https://developers.google.com/maps/comms/eea/street-view-static)). Voor v1 daarom Mapillary-beelden of een neutrale illustratie gebruiken, of het aankomstbeeld laten vallen.
+- **Aansprakelijkheid:** een disclaimer bij eerste start (“blijf zelf op verkeersborden letten”) en in de gebruiksvoorwaarden.
+
+## Architectuur en techniekkeuzes
+
+De app bestaat uit een gedeelde kern (kaart, navigatie, data, thema's) met twee schermlagen erbovenop: Compose voor de telefoon en de Car App Library voor Android Auto. De servers draaien zelf gehost op open software, zodat er geen kosten per gebruik zijn.
+
+*Architectuur (diagram in het origineel):* telefoon-app (Compose) en Android Auto (Car App Library) → gedeelde kern (thema-engine, kaart/MapLibre, navigatie/Ferrostar, data-repositories) → via HTTPS eigen servers in de EU (Valhalla, Photon, backend + PostGIS, kaarttegels) ← import en updates uit open bronnen (OpenStreetMap, NDW, Rijkswaterstaat, Mapillary, plus bronnen voor BE/LU/DE).
+
+De telefoon en Android Auto praten met dezelfde kern; alleen de schermlaag verschilt. De thema-engine is gemarkeerd omdat elke andere module erop leunt.
+
+### Techniekkeuzes
+
+| Onderdeel | Keuze | Waarom |
+| --- | --- | --- |
+| Taal en UI telefoon | Kotlin, Jetpack Compose, Material 3 als basis | Standaard voor nieuwe Android-apps; thema's via eigen tokens bovenop Material |
+| Android Auto | [Android for Cars App Library](https://developer.android.com/jetpack/androidx/releases/car-app) 1.7 (stabiel) | Verplicht voor navigatie-apps in Android Auto; NavigationTemplate met eigen kaart |
+| Kaartweergave | MapLibre Native Android | Open source, vector-tegels, stijl volledig per thema aan te passen; werkt ook op het Android Auto-oppervlak |
+| Kaarttegels | Start: [OpenFreeMap](https://github.com/hyperknot/openfreemap) (geen sleutel, geen limiet). Later: eigen tegels (Planetiler naar PMTiles) op eigen opslag | Gratis starten, later onafhankelijk en met eigen lagen |
+| Navigatie-engine | [Ferrostar](https://github.com/stadiamaps/ferrostar) (open source, Android-SDK, Valhalla-ondersteuning) | Toestandsmachine voor navigatie, snappen aan route, herberekenen, gesproken instructies |
+| Routering | Valhalla, zelf gehost met OSM-extracten van Benelux en Duitsland | Rijstrookinformatie uit OSM (turn:lanes), verkeer mee te wegen, gratis |
+| Zoeken (geocoding) | [Photon](https://github.com/komoot/photon), zelf gehost | Zoeken terwijl je typt, typfouten, voorkeur voor locatie in de buurt |
+| Backend | Kotlin (Ktor) of TypeScript (Node), PostgreSQL met PostGIS, Redis | Meldingen, flitsers, verkeersdata samenvoegen en serveren aan de app |
+| Opslag op toestel | Room (geschiedenis, favorieten), DataStore (instellingen) | Standaard Jetpack |
+| Architectuur in de app | MVVM met Kotlin Flow, Hilt voor dependency injection, multi-module Gradle | Telefoon en Auto delen dezelfde viewmodels en datalaag |
+
+### Modules
+
+- `:app-phone`: schermen en navigatie op de telefoon (Compose).
+- `:app-car`: `CarAppService`, sessies en schermen voor Android Auto.
+- `:core-theme`: thema-engine, tokens, slots, themacatalogus (zie hieronder).
+- `:core-map`: MapLibre-wrapper, kaartstijlen per thema, lagen voor route, meldingen, voertuig en decoraties.
+- `:core-navigation`: Ferrostar-integratie, routestatus, instructies, rijstroken, stem.
+- `:data-routing`, `:data-search`, `:data-traffic`, `:data-reports`, `:data-speed`: repositories per bron.
+- `:backend`: aparte repository of map met server, importjobs en deployscripts.
+
+### Thema-engine: ontworpen voor vergaande aanpassingen
+
+Een thema is meer dan een kleurenset. Uit de prototypes blijkt dat thema's ook de vorm van panelen (schuine hoeken, pixelranden), iconen, het eigen voertuig (slee, vuurpijl, pompoen), decoraties op de kaart, matrixborden en hele onderdelen zoals tooltips anders tekenen. Daarom geldt vanaf fase 1:
+
+1. **Geen enkel scherm gebruikt hardgecodeerde kleuren, vormen of iconen.** Alles komt uit een `ThemeSpec` die via een CompositionLocal (telefoon) en een eigen provider (Auto) beschikbaar is.
+2. **Een `ThemeSpec` heeft vier lagen:**
+   1. *Tokens:* kleuren, typografie (eigen lettertypes), randdikte, hoekvorm (rond, recht, schuin afgesneden), schaduw of gloed, textuur.
+   2. *Kaartstijl:* een MapLibre-stijl (JSON) per thema, altijd in een dag- én een nachtvariant. Android Auto verplicht een lichte of donkere kaart als het systeem daarom vraagt ([bron](https://developer.android.com/design/ui/cars/guides/app-types/navigation-apps?hl=en)).
+   3. *Assets:* iconenset per meldingstype, voertuig (statisch of geanimeerd), snelheidsbord, matrixbordstijl, decoratielaag, geluiden.
+   4. *Slots:* vervangbare tekenfuncties voor onderdelen, met een standaardversie. Voorbeelden: `ReportTooltip`, `SpeedSign`, `CurrentSpeed`, `InstructionCompact`, `InstructionBanner`, `LaneGuidance`, `MatrixBoard`, `EtaCard`, `RerouteAdvice`, `Toast`, `ActionButton`, `ReportTile`, `Vehicle`. Een thema mag elk slot overschrijven.
+3. **Gedrag ligt niet in het thema.** Thema's bepalen hoe iets eruitziet, nooit wanneer het verschijnt. Wanneer een rijstrook- of omleidingsblok zichtbaar is, beslist de navigatielaag.
+4. **Thema's zijn data waar het kan.** Tokens, kaartstijl en assets staan in een themapakket (map met JSON en vectorbestanden). Alleen slots die echt anders tekenen zijn code. Zo kunnen later thema's als los downloadpakket (Play Asset Delivery) worden toegevoegd.
+5. **Testthema in fase 1.** Naast de drie klassieke thema's komt een intern testthema dat bewust extreem is (pixelvormen, ander voertuig, andere tooltips). Dat thema wordt niet uitgebracht, maar bewijst dat de slots werken voordat de rest van de app wordt gebouwd.
+6. **Screenshottests per thema.** Elk scherm wordt automatisch in elk thema gerenderd (Paparazzi of Roborazzi), zodat een nieuw thema geen scherm ongemerkt breekt.
+
+## Fasering
+
+De bouw loopt in tien fasen (0 t/m 9), gevolgd door testen en publicatie en als laatste de overige thema's. Elke fase eindigt met een build die op een echte telefoon draait en een korte demo aan de opdrachtgever. Android Auto staat als aparte fase, maar de datalaag en viewmodels worden vanaf fase 1 zo opgezet dat Auto ze direct kan hergebruiken.
+
+*Roadmap (grove schatting, in weken):*
+
+| Fase | Start (wk) | Duur | Go/no-go |
+| --- | --- | --- | --- |
+| 0 Voorbereiding | 0 | 1 | |
+| 1 Thema-engine | 1 | 3 | ja: thema-engine bewezen |
+| 2 Kaart | 4 | 2 | |
+| 3 Zoeken | 6 | 2 | |
+| 4 Routes | 8 | 2 | |
+| 5 Navigatie | 10 | 5 | ja: eerste volledige rit |
+| 6 Snelheid | 15 | 3 | |
+| 7 Live verkeer | 18 | 6 | |
+| 8 Meldingen | 24 | 3 | |
+| 9 Android Auto | 27 | 4 | ja: Auto klaar |
+| Test en publicatie | 31 | 4 | ja: live in Play |
+
+De overige thema's starten pas na de publicatie en staan daarom niet in deze tijdlijn. Fase 5 (navigatie) en 7 (live verkeer) zijn het grootst; daar zit ook het meeste risico.
+
+### Fase 0 · Voorbereiding
+
+Doel: alles staat klaar om te bouwen, zonder dat er later op accounts of toestemmingen gewacht hoeft te worden.
+
+**Taken**
+
+- [ ] Kiezen tussen persoonlijk en organisatieaccount voor Play Console en dat account registreren en verifiëren.
+- [ ] App-naam en package name vastleggen (bijv. `nl.<naam>.navigatie`); package name kan na publicatie niet meer wijzigen.
+- [ ] Repository aanmaken met branch-strategie (main + feature branches, pull requests met review).
+- [ ] CI opzetten: build, lint (ktlint/detekt), unit tests en screenshottests bij elke pull request; ondertekende release-build bij een tag.
+- [ ] Upload-sleutel en Play App Signing instellen; sleutels in een kluis (bijv. 1Password of GitHub Secrets), nooit in de repository.
+- [ ] Projectbord met de fasen uit dit document als epics.
+- [ ] Server huren in de EU, domein registreren, DNS en TLS (Let's Encrypt) instellen.
+- [ ] Firebase-project aanmaken (Crashlytics).
+- [ ] Mapillary-account en client token aanvragen.
+- [ ] Testgroep werven: minimaal 12 vaste testers met een Android-telefoon, van wie een paar met Android Auto in de auto (nodig voor de gesloten test bij een persoonlijk account).
+- [ ] Juridische punten uit “Benodigdheden vooraf” uitzetten (privacyverklaring, ODbL-toets).
+
+**Oplevering:** lege app die via CI gebouwd wordt en via de interne testtrack in Play Console op een telefoon te installeren is.
+
+**Klaar als:** een pull request automatisch gebouwd en getest wordt, en een tag automatisch een ondertekende build in de interne testtrack zet.
+
+### Fase 1 · Fundament en thema-engine
+
+Doel: de skeletstructuur van de app en een thema-engine die elk later thema aankan, met de drie klassieke thema's als eerste invulling.
+
+**Taken**
+
+- [ ] Multi-module Gradle-project opzetten volgens de moduleindeling hierboven; `minSdk` 26, `targetSdk` 36 (vereist voor nieuwe apps sinds 31 augustus 2026, [bron](https://developer.android.com/google/play/requirements/target-sdk?hl=en)).
+- [ ] Hilt, Room, DataStore, Kotlin Flow en navigatie tussen schermen (Compose Navigation) inrichten.
+- [ ] `ThemeSpec` uitwerken met de vier lagen (tokens, kaartstijl, assets, slots) en een `ThemeRegistry` die thema's per id levert.
+- [ ] Alle slots uit de lijst hierboven definiëren met een standaardimplementatie; schermen gebruiken alleen slots en tokens.
+- [ ] Vormensysteem bouwen dat naast ronde hoeken ook rechte, schuin afgesneden en getrapte (pixel) randen ondersteunt, plus rand, schaduw en gloed als tokens.
+- [ ] Klassiek licht, klassiek donker en klassiek nacht invullen volgens het ontwerpcanvas, inclusief iconenset voor alle meldingstypen (flitser, file, ongeluk, werk, politie, gevaar, traject, stilstaand voertuig, slecht wegdek, weg dicht, pech).
+- [ ] Intern testthema bouwen dat minimaal vier slots overschrijft (tooltip, voertuig, instructiekaart, knop) en een eigen textuur heeft.
+- [ ] Automatisch wisselen tussen dag en nacht (zonsopkomst/-ondergang of systeemmodus), handmatig te overschrijven.
+- [ ] Instellingenscherm met themakeuze en kleine voorbeeldweergave per thema, zoals in het prototype.
+- [ ] Screenshottests: elk scherm in elk thema, in staand en liggend formaat.
+- [ ] Toestemmingenflow voor locatie (precies, tijdens gebruik) en meldingen, met uitleg waarom.
+
+**Oplevering:** app met lege schermen (startscherm, navigatiescherm, menu) die in elk thema correct worden opgebouwd, inclusief het testthema.
+
+**Klaar als:** het testthema zonder aanpassing aan schermcode werkt, de screenshottests in CI draaien, en een codereview bevestigt dat er geen hardgecodeerde kleuren of vormen in schermcode zitten.
+
+### Fase 2 · Kaart en vrije kaart
+
+Doel: het startscherm uit het prototype werkt: een vrij te bedienen kaart in het gekozen thema, zonder meebewegen en zonder waarschuwingen.
+
+**Taken**
+
+- [ ] MapLibre Native integreren in `:core-map` met één `MapController` die zowel een Compose-weergave (telefoon) als een `Surface` (Android Auto, fase 9) kan bedienen.
+- [ ] Kaartstijl per thema maken (dag en nacht) op basis van het OpenMapTiles-schema: snelweg, hoofdweg en overige wegen duidelijk onderscheiden, zoals op het canvas.
+- [ ] Tegelbron instelbaar maken (eerst OpenFreeMap, later eigen PMTiles) zonder appwijziging, via een configuratie-endpoint.
+- [ ] Eigen locatie tonen met het themavoertuig uit het slot `Vehicle`, inclusief richting (bearing).
+- [ ] Gebaren: slepen, knijpen, draaien, kantelen; knoppen voor in- en uitzoomen en terug naar eigen locatie.
+- [ ] Startscherm opbouwen: zoekbalk, snelkeuzes (Thuis, Werk, Tanken, Laden, Parkeren), recente bestemmingen, knoppen rechts (menu, verkeer aan/uit, zoom, locatie).
+- [ ] Lang drukken op de kaart plaatst een speld met kaartje “Gekozen locatie” en de knoppen Wissen en Route.
+- [ ] Verkeerslaag aan/uit (vult zich in fase 7).
+- [ ] Bronvermelding OpenStreetMap op de kaart.
+- [ ] Prestatiebudget vastleggen: kaart moet op het middenklassetoestel vloeiend (rond 60 fps) bewegen.
+
+**Oplevering:** startscherm met werkende kaart in alle klassieke thema's en het testthema.
+
+**Klaar als:** de kaart in licht, donker en nacht overeenkomt met het canvas, themawissel zonder herstart werkt, en geheugen en framerate binnen het budget blijven.
+
+### Fase 3 · Zoeken, plaatsen en geschiedenis
+
+Doel: een bestemming vinden gaat snel, met typen op de telefoon en met spraak in de auto.
+
+**Taken**
+
+- [ ] Photon op de server installeren met een index voor Nederland, België, Luxemburg en Duitsland (meertalig: Nederlands, Frans, Duits), met dagelijkse of wekelijkse update uit OSM.
+- [ ] Zoekscherm “Waarheen?”: zoeken terwijl je typt, resultaten gesorteerd op afstand tot de eigen locatie, afstand per resultaat.
+- [ ] Categorieën: tanken, laden, parkeren (P+R), met resultaten langs de route zodra er genavigeerd wordt (nodig voor tussenstops in fase 5).
+- [ ] Thuis en Werk instellen en wijzigen.
+- [ ] Geschiedenis lokaal opslaan in Room (bestemming, tijdstip, afstand), tonen op het startscherm (laatste twee) en als volledige lijst met “wissen”.
+- [ ] Spraakinvoer via de Android-spraakherkenning, met dezelfde zoeklogica.
+- [ ] Omgekeerd geocoderen voor een gekozen punt op de kaart (“Stationsweg 12”).
+- [ ] Gedeelde links en intents ontvangen (`geo:` en Google Maps-links), zodat andere apps een adres naar deze app kunnen sturen.
+
+**Oplevering:** zoeken, snelkeuzes en geschiedenis werken van startscherm tot gekozen bestemming.
+
+**Klaar als:** 20 vooraf vastgelegde testadressen (stad, dorp, straat met huisnummer, bedrijf, tankstation) in de top 3 verschijnen en de eerste resultaten binnen 300 ms na een toetsaanslag zichtbaar zijn op 4G.
+
+### Fase 4 · Routeplanning en routekeuze
+
+Doel: van bestemming naar gekozen route, met een vergelijking van de opties zoals in het scherm “Naar Werk” van het prototype.
+
+**Taken**
+
+- [ ] Valhalla op de server installeren met OSM-extracten van Nederland, België, Luxemburg en Duitsland (Geofabrik), automatische herbouw van de routegraaf minstens wekelijks.
+- [ ] Routes opvragen met alternatieven (minimaal 3): snelste, zonder snelweg, zuinigste. Per route: reistijd, afstand, aantal flitsers en werkvakken op de route (vult zich in fase 7 en 8).
+- [ ] Routekeuzescherm: kaart met alle routes in themakleuren, lijst met de opties, knop “Start navigatie”.
+- [ ] Routevoorkeuren in instellingen: tol vermijden, snelweg vermijden, veerboten vermijden.
+- [ ] Route-overzicht tijdens navigatie (tik op de reistijd): hele route op de kaart, resterende tijd en afstand, aankomsttijd.
+- [ ] Tussenstop toevoegen: zoeken of categorie (tanken, laden, parkeren) langs de route; route opnieuw berekenen met de stop; stop verwijderen.
+- [ ] Fallback als de eigen server niet bereikbaar is: duidelijke melding, opnieuw proberen. Optioneel een betaalde Valhalla-provider als reserve.
+
+**Oplevering:** van zoekresultaat via routekeuze naar een route-object dat fase 5 kan navigeren.
+
+**Klaar als:** 30 testritten (20 in Nederland, 10 in België en Duitsland, inclusief grensovergangen) een route opleveren die een ervaren bestuurder logisch vindt, en een route binnen 2 seconden berekend is.
+
+### Fase 5 · Navigatie
+
+Doel: de kern van de app. Turn-by-turn navigatie met de schermindeling uit het telefoonprototype, gesproken instructies, rijstrookbegeleiding en een aankomstscherm.
+
+**Taken: navigatie-engine**
+
+- [ ] Ferrostar integreren met de Valhalla-routes uit fase 4; locatie via de Fused Location Provider, met een foreground service zodat navigatie doorloopt als het scherm uit is.
+- [ ] Snappen aan de route, afwijking detecteren en automatisch herberekenen (met korte melding onderin).
+- [ ] Gesproken instructies via Android Text-to-Speech in het Nederlands; volume en dempen via de knop Geluid; audiofocus netjes afhandelen (muziek zachter tijdens een instructie).
+- [ ] Simulatiemodus voor ontwikkelaars: een route afspelen met instelbare snelheid, plus het afspelen van opgenomen GPS-sporen (nodig voor tests en voor de Android Auto-review).
+
+**Taken: scherm (volgens prototype)**
+
+- [ ] Kaart volgt de auto in rijrichting, met een ruim overzicht op de snelweg en automatisch inzoomen op de rijstroken alleen vlak voor een afslag.
+- [ ] Kaart en eigen voertuig schuiven omhoog als onderaan een groter blok verschijnt (grote instructie, rijstroken, omleidingsadvies), zodat de auto altijd zichtbaar blijft.
+- [ ] Ingeklapte instructie linksonder naast snelheid; grote instructie boven de reistijd als er een actie nodig is (afslag, afrit). Tikken op de compacte instructie klapt hem uit.
+- [ ] Rijstrookbegeleiding uit de `turn:lanes`-gegevens van Valhalla: alleen tonen als er een actie nodig is. Telefoon: naast de snelheid. Auto (fase 9): eigen blok onderin het midden.
+- [ ] Reistijdkaart: resterende minuten, afstand, aankomsttijd; tik opent het route-overzicht.
+- [ ] Knoppen rechts: Melden, Tussenstop, Geluid, Menu. Stoppen zit in het menu.
+- [ ] Korte meldingen (toasts) klein en onderin, zoals “Route naar Werk gestart”.
+- [ ] Aankomstscherm: adres, aankomsttijd, afstand, rijtijd, aantal meldingen onderweg, parkeersuggestie in de buurt, beoordeling met sterren, knoppen Klaar en Waarheen nu? Beeld bovenaan volgens het besluit over straatbeelden (zie juridisch).
+- [ ] Navigatie stoppen en hervatten.
+
+**Oplevering:** volledige rit van start tot aankomst op de telefoon, inclusief tussenstop en herberekenen.
+
+**Klaar als:** 10 echte ritten (snelweg, provinciale weg, stad, rotondes, turborotonde) zonder gemiste instructie verlopen, de instructies op tijd worden uitgesproken (circa 2 km, 500 m en bij de afslag op de snelweg) en het accugebruik binnen 10% per uur blijft bij scherm aan.
+
+### Fase 6 · Snelheid en snelheidslimieten
+
+Doel: de bestuurder ziet altijd de geldende limiet en de eigen snelheid, en ziet een komende snelheidsverandering op de kaart.
+
+**Bronnen, in volgorde van voorrang**
+
+1. Dynamische limiet van een matrixbord boven de rijstrook (NDW, fase 7).
+2. [RWS maximumsnelhedenkaart](https://data.overheid.nl/dataset/67549-maximum-snelhedenkaart---wegvakken--rws-) op het Nationaal Wegenbestand (CC-0, maandelijkse mutaties, inclusief tijdvensters zoals 100 overdag en 130 's avonds). Alleen Nederland; in België, Luxemburg en Duitsland leunt de limiet op OSM en Mapillary, met extra steekproeven daar.
+3. `maxspeed` uit OpenStreetMap.
+4. Mapillary-verkeersborden als controle en aanvulling waar 2 en 3 ontbreken of elkaar tegenspreken.
+
+**Taken**
+
+- [ ] Importjob op de server: RWS-limieten koppelen aan de OSM-wegen die Valhalla gebruikt (map matching van NWB-wegvakken op OSM), maandelijks verversen.
+- [ ] Limieten meesturen met de route (per segment), zodat de app ook zonder netwerk de limiet onderweg kent.
+- [ ] Huidige snelheid uit GPS tonen (`CurrentSpeed`-slot), rood of themawaarschuwing bij meer dan 2 km/u boven de limiet; optioneel geluidssignaal.
+- [ ] Komende limietwijziging als klein bord op de kaart, op de plek waar de wijziging ingaat, zonder tekst erbij.
+- [ ] Tijdsafhankelijke limieten correct toepassen op basis van de huidige tijd.
+- [ ] Instelling: snelheidsmarge en waarschuwingsgeluid aan/uit.
+
+**Oplevering:** limiet en snelheid in beeld tijdens navigatie en tijdens vrij rijden.
+
+**Klaar als:** op 100 steekproefpunten (snelweg, N-weg, 30-zone, bebouwde kom) de getoonde limiet overeenkomt met het bord ter plaatse, met een doel van minimaal 95% correct.
+
+### Fase 7 · Live verkeer, matrixborden en omleidingsadvies
+
+Doel: files, werkzaamheden, incidenten en matrixborden staan op de kaart en op de route, en de app stelt een snellere route voor als de file te lang wordt.
+
+**Bronnen (NDW, open data)**
+
+- *Matrixsignaalinformatie:* de stand van alle matrixborden, elke minuut ververst, plus een maandelijks bestand met de coördinaten van de borden ([bron](https://docs.ndw.nu/en/faq/beeldstanden/)).
+- *DATEX II v3-feeds:* actueel beeld, veiligheidsgerelateerde berichten (SRTI) en de planningsfeed voor werkzaamheden en evenementen. Sommige feeds, zoals rijstrooksignalering, zijn niet voor iedereen beschikbaar ([bron](https://docs.ndw.nu/en/handleidingen/NCIS/WebportaalD2v3/)).
+- *Actuele snelheden en reistijden* van meetlussen op het hoofdwegennet, om files zelf te detecteren.
+- Eigen bron vanaf fase 8: anonieme, geaggregeerde snelheden van gebruikers en meldingen.
+
+**Bronnen buiten Nederland**
+
+- *België:* de DATEX II-feed van het [Verkeerscentrum Vlaanderen](https://www.vlaanderen.be/datavindplaats/catalogus/datex2-feed-verkeerscentrum-vlaanderen-full-version) met verkeersdrukte, incidenten, werkzaamheden en evenementen op de Vlaamse snelwegen. Wallonië en Brussel: bron nog uitzoeken.
+- *Duitsland:* de open [Autobahn-API](https://freepublicapis.com/autobahn-api-de) (werkzaamheden, afsluitingen, waarschuwingen; geen sleutel nodig) en DATEX II-feeds via de [Mobilithek](https://bayerninfo.de/en/about-bayerninfo-1/data-offer/private-transport-data), het nationale toegangspunt, waaronder standen van verkeerssignalering (dynamische limieten, omleidingsadviezen) die elke minuut worden bijgewerkt.
+- *Luxemburg:* bron nog uitzoeken.
+- *Overal:* eigen anonieme snelheden van gebruikers vullen de gaten.
+
+**Taken: server**
+
+- [ ] Importservice die de NDW-feeds ophaalt (elke minuut voor matrixborden en actueel beeld), DATEX II parseert en de locaties koppelt aan de OSM-wegen.
+- [ ] Filedetectie: segmenten met snelheid ver onder de vrije snelheid markeren als druk of file, met lengte en vertraging.
+- [ ] Verkeersdata serveren als compacte vector-tegels (voor de kaartlaag) en als lijst langs een route (voor waarschuwingen en vertraging).
+- [ ] Verkeer meewegen in Valhalla (live snelheden) zodat reistijden en alternatieven kloppen.
+
+**Taken: app**
+
+- [ ] Verkeerslaag op de kaart: druk en file in themakleuren, ook op het startscherm als de verkeersknop aan staat.
+- [ ] Waarschuwingen bovenaan over de volle breedte, met thema-icoon en korte tekst (werkvak, schoolzone, file).
+- [ ] Matrixborden: bovenaan als digitale LED-weergave (rood kruis, pijlen, limieten) met advies eronder, en op de kaart op de plek van de portaal boven de weg.
+- [ ] Tooltips op de kaart voor naderende situaties (slot `ReportTooltip`), met lijntje naar het punt op de weg.
+- [ ] Omleidingsadvies: als een alternatief minstens een instelbare drempel sneller is (bijv. 4 minuten), vervangt het advies de reistijdkaart op de telefoon (onderin het midden op Android Auto) met Blijven of Kies route; zonder reactie verdwijnt het na een time-out.
+- [ ] Trajectcontrole: balk met gemiddelde snelheid, maximum en resterende afstand zolang je in het traject rijdt.
+- [ ] Vertraging meerekenen in de aankomsttijd en die tijdens de rit bijwerken.
+
+**Oplevering:** live verkeer op kaart en route, matrixborden, trajectcontrole en omleidingsadvies.
+
+**Klaar als:** een vergelijking op 10 drukke spitsmomenten met NDW-verkeersinformatie of de ANWB laat zien dat de getoonde files binnen 2 minuten na de bron verschijnen, en matrixbordstanden overeenkomen met wat er boven de weg staat.
+
+### Fase 8 · Meldingen, flitsers en backend
+
+Doel: gebruikers kunnen tijdens het rijden met één tik iets melden, en iedereen ziet die meldingen en de vaste flitsers op de kaart.
+
+**Bronnen voor flitsers**
+
+- Vaste flitspalen en trajectcontroles: OpenStreetMap (`highway=speed_camera`, `enforcement=average_speed`) als startset, aangevuld en gecontroleerd door gebruikers. Het OM breidt het aantal handhaaflocaties uit van ongeveer 650 naar minstens 1.450 ([bron](https://www.om.nl/actueel/nieuws/2026/05/20/veel-meer-flitspalen-geautomatiseerde-handhaving-verdubbelt)), dus de dataset vraagt actief onderhoud.
+- Mobiele flitsers en politiecontroles: alleen via meldingen van gebruikers.
+
+**Taken: backend**
+
+- [ ] Datamodel in PostGIS: melding (type, subtype, locatie, rijrichting, tijd, bevestigingen, verlopen), flitspaal (type, richting, limiet, bron).
+- [ ] API: meldingen in een gebied of langs een route opvragen; melding plaatsen; bevestigen (“staat er nog”) of ontkrachten (“niet meer gezien”); intrekken binnen een korte tijd.
+- [ ] Levensduur per type (bijv. mobiele flitser 2 uur, pech 1 uur, werkvak tot einddatum) en automatisch verlopen; vaker bevestigd betekent langer zichtbaar.
+- [ ] Misbruikbescherming: anonieme apparaat-id met rate limiting, betrouwbaarheidsscore per apparaat, geen accounts nodig in v1.
+- [ ] Realtime bijwerken naar de app (server-sent events of polling elke 30–60 seconden tijdens navigatie).
+- [ ] Beheerpagina (eenvoudig) om meldingen en flitspalen te bekijken en te corrigeren.
+- [ ] Monitoring en logging (bijv. Grafana en Prometheus of Uptime Kuma) voor alle services; dagelijkse back-up van de database.
+
+**Taken: app**
+
+- [ ] Meldscherm met grote gekleurde tegels in de iconen van het thema, één tik is genoeg: flitser, file, politie, ongeluk, gevaar, werk, stilstaand voertuig, slecht wegdek, weg dicht, pech.
+- [ ] Na de tik direct verzonden; daarna optioneel een subtype kiezen (bijv. flitser: mobiel, vast, trajectcontrole) met aftelbalk; scherm sluit vanzelf na 6 seconden, of na 10 seconden zonder interactie.
+- [ ] Melding ongedaan maken via de korte melding onderin.
+- [ ] Waarschuwingen tijdens de rit: tooltip op de kaart, bovenbalk bij nadering, geluid volgens instelling. In Duitsland worden flitsers en politiecontroles niet getoond en kunnen ze niet gemeld worden (landbepaling op de GPS-positie, ook direct na een grensovergang).
+- [ ] Vragen aan de bestuurder bij een melding op de route (“Staat de flitser er nog?”) met twee grote knoppen, alleen als het veilig kan (niet vlak voor een afslag).
+- [ ] Aantal meldingen onderweg tonen op het aankomstscherm.
+
+**Oplevering:** werkende meldingenketen van tik tot zichtbaar bij andere gebruikers.
+
+**Klaar als:** een melding op toestel A binnen 60 seconden zichtbaar is op toestel B in de buurt, en een melding zonder bevestiging na de ingestelde tijd verdwijnt.
+
+### Fase 9 · Android Auto
+
+Doel: dezelfde rit en functies op het autoscherm, volgens het Android Auto-prototype, binnen de regels van Google (zie de volgende sectie).
+
+**Taken**
+
+- [ ] `CarAppService` met categorie `androidx.car.app.category.NAVIGATION` en de permissie `androidx.car.app.NAVIGATION_TEMPLATES` in het manifest ([bron](https://developer.android.com/training/cars/apps/navigation?hl=en)).
+- [ ] Kaart tekenen op het `Surface` via de `MapController` uit fase 2, met dezelfde themastijl; dag- of nachtkaart volgen als de auto daarom vraagt.
+- [ ] Startscherm: `MapWithContentTemplate` (of `PlaceListNavigationTemplate`) met snelkeuzes en recente bestemmingen; kaart verschuiven en zoomen via de kaartknoppen van het systeem.
+- [ ] Zoeken met spraak (`SearchTemplate` met spraakinvoer); toetsenbord alleen als de auto stilstaat.
+- [ ] Routekeuze: `RoutePreviewNavigationTemplate` met de alternatieven uit fase 4.
+- [ ] Navigatie: `NavigationTemplate` met routingkaart (manoeuvre, afstand, rijstrookpijlen), reistijdschatting en actiestrook (Melden, Tussenstop, Geluid, Menu). Trip-informatie doorgeven aan `NavigationManager` zodat instructies ook in het instrumentenpaneel en als melding buiten de app verschijnen.
+- [ ] Op het kaartoppervlak, in de themastijl: eigen voertuig, route, verkeer, meldingstooltips, snelheidsborden, matrixborden op de portaal, en waar toegestaan de huidige snelheid en limiet.
+- [ ] Meldingen: een `GridTemplate` met de tien meldtypes als grote tegels; na een tik terug naar navigatie met een korte bevestiging.
+- [ ] Waarschuwingen en omleidingsadvies via navigatie-alerts (`Alert`) met de knoppen Blijven en Kies route en een time-out.
+- [ ] Aankomst: melding van aankomst en een korte samenvatting; beoordelen alleen op de telefoon.
+- [ ] Telefoon en auto delen één navigatiesessie: starten op de telefoon en daarna de auto aansluiten (of andersom) laat de rit doorlopen.
+- [ ] Navigatie-intents afhandelen (adres of coördinaten vanuit andere apps of de Google Assistent).
+- [ ] Testen met de Desktop Head Unit en in minstens twee echte auto's met verschillende schermformaten.
+
+**Oplevering:** volledige rit op Android Auto van spraakopdracht tot aankomst.
+
+**Klaar als:** de app aan alle Car App Quality-eisen voor navigatie voldoet (eigen checklist vóór indienen) en een interne testrit van een uur zonder crash of storende vertraging verloopt.
+
+## Android Auto: regels en grenzen voor thema's
+
+Op Android Auto tekent de app alleen de kaart zelf; kaarten, knoppen en lijsten tekent het systeem. Het prototype laat zien hoe alles eruitziet als het hele scherm meegaat met het thema. In de echte app gaat de kaartlaag volledig mee, maar de systeemonderdelen maar beperkt.
+
+**Wat Google eist (selectie)**
+
+- Op het kaartoppervlak mag alleen kaartinhoud en informatie die met rijden te maken heeft staan.
+- Alles wat op de kaart staat (zoals snelheidsinformatie) moet aan de contrasteisen voldoen.
+- De app moet een lichte of donkere kaart tonen als het systeem daarom vraagt. Elk thema heeft daarom een dag- en nachtvariant nodig.
+- Tekst op de kaart bij voorkeur 24 dp of groter en iconen minimaal 36 × 36 dp.
+- Tijdens navigatie buiten het navigatiescherm moeten turn-by-turn-meldingen getoond worden; navigatie-alerts mogen gebruikt worden voor bijvoorbeeld verkeer verderop.
+- Taken mogen maximaal 5 stappen lang zijn ([bron](https://developers.google.com/cars/design/create-apps/ux-requirements/templated-apps)).
+
+Bronnen: [eisen voor navigatie-apps](https://developer.android.com/design/ui/cars/guides/app-types/navigation-apps?hl=en), [Car app quality](https://developer.android.com/distribute/essentials/quality/auto).
+
+**Van prototype naar Android Auto**
+
+| Onderdeel in het prototype | In de echte app | Themastijl mogelijk |
+| --- | --- | --- |
+| Kaart, wegen, route, verkeer | Eigen tekening op het oppervlak | Volledig |
+| Eigen voertuig (incl. slee, vuurpijl, pompoen) | Eigen tekening op het oppervlak | Volledig |
+| Tooltips van meldingen, snelheidsborden op de kaart | Eigen tekening op het oppervlak | Volledig, binnen contrast- en maateisen |
+| Matrixborden op de portaal | Eigen tekening op het oppervlak | Volledig |
+| Maximumsnelheid en huidige snelheid linksonder | Eigen tekening op het oppervlak, vrij van de systeemkaarten; vooraf laten toetsen in de review | Grotendeels |
+| Instructie (compact en groot) | Routingkaart van het systeem | Beperkt: eigen manoeuvre-iconen, systeemopmaak |
+| Rijstrookpijlen | Onderdeel van de routingkaart | Beperkt: eigen pijlafbeeldingen |
+| Reistijd en aankomst | Reistijdkaart van het systeem | Nauwelijks |
+| Knoppen rechts | Actiestrook en kaartknoppen van het systeem | Alleen eigen iconen |
+| Waarschuwingen bovenaan, omleidingsadvies | Navigatie-alert van het systeem | Beperkt: eigen icoon en tekst |
+| Meldscherm met tegels | Grid-template | Beperkt: eigen iconen per tegel |
+| Korte meldingen onderin | Systeemmelding (toast) | Nee |
+| Systeembalk links | Android Auto zelf | Nee |
+
+**Gevolgen voor de bouw**
+
+- Elke themakleur die op de kaart in de auto komt, wordt automatisch getoetst op contrast (unit test per thema, dag en nacht).
+- Iconen voor manoeuvres, rijstroken, meldingen en actieknoppen zitten in het themapakket, zodat ze ook in de systeemonderdelen in themastijl verschijnen.
+- Tijdens de review controleert Google de app in de auto. Als de navigatie-app niet in de Verenigde Staten beschikbaar is, moet de app een nep-GPS-app toestaan zodat de reviewer kan testen ([bron](https://developer.android.com/training/cars/distribute?authuser=0)). De simulatiemodus uit fase 5 helpt hierbij.
+
+## Testen, beta en publicatie
+
+Na fase 9 volgt een testperiode met echte bestuurders, daarna de publicatie in Google Play met Android Auto-ondersteuning.
+
+**Doorlopend tijdens alle fasen**
+
+- Unit tests voor logica (limieten kiezen, meldingen laten verlopen, omleidingsdrempel), screenshottests per thema, en instrumentatietests voor de belangrijkste flows (zoeken → route → navigatie → aankomst).
+- Opgenomen GPS-sporen van echte ritten als vaste testset; elke release speelt ze af in de simulatiemodus.
+- Crashrapporten via Crashlytics; doel: minimaal 99,5% van de sessies zonder crash.
+
+**Testfase vóór publicatie**
+
+- [ ] Interne test (ontwikkelaar en opdrachtgever) via de interne testtrack.
+- [ ] Gesloten test met minimaal 12 testers, 14 dagen achter elkaar ingeschreven. Bij een nieuw persoonlijk account is dit verplicht vóór productietoegang; houd testers actief met een korte opdracht per week.
+- [ ] Android Auto als vormfactor toevoegen in Play Console (Geavanceerde instellingen, Vormfactoren) en een build met Android Auto-ondersteuning in een testtrack zetten ([bron](https://developer.android.com/training/cars/distribute)). De Auto-review is niet blokkerend bij gesloten testen, wel bij open testen en productie.
+- [ ] Store-vermelding: naam, beschrijving, screenshots van telefoon én Android Auto, feature graphic, privacyverklaring, contentrating, Data safety-formulier, uitleg over locatie op de achtergrond (foreground service tijdens navigatie).
+- [ ] Productietoegang aanvragen en vragen over het testen beantwoorden.
+- [ ] Gefaseerde uitrol (bijv. 10%, 50%, 100%) met monitoring op crashes en serverbelasting.
+
+**Na publicatie**
+
+- Jaarlijkse update van `targetSdk`: Google eist dat nieuwe apps en updates een API-niveau van hoogstens een jaar oud targeten.
+- Maandelijks: OSM-, Photon- en Valhalla-data verversen (of vaker), RWS-limieten bijwerken, flitspalenlijst nalopen.
+- Car App Library bijwerken bij nieuwe stabiele versies (beveiligingsfixes).
+
+## Laatste fase: overige thema's
+
+Als de app met de klassieke thema's stabiel in Google Play staat, komen de overige thema's erbij in vier batches, van weinig naar veel maatwerk. Door de thema-engine uit fase 1 is dit vooral ontwerp- en assetwerk; schermcode hoort niet te veranderen.
+
+**Batches**
+
+1. *Alleen tokens, kaartstijl en iconen:* E-ink, Film noir, Golden hour, Denim, Bauhaus, Brutalisme, Art deco, Art nouveau, Kalligrafie, Solarpunk, Winterwonderland, Lente, Zomer, Herfst.
+2. *Textuur en eigen vormen:* Krijtbord, Stoepkrijt, Potloodschets, Borduurgaren, Origami, Klei, Scrapbook, Tattoo, Graffiti, Memphis, Snoep, Schatkaart, Marsrover.
+3. *Eigen slots (andere tooltips, panelen, borden):* Cyberpunk (schuine hoeken, tooltips in de kleur van de melding), Stripboek, Neonbuizen, Steampunk, Pinball, Modelspoorbaan, Bouwsteentjes, Bordspel.
+4. *Eigen voertuig, decoraties en animaties:* Retro arcade, Pixel-RPG, Kerst (arreslee, decoraties), Oud en nieuw (vuurpijl, vuurwerk), Halloween (pompoen, spookjes en vleermuizen).
+
+**Werkwijze per thema**
+
+- [ ] Ontwerp vanaf het canvas uitwerken tot een compleet themapakket: tokens, kaartstijl dag én nacht, iconenset, voertuig, eventuele decoraties en slots.
+- [ ] Contrast-test op de kaart (Android Auto-eis) in dag en nacht.
+- [ ] Screenshottests van alle schermen; visuele review met het prototype ernaast.
+- [ ] Rit in de simulatiemodus, en voor batch 3 en 4 een echte rit, om leesbaarheid tijdens het rijden te controleren.
+- [ ] Prestatiecheck op het middenklassetoestel (texturen en animaties mogen de kaart niet laten haperen).
+
+**Uitlevering**
+
+- Thema's als downloadbaar pakket (Play Asset Delivery of eigen download), zodat de app klein blijft en nieuwe thema's zonder app-update kunnen verschijnen; alleen thema's met nieuwe slots vragen een app-update.
+- Seizoensthema's kunnen automatisch voorgesteld worden in de juiste periode (bijv. Kerst in december), altijd met een knop om terug te gaan.
+- Optioneel later: sommige thema's als betaalde extra (in-app aankoop via Google Play Billing). Dat vraagt een betaalprofiel in Play Console.
+
+## Risico's, open beslissingen en planning
+
+### Planning (grove schatting)
+
+Uitgaande van één ervaren Android-ontwikkelaar voltijds plus een backend-ontwikkelaar voor ongeveer de helft van de tijd, kost v1 met de klassieke thema's ongeveer 35 weken, ruwweg 8 tot 9 maanden. Daarvan komen ongeveer 3 weken door België, Luxemburg en Duitsland, vooral in fase 6 en 7 (extra bronnen per land). De roadmap bovenaan de fasering toont de verdeling. Een tweede Android-ontwikkelaar kan fase 6 t/m 9 deels parallel doen en de doorlooptijd met ongeveer een kwart verkorten. Laat de ontwikkelaar deze schatting na fase 1 herzien.
+
+### Risico's
+
+| Risico | Gevolg | Maatregel |
+| --- | --- | --- |
+| Android Auto-review keurt themaonderdelen op het kaartoppervlak af | Vertraging bij publicatie, ontwerp aanpassen | Vroeg (al in fase 9) een build in de gesloten testtrack zetten; snelheid en limiet desnoods alleen in de systeemkaart |
+| Rijstrookdata in OSM onvolledig | Geen rijstrookpijlen op sommige afritten | Alleen tonen bij volledige data; ontbrekende plekken in OSM laten aanvullen |
+| NDW-feeds veranderen of zijn niet open | Verkeer valt (deels) weg | Importservice los en goed gemonitord; contact opnemen met NDW over een Data & Services-overeenkomst |
+| Gratis tegeldienst stopt of wordt traag | Geen kaart | Tegelbron configureerbaar (fase 2); eigen PMTiles klaar als reserve |
+| Te weinig gebruikers voor betrouwbare meldingen | Weinig of oude meldingen | Startset uit OSM, levensduur per type, bevestigingsvragen |
+| Locatiegegevens en AVG | Boetes, reputatieschade | Geen ritgeschiedenis op de server, privacy by design, verwerkersovereenkomsten |
+| Thema's tasten leesbaarheid aan tijdens het rijden | Onveilig, slechte reviews | Contrast-tests, rijtests per batch, waarschuwingskleuren nooit volledig vrij per thema |
+
+### Open beslissingen
+
+- [ ] Play Console: persoonlijk account of organisatieaccount.
+- [ ] Verdienmodel: gratis, eenmalig betaald, abonnement of betaalde thema's.
+- [ ] Aankomstbeeld: Mapillary-foto, illustratie of weglaten.
+- [ ] Accounts in v1 of later (nu: anoniem met apparaat-id).
+- [ ] Volgorde van uitrol binnen Benelux en Duitsland (alles tegelijk of Nederland eerst live).
+
+### Bijlagen
+
+- [Klikbaar prototype telefoon](https://claude.ai/artifact/6wTD5Edi48WqyeFCF9qcMG)
+- [Klikbaar prototype Android Auto](https://claude.ai/artifact/9cw8fXV9xkTfRife9WRWXP)
+- [Ontwerpcanvas met alle thema's](https://claude.ai/artifact/FMg3JZ7952a5afZHScnXb6)
+
+### Bronnen
+
+- [Google Play: testvereisten nieuwe persoonlijke accounts](https://support.google.com/googleplay/android-developer/answer/14151465)
+- [Google Play: target API-niveau](https://developer.android.com/google/play/requirements/target-sdk?hl=en)
+- [Android for Cars: navigatie-app bouwen](https://developer.android.com/training/cars/apps/navigation?hl=en)
+- [Android for Cars: eisen voor navigatie-apps](https://developer.android.com/design/ui/cars/guides/app-types/navigation-apps?hl=en)
+- [Android for Cars: distributie en review](https://developer.android.com/training/cars/distribute)
+- [Car App Library releases](https://developer.android.com/jetpack/androidx/releases/car-app)
+- [Ferrostar](https://github.com/stadiamaps/ferrostar) · [OpenFreeMap](https://github.com/hyperknot/openfreemap) · [Photon](https://github.com/komoot/photon)
+- [NDW Docs](https://docs.ndw.nu/en/) · [NDW matrixborden](https://docs.ndw.nu/en/faq/beeldstanden/) · [NDW DATEX II v3-feeds](https://docs.ndw.nu/en/handleidingen/NCIS/WebportaalD2v3/)
+- [RWS maximumsnelhedenkaart](https://data.overheid.nl/dataset/67549-maximum-snelhedenkaart---wegvakken--rws-)
+- [Mapillary API](https://www.mapillary.com/developer/api-documentation)
+- [Google Street View Static API, EER-voorwaarden](https://developers.google.com/maps/comms/eea/street-view-static)
+- [OM: uitbreiding flitslocaties](https://www.om.nl/actueel/nieuws/2026/05/20/veel-meer-flitspalen-geautomatiseerde-handhaving-verdubbelt)
+
+* [Stiftung Warentest: Blitzer-Apps in Duitsland](https://www.test.de/Blitzer-App-Ist-die-Warnung-vor-Radarfallen-legal-4417419-0/)
+* [DATEX II-feed Verkeerscentrum Vlaanderen](https://www.vlaanderen.be/datavindplaats/catalogus/datex2-feed-verkeerscentrum-vlaanderen-full-version)
+* [Autobahn-API](https://freepublicapis.com/autobahn-api-de) · [Mobilithek-data via BayernInfo](https://bayerninfo.de/en/about-bayerninfo-1/data-offer/private-transport-data)

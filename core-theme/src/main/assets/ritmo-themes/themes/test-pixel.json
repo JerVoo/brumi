@@ -1,0 +1,52 @@
+{
+  "id": "test-pixel",
+  "name": "Testthema (pixel)",
+  "group": "Intern",
+  "internal": true,
+  "day": "testpixel-dag",
+  "night": "testpixel-nacht",
+  "fonts": {
+    "display": "mono",
+    "body": "mono",
+    "displayWeight": 900,
+    "uppercaseLabels": true,
+    "letterSpacingEm": 0.03
+  },
+  "shapes": {
+    "panel": {
+      "type": "stepped",
+      "size": 4,
+      "steps": 2
+    },
+    "control": {
+      "type": "stepped",
+      "size": 3,
+      "steps": 2
+    },
+    "badge": {
+      "type": "straight"
+    }
+  },
+  "borderWidth": 3,
+  "effect": {
+    "type": "hard",
+    "color": "#66000000",
+    "dx": 4,
+    "dy": 4
+  },
+  "texture": {
+    "type": "scanlines",
+    "color": "#12000000",
+    "size": 4
+  },
+  "icons": [
+    "pixel"
+  ],
+  "slots": {
+    "reportTooltip": "pixel",
+    "instructionBanner": "pixel",
+    "instructionCompact": "pixel",
+    "actionButton": "pixel",
+    "vehicle": "pixel"
+  }
+}

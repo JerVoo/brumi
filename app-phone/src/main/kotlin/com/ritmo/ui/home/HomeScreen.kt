@@ -1,0 +1,277 @@
+package com.ritmo.ui.home
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import com.ritmo.core.data.history.RecentDestination
+import com.ritmo.core.data.settings.AppSettings
+import com.ritmo.core.map.PlaceholderMap
+import com.ritmo.core.map.PlaceholderScene
+import com.ritmo.core.model.Format
+import com.ritmo.core.model.ToastMessage
+import com.ritmo.core.theme.RitmoTheme
+import com.ritmo.core.theme.components.ThemedIcon
+import com.ritmo.core.theme.components.themedSurface
+import com.ritmo.core.theme.slots.ActionButtonParams
+import com.ritmo.core.theme.slots.ToastParams
+import com.ritmo.core.theme.slots.VehicleParams
+import com.ritmo.ui.components.ListRow
+import com.ritmo.ui.components.SectionTitle
+import com.ritmo.ui.components.isLandscape
+import kotlinx.coroutines.delay
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+/** State of the start screen (free map). */
+data class HomeUiState(
+    val recent: List<RecentDestination>,
+    val showTraffic: Boolean,
+    val zoom: Float = 1f,
+    val toast: ToastMessage? = null,
+)
+
+/** Actions on the start screen. */
+data class HomeActions(
+    val onSearch: () -> Unit = {},
+    val onOpenMenu: () -> Unit = {},
+    val onToggleTraffic: () -> Unit = {},
+    val onZoomIn: () -> Unit = {},
+    val onZoomOut: () -> Unit = {},
+    val onLocate: () -> Unit = {},
+    val onQuickPick: (String) -> Unit = {},
+    val onRecent: (RecentDestination) -> Unit = {},
+    val onShowHistory: () -> Unit = {},
+)
+
+@Composable
+fun HomeRoute(
+    settings: AppSettings,
+    recent: List<RecentDestination>,
+    onToggleTraffic: () -> Unit,
+    onOpenMenu: () -> Unit,
+    onStartNavigation: (String) -> Unit,
+) {
+    var zoom by rememberSaveable { mutableFloatStateOf(1f) }
+    var toast by remember { mutableStateOf<ToastMessage?>(null) }
+    LaunchedEffect(toast) {
+        if (toast != null) {
+            delay(3_500)
+            toast = null
+        }
+    }
+    val comingSoon = { what: String -> toast = ToastMessage("$what komt in een volgende fase") }
+    HomeScreen(
+        state = HomeUiState(recent = recent, showTraffic = settings.showTraffic, zoom = zoom, toast = toast),
+        actions =
+            HomeActions(
+                onSearch = { comingSoon("Zoeken") },
+                onOpenMenu = onOpenMenu,
+                onToggleTraffic = {
+                    onToggleTraffic()
+                    toast = ToastMessage(if (settings.showTraffic) "Verkeer verborgen" else "Verkeer zichtbaar")
+                },
+                onZoomIn = { zoom = (zoom * 1.3f).coerceAtMost(4f) },
+                onZoomOut = { zoom = (zoom / 1.3f).coerceAtLeast(0.6f) },
+                onLocate = { zoom = 1f },
+                onQuickPick = { pick ->
+                    // Phase 1: Thuis and Werk start the demo route; search arrives in phase 3.
+                    if (pick == "Thuis" || pick == "Werk") onStartNavigation(pick) else comingSoon(pick)
+                },
+                onRecent = { onStartNavigation(it.name) },
+                onShowHistory = { comingSoon("Geschiedenis") },
+            ),
+    )
+}
+
+private val QUICK_PICKS =
+    listOf(
+        "Thuis" to "home",
+        "Werk" to "work",
+        "Tanken" to "fuel",
+        "Laden" to "charge",
+        "Parkeren" to "parking",
+    )
+
+@Composable
+fun HomeScreen(state: HomeUiState, actions: HomeActions) {
+    val t = RitmoTheme.current
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val landscape = isLandscape
+        PlaceholderMap(
+            Modifier.fillMaxSize(),
+            PlaceholderScene.City,
+            showTraffic = state.showTraffic,
+            zoom = state.zoom,
+        )
+        // Own position.
+        Box(
+            Modifier.fillMaxSize().padding(start = if (landscape) 380.dp else 0.dp),
+            contentAlignment = if (landscape) Alignment.Center else Alignment.Center,
+        ) {
+            t.slots.vehicle(
+                VehicleParams(bearing = 0f, size = 52.dp),
+                Modifier.offset(y = if (landscape) 0.dp else 60.dp),
+            )
+        }
+
+        Box(Modifier.fillMaxSize().safeDrawingPadding().padding(12.dp)) {
+            // Search, menu and quick picks.
+            Column(
+                Modifier
+                    .align(
+                        Alignment.TopStart,
+                    ).then(if (landscape) Modifier.width(360.dp) else Modifier.fillMaxWidth()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    SearchBar(Modifier.weight(1f), actions.onSearch)
+                    t.slots.actionButton(
+                        ActionButtonParams(
+                            null,
+                            "menu",
+                            actions.onOpenMenu,
+                            contentDescription = "Menu en instellingen",
+                        ),
+                        Modifier,
+                    )
+                }
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    QUICK_PICKS.forEach { (label, icon) -> QuickPickChip(label, icon) { actions.onQuickPick(label) } }
+                }
+            }
+            // Map buttons on the right.
+            Column(Modifier.align(Alignment.CenterEnd), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                t.slots.actionButton(
+                    ActionButtonParams(
+                        null,
+                        "traffic",
+                        actions.onToggleTraffic,
+                        contentDescription = "Verkeer tonen",
+                        selected = state.showTraffic,
+                    ),
+                    Modifier,
+                )
+                t.slots.actionButton(
+                    ActionButtonParams(null, "zoom_in", actions.onZoomIn, contentDescription = "Inzoomen"),
+                    Modifier,
+                )
+                t.slots.actionButton(
+                    ActionButtonParams(null, "zoom_out", actions.onZoomOut, contentDescription = "Uitzoomen"),
+                    Modifier,
+                )
+                t.slots.actionButton(
+                    ActionButtonParams(null, "locate", actions.onLocate, contentDescription = "Naar mijn locatie"),
+                    Modifier,
+                )
+            }
+            // Recent destinations.
+            Column(
+                Modifier
+                    .align(if (landscape) Alignment.BottomStart else Alignment.BottomCenter)
+                    .then(if (landscape) Modifier.width(360.dp) else Modifier.fillMaxWidth().padding(end = 0.dp)),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                state.toast?.let { t.slots.toast(ToastParams(it), Modifier.fillMaxWidth()) }
+                RecentSheet(state.recent, actions)
+                Text("© OpenStreetMap-bijdragers", style = t.typography.caption, color = t.map.label)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SearchBar(modifier: Modifier, onClick: () -> Unit) {
+    val t = RitmoTheme.current
+    Row(
+        modifier
+            .heightIn(min = 52.dp)
+            .themedSurface(shape = t.shapes.controlShape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        ThemedIcon("search", t.colors.onPanel, size = 22.dp)
+        Text(t.typography.transform("Waar wil je heen?"), style = t.typography.title, color = t.colors.onPanel)
+    }
+}
+
+@Composable
+private fun QuickPickChip(label: String, iconKey: String, onClick: () -> Unit) {
+    val t = RitmoTheme.current
+    Row(
+        Modifier
+            .height(40.dp)
+            .themedSurface(shape = t.shapes.controlShape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        ThemedIcon(iconKey, t.colors.onPanel, size = 18.dp)
+        Text(t.typography.transform(label), style = t.typography.label, color = t.colors.onPanel)
+    }
+}
+
+private val TIME = DateTimeFormatter.ofPattern("d MMM HH:mm").withZone(ZoneId.systemDefault())
+
+@Composable
+private fun RecentSheet(recent: List<RecentDestination>, actions: HomeActions) {
+    val t = RitmoTheme.current
+    Column(Modifier.fillMaxWidth().themedSurface().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SectionTitle("Recent", Modifier.weight(1f))
+            t.slots.actionButton(ActionButtonParams("Alles", null, actions.onShowHistory), Modifier)
+        }
+        if (recent.isEmpty()) {
+            Text(
+                "Nog geen ritten. Je laatste bestemmingen verschijnen hier.",
+                style = t.typography.body,
+                color = t.colors.onPanel,
+            )
+        } else {
+            recent.take(2).forEach { r ->
+                ListRow(
+                    title = r.name,
+                    subtitle = "${r.address} · ${TIME.format(Instant.ofEpochMilli(r.visitedAtEpochMillis))}",
+                    trailing = Format.distance(r.distanceMeters),
+                    iconKey = "clock",
+                    onClick = { actions.onRecent(r) },
+                )
+            }
+        }
+    }
+}

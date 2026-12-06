@@ -1,0 +1,160 @@
+package com.ritmo.core.theme.packages
+
+import kotlinx.serialization.Serializable
+
+// JSON format of theme packages in assets/ritmo-themes. See docs/themapakket.md.
+
+@Serializable
+internal data class ThemeIndexDto(val themes: List<String>)
+
+@Serializable
+internal data class ThemeDto(
+    val id: String,
+    val name: String,
+    val group: String,
+    val internal: Boolean = false,
+    /** Variant ids (files in variants/). */
+    val day: String,
+    val night: String,
+    val fonts: FontsDto = FontsDto(),
+    val shapes: ShapesDto,
+    val borderWidth: Float = 1f,
+    val effect: EffectDto = EffectDto(),
+    val texture: TextureDto? = null,
+    /** Icon set ids in lookup order; "classic" is always appended as the last fallback. */
+    val icons: List<String> = emptyList(),
+    /** Slot name to slot style, for example "vehicle": "pixel". */
+    val slots: Map<String, String> = emptyMap(),
+)
+
+@Serializable
+internal data class FontsDto(
+    val display: String = "default",
+    val body: String = "default",
+    val displayWeight: Int = 800,
+    val uppercaseLabels: Boolean = false,
+    val letterSpacingEm: Float = 0f,
+)
+
+@Serializable
+internal data class ShapeDto(
+    val type: String,
+    val size: Float = 0f,
+    val steps: Int = 2,
+    val onlyBottomEnd: Boolean = false,
+)
+
+@Serializable
+internal data class ShapesDto(val panel: ShapeDto, val control: ShapeDto, val badge: ShapeDto)
+
+@Serializable
+internal data class EffectDto(
+    val type: String = "none",
+    val color: String = "#00000000",
+    val size: Float = 0f,
+    val dx: Float = 0f,
+    val dy: Float = 0f,
+)
+
+@Serializable
+internal data class TextureDto(val type: String, val color: String, val size: Float)
+
+@Serializable
+internal data class VariantDto(
+    val id: String,
+    val dark: Boolean,
+    val colors: ColorsDto,
+    val map: MapDto,
+    val reportColors: Map<String, String>,
+    val badge: BadgeDto,
+    val reportTile: ReportTileDto,
+    val speedSign: SpeedSignDto,
+    val matrix: MatrixDto,
+    val mapStyle: String? = null,
+)
+
+@Serializable
+internal data class ColorsDto(
+    val background: String,
+    val panel: String,
+    val panelAlt: String,
+    val onPanel: String,
+    val border: String,
+    val accent: String,
+    val onAccent: String,
+    val danger: String,
+    val onDanger: String,
+    val positive: String,
+    val positiveText: String,
+    val warning: String,
+    val onWarning: String,
+    val scrim: String,
+)
+
+@Serializable
+internal data class MapDto(
+    val land: String,
+    val field: String,
+    val park: String,
+    val water: String,
+    val block: String,
+    val minorRoad: String,
+    val majorRoad: String,
+    val motorway: String,
+    val motorwayEdge: String,
+    val laneMarking: String,
+    val median: String,
+    val route: String,
+    val routeAlternative: String,
+    val busy: String,
+    val jam: String,
+    val vehicle: String,
+    val vehicleInner: String,
+    val label: String,
+    val tree: String,
+    val gantry: String,
+)
+
+@Serializable
+internal data class BadgeDto(
+    val shape: String,
+    val fill: String,
+    val stroke: String,
+    val strokeWidth: Float,
+    val glyph: String,
+    val glyphScale: Float = 0.6f,
+)
+
+@Serializable
+internal data class ReportTileDto(val background: String, val content: String, val border: String)
+
+@Serializable
+internal data class SpeedSignDto(val fill: String, val ring: String, val text: String)
+
+@Serializable
+internal data class MatrixDto(
+    val background: String,
+    val cell: String,
+    val red: String,
+    val white: String,
+    val frame: String,
+)
+
+@Serializable
+internal data class IconSetDto(val id: String, val viewport: Float = 24f, val icons: Map<String, IconDto>)
+
+/** Either vector [parts] or pixel [rows]. */
+@Serializable
+internal data class IconDto(val parts: List<IconPartDto> = emptyList(), val rows: List<String> = emptyList())
+
+@Serializable
+internal data class IconPartDto(
+    val d: String,
+    /** "fill" or "stroke". */
+    val mode: String = "stroke",
+    val width: Float = 2f,
+    /** "butt", "round" or "square". */
+    val cap: String = "round",
+    /** "miter", "round" or "bevel". */
+    val join: String = "round",
+)
