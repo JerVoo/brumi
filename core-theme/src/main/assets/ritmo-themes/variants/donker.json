@@ -15,7 +15,15 @@
     "positiveText": "#5DD68A",
     "warning": "#3A2614",
     "onWarning": "#FFC58F",
-    "scrim": "#99000000"
+    "scrim": "#99000000",
+    "onPanelMuted": "#A9B1BC",
+    "accentDeep": "#154A96",
+    "onAccentMuted": "#DCE8FF",
+    "control": "#262B33",
+    "controlBorder": "#3A414B",
+    "warningBorder": "#7A4A1E",
+    "reportIcon": "#FF8A3D",
+    "locateIcon": "#4C9BFF"
   },
   "map": {
     "land": "#1B1F25",
@@ -37,7 +45,10 @@
     "vehicleInner": "#EEF1F5",
     "label": "#9AA3AE",
     "tree": "#2A4A33",
-    "gantry": "#9AA3AE"
+    "gantry": "#9AA3AE",
+    "hazard": "#FF8A3D",
+    "shield": "#C8102E",
+    "onShield": "#FFFFFF"
   },
   "reportColors": {
     "flitser": "#D7261E",
@@ -66,9 +77,9 @@
     "border": "@report"
   },
   "speedSign": {
-    "fill": "#FFFFFF",
+    "fill": "#F4F4F4",
     "ring": "#D7261E",
-    "text": "#111111"
+    "text": "#1B1F24"
   },
   "matrix": {
     "background": "#0B0B0C",
@@ -77,5 +88,8 @@
     "white": "#F2F2F2",
     "frame": "#0B0B0C"
   },
-  "mapStyle": "map-styles/klassiek-donker.json"
+  "mapStyle": "map-styles/klassiek-donker.json",
+  "extras": {
+    "parkLabel": "#7FB98A"
+  }
 }

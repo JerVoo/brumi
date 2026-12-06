@@ -1,0 +1,53 @@
+package com.ritmo.core.theme.slots
+
+import com.ritmo.core.model.Format
+import com.ritmo.core.model.Hazard
+import com.ritmo.core.model.Instruction
+import com.ritmo.core.model.Maneuver
+import com.ritmo.core.theme.ResolvedTheme
+
+/**
+ * Display texts built from navigation data, with the theme's wording applied. Theme packages can change
+ * words through `"words"`; templates use `{label}`, `{label_lc}`, `{LABEL}`, `{distance}`, `{limit}` and `{speed}`.
+ */
+internal object SlotText {
+    fun maneuverWord(t: ResolvedTheme, maneuver: Maneuver): String {
+        val base = Format.maneuverWord(maneuver)
+        val key =
+            when (maneuver) {
+                Maneuver.LEFT, Maneuver.SLIGHT_LEFT, Maneuver.SHARP_LEFT -> "left"
+                Maneuver.RIGHT, Maneuver.SLIGHT_RIGHT, Maneuver.SHARP_RIGHT -> "right"
+                else -> return base
+            }
+        val word = t.spec.words[key] ?: return base
+        return base.replace(if (key == "left") "links" else "rechts", word)
+    }
+
+    /** "Links · Stationsweg" (or "Afrit 16 · Houten" for exits, "A12 richting Utrecht" when going straight). */
+    fun actionLine(t: ResolvedTheme, i: Instruction): String =
+        when {
+            i.exitNumber != null -> Format.roadLine(i)
+            i.maneuver == Maneuver.STRAIGHT -> i.towards?.let { "${i.road} richting $it" } ?: i.road
+            else -> "${maneuverWord(t, i.maneuver).replaceFirstChar { it.uppercase() }} · ${i.road}"
+        }
+
+    fun thenLine(t: ResolvedTheme, i: Instruction): String? {
+        val then = i.thenManeuver ?: return i.towards?.let { "Richting $it" }
+        return listOfNotNull("Daarna ${maneuverWord(t, then)}", i.thenRoad).joinToString(" · ")
+    }
+
+    fun hazard(t: ResolvedTheme, h: Hazard, limit: Int?, speed: Int, key: String = "hazard"): String =
+        fill(t.spec.words[key] ?: "{label} over {distance}", h, limit, speed)
+
+    fun minutes(t: ResolvedTheme, minutes: Int): String =
+        if (minutes < 60) "$minutes ${t.spec.word("minutes", "min")}" else Format.minutes(minutes)
+
+    private fun fill(template: String, h: Hazard, limit: Int?, speed: Int): String =
+        template
+            .replace("{label_lc}", h.label.lowercase())
+            .replace("{LABEL}", h.label.uppercase())
+            .replace("{label}", h.label)
+            .replace("{distance}", Format.distance(h.distanceMeters))
+            .replace("{limit}", limit?.toString() ?: "")
+            .replace("{speed}", speed.toString())
+}

@@ -1,0 +1,103 @@
+{
+  "id": "rpg-dag",
+  "dark": false,
+  "colors": {
+    "background": "#88D068",
+    "panel": "#F8F8F8",
+    "panelAlt": "#F8F0D8",
+    "onPanel": "#283040",
+    "border": "#384868",
+    "accent": "#D83030",
+    "onAccent": "#FFFFFF",
+    "danger": "#D83030",
+    "onDanger": "#FFFFFF",
+    "positive": "#48C848",
+    "positiveText": "#1E7A1E",
+    "warning": "#F8F0D8",
+    "onWarning": "#8A1F12",
+    "scrim": "#80000000",
+    "onPanelMuted": "#505868",
+    "control": "#F8F8F8",
+    "controlBorder": "#384868",
+    "warningBorder": "#384868",
+    "reportIcon": "#D83030",
+    "locateIcon": "#4870C8",
+    "speedNumber": "#283040"
+  },
+  "map": {
+    "land": "#88D068",
+    "field": "#68B050",
+    "park": "#58A040",
+    "water": "#58A8F0",
+    "block": "#88D068",
+    "minorRoad": "#E8D490",
+    "majorRoad": "#E8D490",
+    "motorway": "#9098A8",
+    "motorwayEdge": "#606878",
+    "laneMarking": "#F8F8F8",
+    "median": "#9098A8",
+    "route": "#283040",
+    "routeAlternative": "#F8F0D8",
+    "busy": "#F0A030",
+    "jam": "#B01818",
+    "vehicle": "#B01818",
+    "vehicleInner": "#283040",
+    "label": "#283040",
+    "tree": "#307830",
+    "gantry": "#606878",
+    "hazard": "#B01818",
+    "roadEdge": "#C8B070",
+    "decor": "#D84838",
+    "decorAlt": "#A0D0F8",
+    "shield": "#F8F8F8",
+    "onShield": "#D83030"
+  },
+  "reportColors": {
+    "flitser": "#D7261E",
+    "file": "#E8590C",
+    "ongeluk": "#7B2CBF",
+    "werk": "#FF7A00",
+    "politie": "#1A4FB5",
+    "gevaar": "#F2B705",
+    "traject": "#1A6DE0",
+    "stil": "#0E7C86",
+    "wegdek": "#8B5A2B",
+    "dicht": "#C8102E",
+    "pech": "#5A6B7B"
+  },
+  "badge": {
+    "shape": "square",
+    "fill": "@report",
+    "stroke": "#283040",
+    "strokeWidth": 2,
+    "glyph": "@contrast",
+    "glyphScale": 0.62
+  },
+  "reportTile": {
+    "background": "#F8F8F8",
+    "content": "#283040",
+    "border": "@report"
+  },
+  "speedSign": {
+    "fill": "#F8F8F8",
+    "ring": "#D83030",
+    "text": "#283040"
+  },
+  "matrix": {
+    "background": "#0B0B0C",
+    "cell": "#000000",
+    "red": "#E5322B",
+    "white": "#F2F2F2",
+    "frame": "#0B0B0C"
+  },
+  "mapStyle": null,
+  "extras": {
+    "routeDot": "#FFFFFF",
+    "wall": "#F0E8D8",
+    "door": "#6C4830",
+    "roof2": "#4870C8",
+    "glass": "#A0D0F8",
+    "xp": "#C07010",
+    "barTrack": "#505868"
+  }
+}

@@ -27,7 +27,7 @@ import com.ritmo.core.theme.tokens.SurfaceEffect
 import com.ritmo.core.theme.tokens.Texture
 
 /** Which surface colour a themed container uses. */
-enum class SurfaceRole { Panel, PanelAlt, Accent, Danger, Warning }
+enum class SurfaceRole { Panel, PanelAlt, Control, Accent, Danger, Warning }
 
 /**
  * Applies the theme's surface treatment: effect (shadow, glow, hard offset, inset), background, border and
@@ -40,6 +40,7 @@ fun Modifier.themedSurface(
     border: Boolean = true,
     withEffect: Boolean = true,
     color: Color? = null,
+    borderColorOverride: Color? = null,
 ): Modifier {
     val theme = RitmoTheme.current
     val colors = theme.colors
@@ -47,6 +48,7 @@ fun Modifier.themedSurface(
         color ?: when (role) {
             SurfaceRole.Panel -> colors.panel
             SurfaceRole.PanelAlt -> colors.panelAlt
+            SurfaceRole.Control -> colors.control
             SurfaceRole.Accent -> colors.accent
             SurfaceRole.Danger -> colors.danger
             SurfaceRole.Warning -> colors.warning
@@ -55,6 +57,8 @@ fun Modifier.themedSurface(
         when (role) {
             SurfaceRole.Accent -> colors.accent
             SurfaceRole.Danger -> colors.danger
+            SurfaceRole.Control -> colors.controlBorder
+            SurfaceRole.Warning -> colors.warningBorder
             else -> colors.border
         }
     val borderWidth = theme.spec.borderWidth
@@ -64,7 +68,13 @@ fun Modifier.themedSurface(
         .clip(shape)
         .background(bg, shape)
         .then(if (texture != null) Modifier.texture(texture) else Modifier)
-        .then(if (border && borderWidth > 0.dp) Modifier.border(borderWidth, borderColor, shape) else Modifier)
+        .then(
+            if (border && borderWidth > 0.dp) {
+                Modifier.border(borderWidth, borderColorOverride ?: borderColor, shape)
+            } else {
+                Modifier
+            },
+        )
 }
 
 /** A padded container with the themed surface. */

@@ -68,6 +68,9 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
         }
 
     @Test
+    fun navigationCity() = shoot("navigatie-stad") { Navigation(4) }
+
+    @Test
     fun navigationMatrix() = shoot("navigatie-matrixbord") { Navigation(1) }
 
     @Test
@@ -120,7 +123,17 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0} nacht={1} liggend={2}")
         fun params(): List<Array<Any>> {
-            val themes = listOf("klassiek-licht", "klassiek-donker", "klassiek-nacht", "test-pixel")
+            val themes =
+                listOf(
+                    "klassiek-licht",
+                    "klassiek-donker",
+                    "klassiek-nacht",
+                    "pixel-rpg",
+                    "retro-arcade",
+                    "steampunk",
+                    "cyberpunk",
+                    "test-pixel",
+                )
             return themes.flatMap { theme ->
                 listOf(false, true).flatMap { night ->
                     listOf(false, true).map { land -> arrayOf<Any>(theme, night, land) }

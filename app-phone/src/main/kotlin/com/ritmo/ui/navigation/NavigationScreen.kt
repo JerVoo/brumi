@@ -2,16 +2,11 @@ package com.ritmo.ui.navigation
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.ritmo.core.map.MapAnchor
 import com.ritmo.core.map.PlaceholderMap
 import com.ritmo.core.map.PlaceholderScene
 import com.ritmo.core.model.ReportType
@@ -34,17 +30,8 @@ import com.ritmo.core.navigation.DemoNavigation
 import com.ritmo.core.navigation.NavigationUiState
 import com.ritmo.core.theme.RitmoTheme
 import com.ritmo.core.theme.components.themedSurface
-import com.ritmo.core.theme.slots.ActionButtonParams
-import com.ritmo.core.theme.slots.CurrentSpeedParams
-import com.ritmo.core.theme.slots.EtaCardParams
-import com.ritmo.core.theme.slots.InstructionParams
-import com.ritmo.core.theme.slots.LaneGuidanceParams
-import com.ritmo.core.theme.slots.MatrixBoardParams
-import com.ritmo.core.theme.slots.ReportTooltipParams
-import com.ritmo.core.theme.slots.RerouteAdviceParams
-import com.ritmo.core.theme.slots.SpeedSignParams
-import com.ritmo.core.theme.slots.ToastParams
-import com.ritmo.core.theme.slots.VehicleParams
+import com.ritmo.core.theme.slots.NavigationHudActions
+import com.ritmo.core.theme.slots.NavigationHudParams
 import com.ritmo.ui.components.isLandscape
 import kotlinx.coroutines.delay
 
@@ -53,20 +40,19 @@ data class NavigationScreenState(
     val nav: NavigationUiState,
     val spokenInstructions: Boolean,
     val showTraffic: Boolean,
-    val instructionExpanded: Boolean = false,
     val reportOpen: Boolean = false,
     val toast: ToastMessage? = null,
     val showDemoControls: Boolean = false,
 )
 
 data class NavigationActions(
-    val onToggleInstruction: () -> Unit = {},
     val onReport: () -> Unit = {},
     val onReportType: (ReportType) -> Unit = {},
     val onCloseReport: () -> Unit = {},
-    val onAddStop: () -> Unit = {},
     val onToggleSound: () -> Unit = {},
+    val onLocate: () -> Unit = {},
     val onOpenMenu: () -> Unit = {},
+    val onStop: () -> Unit = {},
     val onEta: () -> Unit = {},
     val onAcceptReroute: () -> Unit = {},
     val onDismissReroute: () -> Unit = {},
@@ -74,7 +60,7 @@ data class NavigationActions(
     val onNextDemoStep: () -> Unit = {},
 )
 
-/** Phase 1: plays the fixed demo states. The real navigation engine replaces this in phase 5. */
+/** Plays the fixed demo states. The real navigation engine replaces this in phase 5. */
 @Composable
 fun NavigationRoute(
     destination: String,
@@ -83,9 +69,9 @@ fun NavigationRoute(
     showDemoControls: Boolean,
     onToggleSound: () -> Unit,
     onOpenMenu: () -> Unit,
+    onStop: () -> Unit,
 ) {
     var step by rememberSaveable { mutableIntStateOf(0) }
-    var expanded by rememberSaveable { mutableStateOf(false) }
     var reportOpen by rememberSaveable { mutableStateOf(false) }
     var rerouteDismissed by rememberSaveable { mutableStateOf(false) }
     var toast by remember { mutableStateOf<ToastMessage?>(ToastMessage("Route naar $destination gestart")) }
@@ -95,7 +81,7 @@ fun NavigationRoute(
             toast = null
         }
     }
-    val base = DemoNavigation.steps[step].let { it.copy(destinationName = destination) }
+    val base = DemoNavigation.steps[step].copy(destinationName = destination)
     val nav = if (rerouteDismissed) base.copy(reroute = null) else base
     NavigationScreen(
         state =
@@ -103,21 +89,18 @@ fun NavigationRoute(
                 nav = nav,
                 spokenInstructions = spokenInstructions,
                 showTraffic = showTraffic,
-                instructionExpanded = expanded,
                 reportOpen = reportOpen,
                 toast = toast,
                 showDemoControls = showDemoControls,
             ),
         actions =
             NavigationActions(
-                onToggleInstruction = { expanded = !expanded },
                 onReport = { reportOpen = true },
                 onReportType = { type ->
                     reportOpen = false
                     toast = ToastMessage("${type.label} gemeld. Bedankt!", undoLabel = "Ongedaan maken")
                 },
                 onCloseReport = { reportOpen = false },
-                onAddStop = { toast = ToastMessage("Tussenstops komen in fase 4") },
                 onToggleSound = {
                     onToggleSound()
                     toast =
@@ -125,7 +108,9 @@ fun NavigationRoute(
                             if (spokenInstructions) "Gesproken instructies uit" else "Gesproken instructies aan",
                         )
                 },
+                onLocate = { toast = ToastMessage("Kaart gecentreerd") },
                 onOpenMenu = onOpenMenu,
+                onStop = onStop,
                 onEta = { toast = ToastMessage("Route-overzicht komt in fase 4") },
                 onAcceptReroute = {
                     rerouteDismissed = true
@@ -135,7 +120,6 @@ fun NavigationRoute(
                 onUndoToast = { toast = ToastMessage("Melding ingetrokken") },
                 onNextDemoStep = {
                     step = (step + 1) % DemoNavigation.steps.size
-                    expanded = false
                     rerouteDismissed = false
                 },
             ),
@@ -146,136 +130,50 @@ fun NavigationRoute(
 fun NavigationScreen(state: NavigationScreenState, actions: NavigationActions) {
     val t = RitmoTheme.current
     val nav = state.nav
-    val showLarge = nav.showLargeInstruction || state.instructionExpanded
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val landscape = isLandscape
-        val scene = if (nav.instruction.road.startsWith("A")) PlaceholderScene.Motorway else PlaceholderScene.City
-        PlaceholderMap(Modifier.fillMaxSize(), scene, showRoute = true, showTraffic = state.showTraffic, zoom = 1.2f)
-        // Own vehicle. Moves up when a large block is shown at the bottom so it stays visible.
-        val bottomBlock = nav.reroute != null || nav.lanes.isNotEmpty()
-        Box(
-            Modifier.fillMaxSize().padding(start = if (landscape) 380.dp else 0.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            t.slots.vehicle(
-                VehicleParams(bearing = 0f, size = 56.dp),
-                Modifier.offset(
-                    y =
-                        if (landscape) {
-                            40.dp
-                        } else if (bottomBlock) {
-                            60.dp
-                        } else {
-                            140.dp
-                        },
-                ),
-            )
-            nav.hazardAhead?.let { hazard ->
-                t.slots.reportTooltip(
-                    ReportTooltipParams(hazard),
-                    Modifier.offset(x = (-70).dp, y = if (landscape) (-60).dp else (-40).dp),
-                )
-            }
-        }
-
-        Box(Modifier.fillMaxSize().safeDrawingPadding().padding(12.dp)) {
-            val sideWidth = if (landscape) Modifier.width(360.dp) else Modifier.fillMaxWidth()
-            // Top: large instruction and matrix signs.
-            Column(
-                Modifier.align(Alignment.TopStart).then(sideWidth),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (showLarge) {
-                    t.slots.instructionBanner(
-                        InstructionParams(nav.instruction, onClick = actions.onToggleInstruction),
-                        Modifier.fillMaxWidth(),
-                    )
-                }
-                nav.matrixBoard?.let {
-                    t.slots.matrixBoard(
-                        MatrixBoardParams(it),
-                        Modifier.align(Alignment.CenterHorizontally),
-                    )
-                }
-                if (state.showDemoControls) {
-                    Text(
-                        "Demo: ${nav.demoLabel.orEmpty()} · volgende stap",
-                        style = t.typography.caption,
-                        color = t.colors.onPanel,
-                        modifier =
-                            Modifier
-                                .themedSurface(shape = t.shapes.controlShape, withEffect = false)
-                                .clickable(role = Role.Button, onClick = actions.onNextDemoStep)
-                                .padding(horizontal = 10.dp, vertical = 8.dp),
-                    )
-                }
-            }
-            // Right: action buttons.
-            Column(Modifier.align(Alignment.CenterEnd), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                t.slots.actionButton(
-                    ActionButtonParams(null, "report", actions.onReport, contentDescription = "Melden"),
-                    Modifier,
-                )
-                t.slots.actionButton(
-                    ActionButtonParams(null, "pin_add", actions.onAddStop, contentDescription = "Tussenstop"),
-                    Modifier,
-                )
-                t.slots.actionButton(
-                    ActionButtonParams(
-                        null,
-                        if (state.spokenInstructions) "volume" else "volume_off",
-                        actions.onToggleSound,
-                        contentDescription = if (state.spokenInstructions) "Geluid uitzetten" else "Geluid aanzetten",
+        PlaceholderMap(
+            Modifier.fillMaxSize(),
+            scene = if (nav.onMotorway) PlaceholderScene.Motorway else PlaceholderScene.City,
+            showRoute = true,
+            showTraffic = state.showTraffic,
+            hazard = nav.hazardAhead,
+            anchor = if (landscape) MapAnchor(0.66f, 0.8f) else MapAnchor(),
+        )
+        t.slots.navigationHud(
+            NavigationHudParams(
+                instruction = nav.instruction,
+                hazard = nav.hazardAhead,
+                speed = nav.speed,
+                eta = nav.eta,
+                progress = nav.progress,
+                lanes = nav.lanes,
+                matrixBoard = nav.matrixBoard,
+                reroute = nav.reroute,
+                toast = state.toast,
+                spokenInstructions = state.spokenInstructions,
+                landscape = landscape,
+                actions =
+                    NavigationHudActions(
+                        onReport = actions.onReport,
+                        onToggleSound = actions.onToggleSound,
+                        onLocate = actions.onLocate,
+                        onMenu = actions.onOpenMenu,
+                        onStop = actions.onStop,
+                        onEta = actions.onEta,
+                        onAcceptReroute = actions.onAcceptReroute,
+                        onDismissReroute = actions.onDismissReroute,
+                        onUndoToast = actions.onUndoToast,
                     ),
-                    Modifier,
-                )
-                t.slots.actionButton(
-                    ActionButtonParams(null, "menu", actions.onOpenMenu, contentDescription = "Menu"),
-                    Modifier,
-                )
-            }
-            // Bottom: speed, compact instruction, lanes, then ETA or reroute advice.
-            Column(
-                Modifier
-                    .align(
-                        Alignment.BottomStart,
-                    ).then(if (landscape) Modifier.width(360.dp) else Modifier.fillMaxWidth().padding(end = 64.dp)),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                state.toast?.let {
-                    t.slots.toast(
-                        ToastParams(it, onUndo = actions.onUndoToast),
-                        Modifier.fillMaxWidth(),
-                    )
-                }
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    nav.speed.limitKmh?.let { t.slots.speedSign(SpeedSignParams(it), Modifier) }
-                    t.slots.currentSpeed(CurrentSpeedParams(nav.speed), Modifier)
-                    if (!showLarge) {
-                        t.slots.instructionCompact(
-                            InstructionParams(nav.instruction, onClick = actions.onToggleInstruction),
-                            Modifier.weight(1f),
-                        )
-                    } else if (nav.lanes.isNotEmpty()) {
-                        t.slots.laneGuidance(LaneGuidanceParams(nav.lanes), Modifier)
-                    }
-                }
-                val reroute = nav.reroute
-                if (reroute != null) {
-                    t.slots.rerouteAdvice(
-                        RerouteAdviceParams(reroute, actions.onAcceptReroute, actions.onDismissReroute),
-                        Modifier.fillMaxWidth(),
-                    )
-                } else {
-                    Box(Modifier.fillMaxWidth().themedSurface().padding(horizontal = 16.dp, vertical = 10.dp)) {
-                        t.slots.etaCard(EtaCardParams(nav.eta, onClick = actions.onEta), Modifier.fillMaxWidth())
-                    }
-                }
-            }
-        }
+                debugContent =
+                    if (state.showDemoControls) {
+                        { DemoStepButton(nav.demoLabel, actions.onNextDemoStep) }
+                    } else {
+                        null
+                    },
+            ),
+            Modifier.fillMaxSize(),
+        )
 
         if (state.reportOpen) {
             Box(Modifier.fillMaxSize().background(t.colors.scrim).clickable(onClick = actions.onCloseReport))
@@ -284,10 +182,25 @@ fun NavigationScreen(state: NavigationScreenState, actions: NavigationActions) {
                 onClose = actions.onCloseReport,
                 modifier =
                     Modifier
-                        .align(
-                            Alignment.BottomCenter,
-                        ).then(if (landscape) Modifier.width(560.dp) else Modifier.fillMaxWidth()),
+                        .align(Alignment.BottomCenter)
+                        .then(if (landscape) Modifier.width(560.dp) else Modifier.fillMaxWidth()),
             )
         }
     }
+}
+
+/** Debug builds only: steps through the demo states. */
+@Composable
+private fun DemoStepButton(label: String?, onClick: () -> Unit) {
+    val t = RitmoTheme.current
+    Text(
+        "Demo: ${label.orEmpty()} · volgende stap",
+        style = t.typography.caption,
+        color = t.colors.onPanel,
+        modifier =
+            Modifier
+                .themedSurface(shape = t.shapes.controlShape, withEffect = false)
+                .clickable(role = Role.Button, onClick = onClick)
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+    )
 }
