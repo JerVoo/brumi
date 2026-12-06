@@ -1,0 +1,74 @@
+package com.ritmo.core.model
+
+/** Manoeuvre shown in instruction cards. Drawn by the theme's icon set. */
+enum class Maneuver(val iconKey: String) {
+    STRAIGHT("straight"),
+    SLIGHT_LEFT("slight_left"),
+    SLIGHT_RIGHT("slight_right"),
+    LEFT("left"),
+    RIGHT("right"),
+    SHARP_LEFT("sharp_left"),
+    SHARP_RIGHT("sharp_right"),
+    U_TURN("u_turn"),
+    EXIT_LEFT("exit_left"),
+    EXIT_RIGHT("exit_right"),
+    ROUNDABOUT("roundabout"),
+    ARRIVE("arrive"),
+}
+
+/** One instruction for the compact and the large instruction card. */
+data class Instruction(
+    val maneuver: Maneuver,
+    val distanceMeters: Int,
+    val road: String,
+    val towards: String? = null,
+    val thenManeuver: Maneuver? = null,
+    val exitNumber: String? = null,
+)
+
+/** Direction a lane allows, as in OSM `turn:lanes`. */
+enum class LaneDirection(val iconKey: String) {
+    LEFT("lane_left"),
+    SLIGHT_LEFT("lane_slight_left"),
+    THROUGH("lane_through"),
+    SLIGHT_RIGHT("lane_slight_right"),
+    RIGHT("lane_right"),
+}
+
+data class Lane(val directions: List<LaneDirection>, val recommended: Boolean)
+
+data class EtaInfo(
+    val remainingMinutes: Int,
+    val remainingMeters: Int,
+    val arrivalTime: String,
+    val delayMinutes: Int = 0,
+)
+
+/** Speed shown bottom-left: the legal limit and the measured speed. */
+data class SpeedInfo(val limitKmh: Int?, val currentKmh: Int, val marginKmh: Int = 2) {
+    val isOverLimit: Boolean get() = limitKmh != null && currentKmh > limitKmh + marginKmh
+}
+
+/** One aspect on a matrix sign above a lane. */
+sealed interface MatrixAspect {
+    data object Blank : MatrixAspect
+
+    data object LaneClosed : MatrixAspect
+
+    data object MoveLeft : MatrixAspect
+
+    data object MoveRight : MatrixAspect
+
+    data object EndOfRestrictions : MatrixAspect
+
+    data class SpeedLimit(val kmh: Int, val flashing: Boolean = false) : MatrixAspect
+}
+
+data class MatrixBoardInfo(val aspects: List<MatrixAspect>, val advice: String?)
+
+data class RerouteOffer(val savedMinutes: Int, val reason: String, val viaRoad: String)
+
+/** A situation ahead on the map: shown as a tooltip pointing at the road. */
+data class Hazard(val type: ReportType, val label: String, val distanceMeters: Int)
+
+data class ToastMessage(val text: String, val undoLabel: String? = null)

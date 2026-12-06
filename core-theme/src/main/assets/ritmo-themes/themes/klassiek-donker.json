@@ -1,0 +1,31 @@
+{
+  "id": "klassiek-donker",
+  "name": "Klassiek donker",
+  "group": "Klassiek",
+  "day": "donker",
+  "night": "nacht",
+  "fonts": {
+    "display": "sans",
+    "body": "sans"
+  },
+  "shapes": {
+    "panel": {
+      "type": "rounded",
+      "size": 22
+    },
+    "control": {
+      "type": "rounded",
+      "size": 14
+    },
+    "badge": {
+      "type": "rounded",
+      "size": 8
+    }
+  },
+  "borderWidth": 1,
+  "effect": {
+    "type": "shadow",
+    "color": "#73000000",
+    "size": 6
+  }
+}

@@ -1,0 +1,81 @@
+{
+  "id": "nacht",
+  "dark": true,
+  "colors": {
+    "background": "#0A0705",
+    "panel": "#1A120C",
+    "panelAlt": "#241911",
+    "onPanel": "#F2B66E",
+    "border": "#6A4424",
+    "accent": "#E08A3A",
+    "onAccent": "#0A0705",
+    "danger": "#B23A28",
+    "onDanger": "#FFE2C4",
+    "positive": "#E08A3A",
+    "positiveText": "#F2B66E",
+    "warning": "#2A100A",
+    "onWarning": "#FF8A70",
+    "scrim": "#B3000000"
+  },
+  "map": {
+    "land": "#0A0705",
+    "field": "#0F0B08",
+    "park": "#10130C",
+    "water": "#0F1012",
+    "block": "#140F0B",
+    "minorRoad": "#2C2018",
+    "majorRoad": "#3E2C1E",
+    "motorway": "#4A2F1C",
+    "motorwayEdge": "#2A1C14",
+    "laneMarking": "#A0703F",
+    "median": "#10130C",
+    "route": "#E08A3A",
+    "routeAlternative": "#7A4A22",
+    "busy": "#B0702A",
+    "jam": "#E5533A",
+    "vehicle": "#F2B66E",
+    "vehicleInner": "#0A0705",
+    "label": "#B07A50",
+    "tree": "#1A1A10",
+    "gantry": "#6A4424"
+  },
+  "reportColors": {
+    "flitser": "#FF8A70",
+    "file": "#F2B66E",
+    "ongeluk": "#FF8A70",
+    "werk": "#F2B66E",
+    "politie": "#F2B66E",
+    "gevaar": "#F2B66E",
+    "traject": "#F2B66E",
+    "stil": "#F2B66E",
+    "wegdek": "#F2B66E",
+    "dicht": "#FF8A70",
+    "pech": "#F2B66E"
+  },
+  "badge": {
+    "shape": "circle",
+    "fill": "#1A120C",
+    "stroke": "@report",
+    "strokeWidth": 2,
+    "glyph": "@report",
+    "glyphScale": 0.58
+  },
+  "reportTile": {
+    "background": "#1A120C",
+    "content": "@report",
+    "border": "@report"
+  },
+  "speedSign": {
+    "fill": "#1A120C",
+    "ring": "#B23A28",
+    "text": "#F2B66E"
+  },
+  "matrix": {
+    "background": "#0B0705",
+    "cell": "#000000",
+    "red": "#B23A28",
+    "white": "#E0B080",
+    "frame": "#0B0705"
+  },
+  "mapStyle": "map-styles/klassiek-nacht.json"
+}

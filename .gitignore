@@ -1,0 +1,33 @@
+# Gradle / build
+.gradle/
+build/
+.kotlin/
+captures/
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+.cxx/
+.externalNativeBuild/
+
+# Local configuration and secrets (never commit)
+local.properties
+secrets.properties
+*.jks
+*.keystore
+*.p12
+google-services.json
+service-account*.json
+.env
+.env.*
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# OS
+.DS_Store
+Thumbs.db

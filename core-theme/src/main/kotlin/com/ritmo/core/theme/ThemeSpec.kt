@@ -1,0 +1,43 @@
+package com.ritmo.core.theme
+
+import androidx.compose.runtime.Immutable
+import androidx.compose.ui.unit.Dp
+import com.ritmo.core.theme.icons.ThemeIcons
+import com.ritmo.core.theme.slots.ThemeSlots
+import com.ritmo.core.theme.tokens.SurfaceEffect
+import com.ritmo.core.theme.tokens.Texture
+import com.ritmo.core.theme.tokens.ThemeFonts
+import com.ritmo.core.theme.tokens.ThemeShapes
+import com.ritmo.core.theme.tokens.ThemeVariant
+
+/**
+ * Complete description of a theme, in four layers (see docs/ontwikkelplan.md, "Thema-engine"):
+ *
+ * 1. Tokens: [fonts], [shapes], [borderWidth], [effect], [texture] and the colours in [day] and [night].
+ * 2. Map style: [ThemeVariant.map] and [ThemeVariant.mapStyleAsset], always for day and night.
+ * 3. Assets: [icons], report colours, badges, speed sign and matrix board style.
+ * 4. Slots: [slots], replaceable drawing functions for whole components.
+ *
+ * A theme decides how things look, never when they appear.
+ */
+@Immutable
+data class ThemeSpec(
+    val id: String,
+    val name: String,
+    val group: String,
+    /** Internal themes (such as the test theme) are never shipped in release builds. */
+    val internal: Boolean,
+    val day: ThemeVariant,
+    val night: ThemeVariant,
+    val fonts: ThemeFonts,
+    val shapes: ThemeShapes,
+    val borderWidth: Dp,
+    val effect: SurfaceEffect,
+    val texture: Texture?,
+    val icons: ThemeIcons,
+    val slots: ThemeSlots,
+    /** Slot names this theme overrides, for diagnostics and tests. */
+    val overriddenSlots: Set<String>,
+) {
+    fun variant(night: Boolean): ThemeVariant = if (night) this.night else day
+}

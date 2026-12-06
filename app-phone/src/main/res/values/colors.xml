@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Launcher icon and window background before Compose draws. Not used by screen code. -->
+    <color name="ritmo_window">#EEEBE4</color>
+    <color name="ic_launcher_background">#0F5BC8</color>
+</resources>

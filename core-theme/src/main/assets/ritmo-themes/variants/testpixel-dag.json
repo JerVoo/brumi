@@ -1,0 +1,80 @@
+{
+  "id": "testpixel-dag",
+  "dark": false,
+  "colors": {
+    "background": "#F8F0D8",
+    "panel": "#FFFFFF",
+    "panelAlt": "#E8ECF4",
+    "onPanel": "#283040",
+    "border": "#283040",
+    "accent": "#D83030",
+    "onAccent": "#FFFFFF",
+    "danger": "#B01E1E",
+    "onDanger": "#FFFFFF",
+    "positive": "#2E7D32",
+    "positiveText": "#2E7D32",
+    "warning": "#FFF0B0",
+    "onWarning": "#283040",
+    "scrim": "#66000000"
+  },
+  "map": {
+    "land": "#88D068",
+    "field": "#78C050",
+    "park": "#58A040",
+    "water": "#58A8F0",
+    "block": "#F0E8D8",
+    "minorRoad": "#E8D490",
+    "majorRoad": "#E8D490",
+    "motorway": "#9098A8",
+    "motorwayEdge": "#606878",
+    "laneMarking": "#F8F8F8",
+    "median": "#58A040",
+    "route": "#9A1010",
+    "routeAlternative": "#F0A0A0",
+    "busy": "#F0A030",
+    "jam": "#8B0000",
+    "vehicle": "#9A1010",
+    "vehicleInner": "#F8F8F8",
+    "label": "#283040",
+    "tree": "#307830",
+    "gantry": "#384868"
+  },
+  "reportColors": {
+    "flitser": "#D7261E",
+    "file": "#E8590C",
+    "ongeluk": "#7B2CBF",
+    "werk": "#FF7A00",
+    "politie": "#1A4FB5",
+    "gevaar": "#C88A00",
+    "traject": "#1A6DE0",
+    "stil": "#0E7C86",
+    "wegdek": "#8B5A2B",
+    "dicht": "#C8102E",
+    "pech": "#5A6B7B"
+  },
+  "badge": {
+    "shape": "square",
+    "fill": "#FFFFFF",
+    "stroke": "#283040",
+    "strokeWidth": 3,
+    "glyph": "@report",
+    "glyphScale": 0.62
+  },
+  "reportTile": {
+    "background": "#FFFFFF",
+    "content": "#283040",
+    "border": "@report"
+  },
+  "speedSign": {
+    "fill": "#FFFFFF",
+    "ring": "#D83030",
+    "text": "#283040"
+  },
+  "matrix": {
+    "background": "#283040",
+    "cell": "#000000",
+    "red": "#FF4040",
+    "white": "#FFFFFF",
+    "frame": "#283040"
+  }
+}
