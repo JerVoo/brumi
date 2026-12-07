@@ -31,7 +31,7 @@ docker compose up --build       # met database; zet eerst een .env (zie docker-c
 ```
 
 Instellingen via omgevingsvariabelen, nooit in git: `DATABASE_URL`, `DATABASE_USER`, `DATABASE_PASSWORD`,
-`DEVICE_SECRET` (verplicht in productie), `ADMIN_PASSWORD`, `PORT`, `IMPORT_TRAFFIC`, `TILE_STYLE_URL`,
+`DEVICE_SECRET` (verplicht in productie), `ADMIN_PASSWORD`, `PORT`, `IMPORT_TRAFFIC`, `TILES_URL`, `GLYPHS_URL`,
 `ROUTING_URL`, `SEARCH_URL`. Zonder `DATABASE_URL` blijven meldingen alleen in het geheugen.
 
 De debug-app praat met `http://10.0.2.2:8080` (de computer achter de emulator); een release-build alleen met

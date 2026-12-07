@@ -176,7 +176,7 @@ Doel: het startscherm uit het prototype werkt: een vrij te bedienen kaart in het
 
 - [ ] MapLibre Native integreren in `:core-map` met één `MapController` die zowel een Compose-weergave (telefoon) als een `Surface` (Android Auto, fase 9) kan bedienen.
 - [x] Kaartstijl per thema maken (dag en nacht) op basis van het OpenMapTiles-schema: snelweg, hoofdweg en overige wegen duidelijk onderscheiden, zoals op het canvas.
-- [ ] Tegelbron instelbaar maken (eerst OpenFreeMap, later eigen PMTiles) zonder appwijziging, via een configuratie-endpoint.
+- [x] Tegelbron instelbaar maken (eerst OpenFreeMap, later eigen PMTiles) zonder appwijziging, via een configuratie-endpoint.
 - [x] Eigen locatie tonen met het themavoertuig uit het slot `Vehicle`, inclusief richting (bearing).
 - [x] Gebaren: slepen, knijpen, draaien, kantelen; knoppen voor in- en uitzoomen en terug naar eigen locatie.
 - [x] Startscherm opbouwen: zoekbalk, snelkeuzes (Thuis, Werk, Tanken, Laden, Parkeren), recente bestemmingen, knoppen rechts (menu, verkeer aan/uit, zoom, locatie).
@@ -556,3 +556,4 @@ Uitgaande van één ervaren Android-ontwikkelaar voltijds plus een backend-ontwi
   - Templates: startscherm (`PlaceListNavigationTemplate`: Thuis, Werk, recent met afstand), zoeken met spraak (`SearchTemplate`, toetsenbord niet standaard), routekeuze (`RoutePreviewNavigationTemplate`, alternatieven op de kaart), navigatie (`NavigationTemplate` met manoeuvre-icoon uit het thema, afstand, rijstrookpijlen als afbeelding, aankomsttijd, Melden/Geluid/Stop), melden (`GridTemplate` met de themategels, in Duitsland zonder flitser/politie), vragen en omleidingsadvies als navigatie-alert (Blijven / Kies route, time-out 20 s), aankomstbericht. Stappen en aankomsttijd gaan via `NavigationManager` naar het instrumentenpaneel.
   - Navigatie-intents met coördinaten (`geo:lat,lon`) openen de routekeuze; alleen een zoekterm (`geo:0,0?q=`) nog niet.
   - Getest met de Car App testing library (Robolectric, 6 tests: startscherm, navigatie, rijstroken, meldraster Duitsland, zoeken, stoppen elders). **Nog niet getest in de Desktop Head Unit**: de DHU staat klaar in de SDK, maar Android Auto op de emulator is een stub; daarvoor moet op de emulator met een Google-account de echte Android Auto uit de Play Store komen (of een echte telefoon). Echte auto's volgen na de interne test.
+- Tegelbron, lettertypen, routering en zoeken instelbaar via `/v1/config` van de Ritmo-server: de app haalt de adressen op de achtergrond op en gebruikt ze vanaf de volgende start (alleen https; zonder server blijven de ingebouwde adressen). De server geeft nu `tilesUrl` en `glyphsUrl` in plaats van een stijl-URL, omdat de app de kaartstijl per thema zelf bouwt (`TILES_URL`, `GLYPHS_URL`).
