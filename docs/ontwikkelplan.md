@@ -338,7 +338,7 @@ Doel: gebruikers kunnen tijdens het rijden met één tik iets melden, en iederee
 **Taken: app**
 
 - [x] Meldscherm met grote gekleurde tegels in de iconen van het thema, één tik is genoeg: flitser, file, politie, ongeluk, gevaar, werk, stilstaand voertuig, slecht wegdek, weg dicht, pech.
-- [ ] Na de tik direct verzonden; daarna optioneel een subtype kiezen (bijv. flitser: mobiel, vast, trajectcontrole) met aftelbalk; scherm sluit vanzelf na 6 seconden, of na 10 seconden zonder interactie.
+- [x] Na de tik direct verzonden; daarna optioneel een subtype kiezen (bijv. flitser: mobiel, vast, trajectcontrole) met aftelbalk; scherm sluit vanzelf na 6 seconden, of na 10 seconden zonder interactie.
 - [x] Melding ongedaan maken via de korte melding onderin.
 - [x] Waarschuwingen tijdens de rit: tooltip op de kaart, bovenbalk bij nadering, geluid volgens instelling. In Duitsland worden flitsers en politiecontroles niet getoond en kunnen ze niet gemeld worden (landbepaling op de GPS-positie, ook direct na een grensovergang).
 - [x] Vragen aan de bestuurder bij een melding op de route (“Staat de flitser er nog?”) met twee grote knoppen, alleen als het veilig kan (niet vlak voor een afslag).
@@ -544,4 +544,6 @@ Uitgaande van één ervaren Android-ontwikkelaar voltijds plus een backend-ontwi
 - Afwijking: verkeer gaat als GeoJSON en lijst langs de route, nog niet als vectortegels; NDW-locaties zijn WGS84-lijnen en worden direct op de route geprojecteerd in plaats van eerst aan OSM-wegen gekoppeld. Valhalla rekent nog niet met live snelheden; het omleidingsadvies telt daarom per alternatief de live vertraging op.
 - Flitspalen en trajectcontroles uit OpenStreetMap (NL, BE, LU; Duitsland bewust niet), dagelijks via Overpass met terugval bij drukte: ~2.570 vaste flitsers met richting en limiet, trajecten als begin- en eindpunt. Trajecten tellen alleen als de route ze van begin tot eind rijdt.
 - Trajectcontrolebalk (nieuw slot `sectionCheck`, zoals in het prototype): lengte, lopend gemiddelde (rood boven het maximum), maximum, resterende afstand en voortgangsbalk. Geschikt gemaakt voor alle thema's; screenshots `navigatie-trajectcontrole` en `navigatie-vraag` toegevoegd.
+- Na het melden opent een paneel zoals in het prototype ("Flitser gemeld · Hier · jouw rijrichting"): subtypes (eerste voorgekozen), Ongedaan en Klaar, aftelbalk van 6 seconden die bij elke keuze opnieuw begint; het meldscherm sluit na 10 seconden zonder tik. De server neemt het subtype aan van de melder binnen 5 minuten. Screenshot `melden-subtype`.
+- OSM-flitsers opgeschoond: een camera per portaal (OSM heeft vaak een knoop per rijstrook) en geen losse flitsers op begin of eind van een traject. Na import: 2.570 knopen, 220 trajecten.
 

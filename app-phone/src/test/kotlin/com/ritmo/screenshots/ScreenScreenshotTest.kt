@@ -8,6 +8,7 @@ import com.ritmo.core.data.search.PlaceCategory
 import com.ritmo.core.model.DayNightMode
 import com.ritmo.core.model.GeoPoint
 import com.ritmo.core.model.Place
+import com.ritmo.core.model.ReportType
 import com.ritmo.core.model.ToastMessage
 import com.ritmo.core.navigation.DemoNavigation
 import com.ritmo.core.theme.RitmoTheme
@@ -29,6 +30,7 @@ import com.ritmo.ui.navigation.NavigationActions
 import com.ritmo.ui.navigation.NavigationScreen
 import com.ritmo.ui.navigation.NavigationScreenState
 import com.ritmo.ui.navigation.OverviewRow
+import com.ritmo.ui.navigation.ReportDone
 import com.ritmo.ui.navigation.RouteOverview
 import com.ritmo.ui.onboarding.OnboardingScreen
 import com.ritmo.ui.search.SearchMode
@@ -169,6 +171,10 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
     fun navigationMatrix() = shoot("navigatie-matrixbord") { Navigation(1) }
 
     @Test
+    fun reportDone() =
+        shoot("melden-subtype") { Navigation(0, reportDone = ReportDone(ReportType.SPEED_CAMERA, "x", "Mobiel")) }
+
+    @Test
     fun navigationSection() = shoot("navigatie-trajectcontrole") { Navigation(5) }
 
     @Test
@@ -216,6 +222,7 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
         overview: RouteOverview? = null,
         germany: Boolean = false,
         toast: ToastMessage? = null,
+        reportDone: ReportDone? = null,
     ) {
         NavigationScreen(
             NavigationScreenState(
@@ -225,7 +232,18 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
                 reportOpen = reportOpen,
                 overview = overview,
                 enforcementRestricted = germany,
-                toast = toast ?: if (step == 0 && !reportOpen) ToastMessage("Route naar Werk gestart") else null,
+                reportDone = reportDone,
+                autoClose = false,
+                toast =
+                    toast
+                        ?: if (step == 0 &&
+                            !reportOpen &&
+                            reportDone == null
+                        ) {
+                            ToastMessage("Route naar Werk gestart")
+                        } else {
+                            null
+                        },
             ),
             NavigationActions(),
         )

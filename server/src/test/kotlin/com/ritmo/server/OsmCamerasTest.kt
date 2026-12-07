@@ -26,6 +26,21 @@ class OsmCamerasTest {
     }
 
     @Test
+    fun `one camera per gantry and none at section ends`() {
+        fun cam(lat: Double, lon: Double, limit: Int? = null) =
+            com.ritmo.server.reports.SpeedCamera("$lat$lon", LatLon(lat, lon), null, limit, "vast", "osm")
+        val section =
+            com.ritmo.server.reports.SpeedCamera("s", LatLon(52.0, 5.0), 90.0, 100, "traject", "osm", end = LatLon(52.0, 5.05))
+        val tidy =
+            OsmCameras.tidy(
+                listOf(cam(52.1, 5.1), cam(52.1001, 5.1001, 80), cam(52.2, 5.2), cam(52.0002, 5.0), cam(52.0, 5.0502)),
+                listOf(section),
+            )
+        assertEquals(2, tidy.size)
+        assertEquals(80, tidy[0].limitKmh)
+    }
+
+    @Test
     fun `reads average speed sections from from and to nodes`() {
         val json =
             """

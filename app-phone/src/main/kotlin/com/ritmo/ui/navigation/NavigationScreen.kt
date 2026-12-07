@@ -56,6 +56,10 @@ data class NavigationScreenState(
     val overview: RouteOverview? = null,
     /** Live traffic around the car as GeoJSON for the map layer. */
     val trafficGeoJson: String? = null,
+    /** Just reported: the sheet shows subtypes, undo and a countdown. */
+    val reportDone: ReportDone? = null,
+    /** The report sheet closes by itself; off in screenshot tests. */
+    val autoClose: Boolean = true,
 )
 
 data class NavigationActions(
@@ -73,6 +77,7 @@ data class NavigationActions(
     val onDismissReroute: () -> Unit = {},
     val onUndoToast: () -> Unit = {},
     val onToastSecondary: () -> Unit = {},
+    val reportDone: ReportDoneActions = ReportDoneActions(),
     val onNextDemoStep: () -> Unit = {},
 )
 
@@ -206,12 +211,15 @@ fun NavigationScreen(state: NavigationScreenState, actions: NavigationActions) {
             Modifier.fillMaxSize(),
         )
 
-        if (state.reportOpen) {
+        if (state.reportOpen || state.reportDone != null) {
             Box(Modifier.fillMaxSize().background(t.colors.scrim).clickable(onClick = actions.onCloseReport))
             ReportSheet(
                 types = ReportType.reportable.filterNot { state.enforcementRestricted && it.isEnforcement },
                 onReport = actions.onReportType,
                 onClose = actions.onCloseReport,
+                done = state.reportDone,
+                doneActions = actions.reportDone,
+                autoClose = state.autoClose,
                 modifier =
                     Modifier
                         .align(Alignment.BottomCenter)

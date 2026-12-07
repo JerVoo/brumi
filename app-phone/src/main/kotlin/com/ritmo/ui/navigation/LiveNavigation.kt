@@ -77,7 +77,12 @@ data class LiveNavigationState(
     val reroute: RerouteOffer? = null,
     /** Traffic layer around the car. */
     val trafficGeoJson: String? = null,
+    /** Just reported: the panel with subtypes, undo and a countdown. */
+    val reportDone: ReportDone? = null,
 )
+
+/** A report that was just sent; [id] is null while it is on its way. */
+data class ReportDone(val type: ReportType, val id: String?, val subtype: String?)
 
 /**
  * Real turn-by-turn navigation: follows the planned route with GPS fixes (or the simulator),
@@ -393,24 +398,71 @@ class LiveNavigationViewModel
                 toast(ToastMessage("Melden lukt nu niet: geen verbinding met de Ritmo-server"))
                 return
             }
+            // Sent straight away; the subtype can follow in the panel that opens now.
+            _state.update { it.copy(reportDone = ReportDone(type, null, type.subtypes.firstOrNull())) }
             viewModelScope.launch {
                 try {
                     val r = reports.report(type, null, at, lastBearing)
                     ahead.own += r.id
                     lastReportId = r.id
                     trip.reportsMade++
-                    toast(ToastMessage("${type.label} gemeld. Bedankt!", undoLabel = "Ongedaan maken"))
+                    _state.update { s ->
+                        s.copy(reportDone = s.reportDone?.takeIf { it.type == type }?.copy(id = r.id))
+                    }
                     _state.value.route?.let(::refreshRoad)
                 } catch (e: ServiceException) {
+                    _state.update { it.copy(reportDone = null) }
                     toast(ToastMessage("Melden lukt niet: ${e.message}"))
                 }
             }
+        }
+
+        fun chooseSubtype(subtype: String) {
+            _state.update { s -> s.copy(reportDone = s.reportDone?.copy(subtype = subtype)) }
+        }
+
+        /** "Klaar" or the countdown ran out: send the chosen subtype and thank the driver. */
+        fun finishReport() {
+            val done = _state.value.reportDone ?: return
+            _state.update { it.copy(reportDone = null) }
+            val sub = done.subtype
+            toast(
+                ToastMessage(
+                    if (sub !=
+                        null
+                    ) {
+                        "${done.type.label} (${sub.lowercase()}) gemeld. Bedankt!"
+                    } else {
+                        "${done.type.label} gemeld. Bedankt!"
+                    },
+                    undoLabel = "Ongedaan maken",
+                ),
+            )
+            val id = done.id ?: return
+            if (sub == null) return
+            viewModelScope.launch {
+                try {
+                    reports.setSubtype(id, sub)
+                } catch (_: ServiceException) {
+                    // The report itself is there; the subtype is a detail.
+                }
+            }
+        }
+
+        /** "Ongedaan" in the panel. */
+        fun undoFromPanel() {
+            _state.update { it.copy(reportDone = null) }
+            withdrawLast()
         }
 
         /** The main button of the message: answer the question ("Staat er nog") or take a report back. */
         fun toastPrimary() {
             val q = pendingQuestion
             if (q != null) return answer(q, stillThere = true)
+            withdrawLast()
+        }
+
+        private fun withdrawLast() {
             val id = lastReportId ?: return
             lastReportId = null
             viewModelScope.launch {
@@ -566,6 +618,7 @@ fun LiveNavigationRoute(
                 routePoints = live.route?.points.orEmpty(),
                 enforcementRestricted = Germany.enforcementRestricted(update.snapped),
                 trafficGeoJson = live.trafficGeoJson,
+                reportDone = live.reportDone,
                 overview =
                     if (overviewOpen) {
                         RouteOverview.of(
@@ -604,6 +657,12 @@ fun LiveNavigationRoute(
                 onStop = onStop,
                 onUndoToast = viewModel::toastPrimary,
                 onToastSecondary = viewModel::toastSecondary,
+                reportDone =
+                    ReportDoneActions(
+                        onSubtype = viewModel::chooseSubtype,
+                        onUndo = viewModel::undoFromPanel,
+                        onDone = viewModel::finishReport,
+                    ),
                 onAcceptReroute = viewModel::acceptReroute,
                 onDismissReroute = viewModel::dismissReroute,
             ),
