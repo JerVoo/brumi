@@ -270,7 +270,7 @@ Doel: de bestuurder ziet altijd de geldende limiet en de eigen snelheid, en ziet
 - [x] Limieten meesturen met de route (per segment), zodat de app ook zonder netwerk de limiet onderweg kent.
 - [x] Huidige snelheid uit GPS tonen (`CurrentSpeed`-slot), rood of themawaarschuwing bij meer dan 2 km/u boven de limiet; optioneel geluidssignaal.
 - [x] Komende limietwijziging als klein bord op de kaart, op de plek waar de wijziging ingaat, zonder tekst erbij.
-- [ ] Tijdsafhankelijke limieten correct toepassen op basis van de huidige tijd.
+- [x] Tijdsafhankelijke limieten correct toepassen op basis van de huidige tijd.
 - [x] Instelling: snelheidsmarge en waarschuwingsgeluid aan/uit.
 
 **Oplevering:** limiet en snelheid in beeld tijdens navigatie en tijdens vrij rijden.
@@ -559,3 +559,4 @@ Uitgaande van één ervaren Android-ontwikkelaar voltijds plus een backend-ontwi
 - Tegelbron, lettertypen, routering en zoeken instelbaar via `/v1/config` van de Ritmo-server: de app haalt de adressen op de achtergrond op en gebruikt ze vanaf de volgende start (alleen https; zonder server blijven de ingebouwde adressen). De server geeft nu `tilesUrl` en `glyphsUrl` in plaats van een stijl-URL, omdat de app de kaartstijl per thema zelf bouwt (`TILES_URL`, `GLYPHS_URL`).
 - Routekeuze toont per alternatief het aantal flitsers (niet waar ze niet getoond mogen worden) en werkvakken, zodra de Ritmo-server antwoordt. Afwijking: de alternatieven zijn snelste, kortste en zonder snelweg; "zuinigste" kan Valhalla niet zonder eigen kostenmodel.
 - Knop Tussenstop (pin met plus) in de kaartknoppen rechts tijdens navigatie; opent zoeken in tussenstopmodus. Thema's met eigen knoppen (stijlslots) houden de tussenstop in het menu. Afwijking: de Stop-knop blijft ook op de reistijdkaart staan, zoals in de ontwerpen.
+- Tijdsafhankelijke limieten: Valhalla kent alleen de gewone `maxspeed` (getest: A15 geeft altijd 100, ook na 19:00). De server haalt dagelijks alle wegen met `maxspeed:conditional` in NL, BE, LU en DE uit OSM (Overpass), leest dagen en tijden (bijv. `130 @ (19:00-06:00)`, `30 @ (Mo-Fr 07:00-09:00,16:00-18:00)`, `none @ (Sa,Su)`; nat weer, gewicht, feestdagen en maanden worden overgeslagen) en geeft één tabel voor iedereen via `/v1/limits/conditional`. De app vraagt Valhalla om de OSM-weg-id's langs de route en past de regel toe die nu geldt; om 19:00 springt het bord onderweg vanzelf om. Er gaat geen route naar de server. Richtingsgebonden varianten (`maxspeed:forward:conditional`) nog niet.

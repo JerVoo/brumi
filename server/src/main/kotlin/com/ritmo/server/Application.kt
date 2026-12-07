@@ -1,6 +1,7 @@
 package com.ritmo.server
 
 import com.ritmo.server.admin.adminRoutes
+import com.ritmo.server.limits.ConditionalLimitImporter
 import com.ritmo.server.reports.AlongItem
 import com.ritmo.server.reports.MemoryReportStore
 import com.ritmo.server.reports.NewReport
@@ -56,6 +57,8 @@ data class ServerConfig(
     val importTraffic: Boolean = true,
     /** Fixed cameras and average speed checks from OpenStreetMap, daily. */
     val importCameras: Boolean = true,
+    /** Time-dependent speed limits from OpenStreetMap, daily. */
+    val importLimits: Boolean = true,
     /** Vector tiles (TileJSON) and label fonts; the app builds the map style per theme itself. */
     val tilesUrl: String = "https://tiles.openfreemap.org/planet",
     val glyphsUrl: String = "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
@@ -73,6 +76,7 @@ data class ServerConfig(
                 adminPassword = env["ADMIN_PASSWORD"]?.takeIf { it.isNotBlank() },
                 importTraffic = env["IMPORT_TRAFFIC"] != "false",
                 importCameras = env["IMPORT_CAMERAS"] != "false",
+                importLimits = env["IMPORT_LIMITS"] != "false",
                 tilesUrl = env["TILES_URL"] ?: "https://tiles.openfreemap.org/planet",
                 glyphsUrl = env["GLYPHS_URL"] ?: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
                 routingUrl = env["ROUTING_URL"] ?: "https://valhalla1.openstreetmap.de",
@@ -114,8 +118,10 @@ fun main() {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     if (config.importTraffic) NdwImporter(traffic).start(scope)
     if (config.importCameras) OsmCameraImporter(store).start(scope)
+    val limits = ConditionalLimitImporter()
+    if (config.importLimits) limits.start(scope)
     embeddedServer(Netty, port = config.port) {
-        ritmo(config, ReportService(store, config.deviceSecret), traffic, scope)
+        ritmo(config, ReportService(store, config.deviceSecret), traffic, scope, limits)
     }.start(wait = true)
 }
 
@@ -144,6 +150,7 @@ fun Application.ritmo(
     reports: ReportService,
     traffic: TrafficService,
     scope: CoroutineScope? = null,
+    limits: ConditionalLimitImporter = ConditionalLimitImporter(),
 ) {
     install(ContentNegotiation) { json(RitmoJson) }
     install(StatusPages) {
@@ -160,6 +167,12 @@ fun Application.ritmo(
 
     routing {
         get("/health") { call.respondText("ok") }
+
+        // The same table for everyone: no route goes to the server for this.
+        get("/v1/limits/conditional") {
+            call.response.header("Cache-Control", "public, max-age=21600")
+            call.respond(limits.table)
+        }
 
         get("/v1/config") {
             call.respond(AppConfig(config.tilesUrl, config.glyphsUrl, config.routingUrl, config.searchUrl))
