@@ -50,6 +50,8 @@ data class NavigationScreenState(
     /** Real map camera; null shows the placeholder map with the demo scenes. */
     val camera: MapCamera? = null,
     val routePoints: List<GeoPoint> = emptyList(),
+    /** In or near Germany: no speed cameras or police, shown or reported (StVO § 23 lid 1c). */
+    val enforcementRestricted: Boolean = false,
     /** Open route overview (from tapping the arrival time), or null. */
     val overview: RouteOverview? = null,
 )
@@ -143,6 +145,7 @@ fun NavigationScreen(state: NavigationScreenState, actions: NavigationActions) {
     val nav = state.nav
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val landscape = isLandscape
+        val hazard = nav.hazardAhead?.takeUnless { state.enforcementRestricted && it.type.isEnforcement }
         ThemedMap(
             Modifier.fillMaxSize(),
             camera = state.camera,
@@ -158,12 +161,12 @@ fun NavigationScreen(state: NavigationScreenState, actions: NavigationActions) {
             placeholderScene = if (nav.onMotorway) PlaceholderScene.Motorway else PlaceholderScene.City,
             placeholderRoute = true,
             showTraffic = state.showTraffic,
-            hazard = nav.hazardAhead,
+            hazard = hazard,
         )
         t.slots.navigationHud(
             NavigationHudParams(
                 instruction = nav.instruction,
-                hazard = nav.hazardAhead,
+                hazard = hazard,
                 speed = nav.speed,
                 eta = nav.eta,
                 progress = nav.progress,
@@ -198,6 +201,7 @@ fun NavigationScreen(state: NavigationScreenState, actions: NavigationActions) {
         if (state.reportOpen) {
             Box(Modifier.fillMaxSize().background(t.colors.scrim).clickable(onClick = actions.onCloseReport))
             ReportSheet(
+                types = ReportType.reportable.filterNot { state.enforcementRestricted && it.isEnforcement },
                 onReport = actions.onReportType,
                 onClose = actions.onCloseReport,
                 modifier =

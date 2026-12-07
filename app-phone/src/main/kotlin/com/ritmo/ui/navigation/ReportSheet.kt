@@ -19,11 +19,16 @@ import com.ritmo.core.theme.slots.ReportTileParams
 import com.ritmo.ui.components.SectionTitle
 
 /**
- * The report screen: large tiles in the theme's icons, one tap is enough.
- * Sending, subtypes and the country rules (no enforcement reports in Germany) arrive in phase 8.
+ * The report screen: large tiles in the theme's icons, one tap is enough. [types] is already filtered by
+ * the country rules (no enforcement reports in Germany). Sending and subtypes arrive in phase 8.
  */
 @Composable
-fun ReportSheet(onReport: (ReportType) -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier) {
+fun ReportSheet(
+    onReport: (ReportType) -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+    types: List<ReportType> = ReportType.reportable,
+) {
     val t = RitmoTheme.current
     Column(
         modifier
@@ -37,7 +42,7 @@ fun ReportSheet(onReport: (ReportType) -> Unit, onClose: () -> Unit, modifier: M
             SectionTitle("Melden", Modifier.weight(1f))
             t.slots.actionButton(ActionButtonParams("Sluiten", null, onClose), Modifier)
         }
-        ReportType.reportable.chunked(2).forEach { pair ->
+        types.chunked(2).forEach { pair ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 pair.forEach { type ->
                     t.slots.reportTile(ReportTileParams(type) { onReport(type) }, Modifier.weight(1f))
