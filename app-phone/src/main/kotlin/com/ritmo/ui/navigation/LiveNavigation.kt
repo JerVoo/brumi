@@ -103,12 +103,17 @@ class LiveNavigationViewModel
         private val startedAt = System.currentTimeMillis()
         private var drivenMeters = 0.0
         private var lastPoint: GeoPoint? = null
+        private var lastBearing: Double? = null
+        private var passedStops = 0
 
         init {
             trip.reportsMade = 0
             trip.markUnfinished(null)
             viewModelScope.launch {
                 settings.settings.collect { if (!it.spokenInstructions) speaker.stop() }
+            }
+            viewModelScope.launch {
+                trip.stopsEdited.collect { lastPoint?.let { p -> reroute(p, lastBearing, force = true) } }
             }
             val route = trip.route
             if (route == null) {
@@ -121,6 +126,7 @@ class LiveNavigationViewModel
         }
 
         private fun follow(route: Route) {
+            passedStops = 0
             val e = NavigationEngine(route)
             engine = e
             voice = VoiceGuide(route)
@@ -159,7 +165,16 @@ class LiveNavigationViewModel
             val route = e.route
             lastPoint?.let { drivenMeters += it.distanceTo(fix.point) }
             lastPoint = fix.point
+            trip.lastPosition = fix.point
+            lastBearing = fix.bearing
             val raw = e.update(fix)
+            // A stop on the way that is now behind us is done.
+            val behind = route.maneuvers.take(raw.maneuverIndex).count { it.maneuver == Maneuver.WAYPOINT }
+            while (passedStops < behind) {
+                passedStops++
+                trip.stopReached()
+                _state.update { it.copy(toast = ToastMessage("Tussenstop bereikt")) }
+            }
             val s = current.value
             val u = raw.copy(state = raw.state.copy(speed = raw.state.speed.copy(marginKmh = s.speedMarginKmh)))
             _state.update { it.copy(update = u, ahead = e.upcoming(u.distanceAlongMeters)) }
@@ -192,15 +207,17 @@ class LiveNavigationViewModel
         private fun reroute(
             from: GeoPoint,
             heading: Double?,
+            force: Boolean = false,
         ) {
             val now = System.currentTimeMillis()
             val destination = trip.destination ?: return
-            if (rerouting || now - lastReroute < 10_000) return
+            if (rerouting || (!force && now - lastReroute < 10_000)) return
             rerouting = true
             lastReroute = now
             viewModelScope.launch {
                 try {
-                    val route = router.route(from, destination, current.value.routeOptions, heading)
+                    val options = current.value.routeOptions.copy(via = trip.stops.value)
+                    val route = router.route(from, destination, options, heading)
                     trip.route = route
                     _state.update { it.copy(toast = ToastMessage("Nieuwe route berekend")) }
                     follow(route)
@@ -229,6 +246,7 @@ class LiveNavigationViewModel
             foreground.stop()
             // Stopped before arriving: offer to resume from the start screen.
             if (!_state.value.arrived) trip.markUnfinished(trip.destination)
+            trip.clearStops(notify = false)
         }
 
         /** "300 m · Sla rechtsaf de Domstraat op", with the arrival below. */

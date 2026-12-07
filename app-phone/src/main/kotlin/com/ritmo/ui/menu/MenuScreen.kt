@@ -64,6 +64,7 @@ data class MenuUiState(
     /** Shown in debug builds only. */
     val simulationSpeed: Float? = null,
     val trackPoints: Int = 0,
+    val stops: List<Place> = emptyList(),
 )
 
 data class MenuActions(
@@ -81,6 +82,8 @@ data class MenuActions(
     val onSpeedWarningSound: (Boolean) -> Unit = {},
     val onSimulationSpeed: (Float) -> Unit = {},
     val onLoadTrack: () -> Unit = {},
+    val onAddStop: () -> Unit = {},
+    val onRemoveStops: () -> Unit = {},
 )
 
 @Composable
@@ -93,7 +96,9 @@ fun MenuRoute(
     onStopNavigation: () -> Unit,
     onEditSaved: (SavedPlace) -> Unit,
     showDeveloper: Boolean,
+    onAddStop: () -> Unit = {},
 ) {
+    val stops by appViewModel.stops.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val trackPoints by appViewModel.trackPoints.collectAsStateWithLifecycle()
     val pickTrack =
@@ -123,6 +128,7 @@ fun MenuRoute(
                 speedWarningSound = settings.speedWarningSound,
                 simulationSpeed = settings.simulationSpeed.takeIf { showDeveloper },
                 trackPoints = trackPoints,
+                stops = stops,
             ),
         actions =
             MenuActions(
@@ -139,6 +145,11 @@ fun MenuRoute(
                 onSpeedMargin = appViewModel::setSpeedMargin,
                 onSpeedWarningSound = appViewModel::setSpeedWarningSound,
                 onSimulationSpeed = appViewModel::setSimulationSpeed,
+                onAddStop = onAddStop,
+                onRemoveStops = {
+                    appViewModel.removeStops()
+                    onClose()
+                },
                 onLoadTrack = {
                     pickTrack.launch(
                         arrayOf("application/gpx+xml", "application/xml", "text/xml", "*/*"),
@@ -170,6 +181,24 @@ fun MenuScreen(state: MenuUiState, actions: MenuActions) {
                     ActionButtonParams("Klaar", null, actions.onClose, ButtonEmphasis.Primary),
                     Modifier,
                 )
+            }
+
+            if (state.navigating) {
+                Text(t.typography.transform("Rit"), style = t.typography.title, color = t.colors.onPanel)
+                ListRow(
+                    title = "Tussenstop toevoegen",
+                    subtitle = "Zoeken, of tanken, laden en parkeren langs de route",
+                    iconKey = "pin_add",
+                    onClick = actions.onAddStop,
+                )
+                if (state.stops.isNotEmpty()) {
+                    ListRow(
+                        title = "Tussenstop verwijderen",
+                        subtitle = state.stops.joinToString(", ") { it.name },
+                        iconKey = "trash",
+                        onClick = actions.onRemoveStops,
+                    )
+                }
             }
 
             Text(t.typography.transform("Thema"), style = t.typography.title, color = t.colors.onPanel)

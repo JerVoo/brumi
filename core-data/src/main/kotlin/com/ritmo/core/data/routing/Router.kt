@@ -25,6 +25,10 @@ data class RouteOptions(
     val avoidMotorways: Boolean = false,
     val avoidTolls: Boolean = false,
     val avoidFerries: Boolean = false,
+    /** Shortest distance instead of shortest time. */
+    val shortest: Boolean = false,
+    /** Stops on the way, in order. */
+    val via: List<Place> = emptyList(),
 )
 
 interface Router {
@@ -63,7 +67,7 @@ class ValhallaRouter(
         val trip = response["trip"]?.jsonObject ?: throw ServiceException("Geen route gevonden")
         val others =
             response["alternates"]?.jsonArray.orEmpty().mapNotNull { it.jsonObject["trip"]?.jsonObject }
-        return (listOf(trip) + others).map { parse(it, to) }
+        return (listOf(trip) + others).map { parse(it, to, options.via) }
     }
 
     private fun location(
@@ -89,6 +93,7 @@ class ValhallaRouter(
             "locations",
             buildJsonArray {
                 add(location(from, heading))
+                options.via.forEach { add(location(it.point)) }
                 add(location(to.point))
             },
         )
@@ -99,6 +104,7 @@ class ValhallaRouter(
                 put("use_highways", if (options.avoidMotorways) 0.0 else 1.0)
                 put("use_tolls", if (options.avoidTolls) 0.0 else 0.5)
                 put("use_ferry", if (options.avoidFerries) 0.0 else 0.5)
+                if (options.shortest) put("shortest", true)
             }
         }
         put("units", "kilometers")
@@ -111,16 +117,40 @@ class ValhallaRouter(
     companion object {
         private const val HEADING_TOLERANCE = 45
 
-        internal fun parse(trip: JsonObject, destination: Place): Route {
+        internal fun parse(trip: JsonObject, destination: Place, via: List<Place> = emptyList()): Route {
             val legs = trip["legs"]?.jsonArray ?: throw ServiceException("Geen route gevonden")
             val points = mutableListOf<GeoPoint>()
             val maneuvers = mutableListOf<RouteManeuver>()
-            legs.forEach { legElement ->
+            legs.forEachIndexed { legIndex, legElement ->
                 val leg = legElement.jsonObject
                 val offset = if (points.isEmpty()) 0 else points.size - 1
                 val shape = Polyline.decode(leg["shape"]?.jsonPrimitive?.contentOrNull.orEmpty(), precision = 6)
                 points += if (points.isEmpty()) shape else shape.drop(1)
-                leg["maneuvers"]?.jsonArray?.forEach { m -> maneuvers += maneuver(m.jsonObject, offset) }
+                val legManeuvers = leg["maneuvers"]?.jsonArray?.map { maneuver(it.jsonObject, offset) }.orEmpty()
+                // The end of every leg but the last is a stop on the way; the next leg starts with a "depart" step.
+                maneuvers +=
+                    legManeuvers
+                        .mapIndexed { i, m ->
+                            val stopEnd = legIndex < legs.lastIndex && i == legManeuvers.lastIndex
+                            if (stopEnd) {
+                                m.copy(
+                                    maneuver = Maneuver.WAYPOINT,
+                                    road =
+                                        via.getOrNull(legIndex)?.name ?: "Tussenstop",
+                                )
+                            } else {
+                                m
+                            }
+                        }.let {
+                            if (legIndex > 0 &&
+                                it.isNotEmpty() &&
+                                it.first().maneuver == Maneuver.STRAIGHT
+                            ) {
+                                it.drop(1)
+                            } else {
+                                it
+                            }
+                        }
             }
             if (points.size < 2) throw ServiceException("Geen route gevonden")
             val summary = trip["summary"]?.jsonObject

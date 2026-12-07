@@ -65,9 +65,14 @@ class AppViewModel
 
         fun dismissResume() = trip.markUnfinished(null)
 
+        val stops: StateFlow<List<Place>> = trip.stops
+
+        fun removeStops() = trip.clearStops()
+
         fun planTo(place: Place) {
             trip.destination = place
             trip.route = null
+            trip.clearStops(notify = false)
         }
 
         /** Null until the settings have been read, so the first frame never shows the wrong theme. */

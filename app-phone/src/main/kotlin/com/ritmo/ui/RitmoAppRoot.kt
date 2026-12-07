@@ -31,6 +31,7 @@ import com.ritmo.ui.navigation.LiveNavigationRoute
 import com.ritmo.ui.navigation.NavigationRoute
 import com.ritmo.ui.onboarding.OnboardingRoute
 import com.ritmo.ui.route.RoutePreviewRoute
+import com.ritmo.ui.search.SearchOutcome
 import com.ritmo.ui.search.SearchRoute
 import kotlinx.serialization.Serializable
 
@@ -43,7 +44,7 @@ import kotlinx.serialization.Serializable
 @Serializable data class MenuDest(val navigating: Boolean)
 
 /** [category] and [saveAs] hold enum names: a category search, or choosing Thuis or Werk. */
-@Serializable data class SearchDest(val category: String? = null, val saveAs: String? = null)
+@Serializable data class SearchDest(val category: String? = null, val saveAs: String? = null, val stop: Boolean = false)
 
 @Serializable data object HistoryDest
 
@@ -115,8 +116,12 @@ fun RitmoAppRoot(themes: ThemeRegistry, appViewModel: AppViewModel = hiltViewMod
             composable<SearchDest> {
                 SearchRoute(
                     onBack = { nav.popBackStack() },
-                    onChosen = { destination ->
-                        if (destination) nav.navigate(RoutePreviewDest) { popUpTo(HomeDest) } else nav.popBackStack()
+                    onChosen = { outcome ->
+                        when (outcome) {
+                            SearchOutcome.DESTINATION -> nav.navigate(RoutePreviewDest) { popUpTo(HomeDest) }
+                            SearchOutcome.SAVED -> nav.popBackStack()
+                            SearchOutcome.STOP -> nav.popBackStack<LiveNavigationDest>(inclusive = false)
+                        }
                     },
                 )
             }
@@ -183,6 +188,7 @@ fun RitmoAppRoot(themes: ThemeRegistry, appViewModel: AppViewModel = hiltViewMod
                     onClose = { nav.popBackStack() },
                     onStopNavigation = { nav.popBackStack(HomeDest, inclusive = false) },
                     onEditSaved = { nav.navigate(SearchDest(saveAs = it.name)) },
+                    onAddStop = { nav.navigate(SearchDest(stop = true)) },
                     showDeveloper = BuildConfig.DEBUG,
                 )
             }

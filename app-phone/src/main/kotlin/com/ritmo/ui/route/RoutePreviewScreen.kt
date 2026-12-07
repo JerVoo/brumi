@@ -109,7 +109,11 @@ class RoutePreviewViewModel
             viewModelScope.launch {
                 _state.value =
                     try {
-                        val options = settings.settings.first().routeOptions
+                        val options =
+                            settings.settings
+                                .first()
+                                .routeOptions
+                                .copy(via = trip.stops.value)
                         val choices = planner.choices(start.point, destination, options)
                         trip.route = choices.first().route
                         _state.value.copy(choices = choices, selected = 0, loading = false)
@@ -188,12 +192,20 @@ fun RoutePreviewScreen(
         val landscape = isLandscape
         val route = state.route
         val camera =
-            route?.let { overviewCamera(it.points) }
+            route?.let {
+                overviewCamera(state.choices.flatMap { c -> c.route.points }).let { c ->
+                    c.copy(
+                        zoom =
+                            c.zoom - 0.4,
+                    )
+                }
+            }
                 ?: MapCamera(state.destination?.point ?: state.start, zoom = 13.0)
         ThemedMap(
             Modifier.fillMaxSize(),
             camera = camera,
             route = route?.points.orEmpty(),
+            alternatives = state.choices.filterIndexed { i, _ -> i != state.selected }.map { it.route.points },
             anchor = if (landscape) MapAnchor(0.68f, 0.5f) else MapAnchor(0.5f, 0.36f),
             showVehicle = false,
             placeholderRoute = true,
