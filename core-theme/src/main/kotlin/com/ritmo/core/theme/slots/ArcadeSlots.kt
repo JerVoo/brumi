@@ -64,6 +64,7 @@ private fun ArcadeHud(p: NavigationHudParams, modifier: Modifier) {
     ) {
         Column(Modifier.align(Alignment.TopStart), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             PaperNote(p, Modifier.width(214.dp))
+            p.sectionCheck?.let { t.slots.sectionCheck(SectionCheckParams(it), Modifier.width(320.dp)) }
             p.matrixBoard?.let { t.slots.matrixBoard(MatrixBoardParams(it), Modifier) }
             p.debugContent?.invoke()
         }

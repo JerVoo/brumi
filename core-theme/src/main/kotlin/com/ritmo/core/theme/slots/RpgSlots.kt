@@ -63,6 +63,7 @@ private fun RpgHud(p: NavigationHudParams, modifier: Modifier) {
             Column(Modifier.width(340.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 t.slots.instructionBanner(InstructionParams(p.instruction), Modifier.fillMaxWidth())
                 QuestCard(p, Modifier.fillMaxWidth())
+                p.sectionCheck?.let { t.slots.sectionCheck(SectionCheckParams(it), Modifier.fillMaxWidth()) }
                 p.matrixBoard?.let { t.slots.matrixBoard(MatrixBoardParams(it), Modifier) }
                 p.debugContent?.invoke()
                 Spacer(Modifier.weight(1f))
@@ -92,6 +93,7 @@ private fun RpgHud(p: NavigationHudParams, modifier: Modifier) {
                 }
                 QuestCard(p, Modifier.width(196.dp))
             }
+            p.sectionCheck?.let { t.slots.sectionCheck(SectionCheckParams(it), Modifier.fillMaxWidth()) }
         }
         Column(
             Modifier

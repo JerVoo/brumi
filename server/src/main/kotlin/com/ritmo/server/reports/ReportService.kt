@@ -125,7 +125,11 @@ class ReportService(
             .mapNotNull { r ->
                 val p = route.project(LatLon(r.lat, r.lon))
                 val sameWay = r.heading == null || headingDifference(r.heading, p.bearing) < SAME_DIRECTION_DEGREES
-                if (p.offset <= corridor && sameWay) AlongItem(r, p.along) else null
+                if (p.offset > corridor || !sameWay) return@mapNotNull null
+                if (r.endLat == null || r.endLon == null) return@mapNotNull AlongItem(r, p.along)
+                // A section counts only when the route drives it from start to end.
+                val end = route.project(LatLon(r.endLat, r.endLon))
+                if (end.offset <= corridor && end.along > p.along) AlongItem(r, p.along, end.along) else null
             }.sortedBy { it.alongMeters }
     }
 
@@ -154,6 +158,9 @@ class ReportService(
             createdAt = 0,
             expiresAt = Long.MAX_VALUE,
             source = c.source,
+            limitKmh = c.limitKmh,
+            endLat = c.end?.lat,
+            endLon = c.end?.lon,
         )
 
     companion object {

@@ -72,6 +72,8 @@ data class SpeedCamera(
     /** "vast" or "traject". */
     val kind: String,
     val source: String,
+    /** End of an average speed check section. */
+    val end: LatLon? = null,
 )
 
 @Serializable
@@ -87,6 +89,11 @@ data class ReportDto(
     val confirmations: Int = 0,
     val denials: Int = 0,
     val source: String = "user",
+    /** Fixed cameras and sections: the limit that is enforced. */
+    val limitKmh: Int? = null,
+    /** Average speed check: where the section ends. */
+    val endLat: Double? = null,
+    val endLon: Double? = null,
 )
 
 @Serializable
@@ -100,7 +107,7 @@ data class NewReport(
 
 /** A report or camera along a route, with its distance from the start of the route. */
 @Serializable
-data class AlongItem(val report: ReportDto, val alongMeters: Double)
+data class AlongItem(val report: ReportDto, val alongMeters: Double, val endAlongMeters: Double? = null)
 
 /** Storage for reports, votes, trust scores and cameras: PostgreSQL/PostGIS in production, memory in tests. */
 interface ReportStore {

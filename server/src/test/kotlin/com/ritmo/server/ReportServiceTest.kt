@@ -138,4 +138,23 @@ open class ReportServiceTest {
         assertEquals(1, service.purge())
         assertEquals(null, store.get(r.id))
     }
+
+    @Test
+    fun `average speed section only when driven from start to end`() {
+        store.replaceCameras(
+            "osm",
+            listOf(
+                SpeedCamera("t1", LatLon(52.09, 5.12), 90.0, 100, "traject", "osm", end = LatLon(52.09, 5.16)),
+                SpeedCamera("t2", LatLon(52.09, 5.17), 270.0, 100, "traject", "osm", end = LatLon(52.09, 5.13)),
+                SpeedCamera("c1", LatLon(52.0901, 5.18), null, 80, "vast", "osm"),
+            ),
+        )
+        val route = RouteLine(listOf(LatLon(52.09, 5.10), LatLon(52.09, 5.20)))
+        val along = service.along(route)
+        assertEquals(listOf("traject", "flitser"), along.map { it.report.type })
+        val section = along[0]
+        assertEquals(100, section.report.limitKmh)
+        assertTrue(section.endAlongMeters!! - section.alongMeters in 2_600.0..2_800.0)
+        assertEquals(null, along[1].endAlongMeters)
+    }
 }

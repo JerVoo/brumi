@@ -309,7 +309,7 @@ Doel: files, werkzaamheden, incidenten en matrixborden staan op de kaart en op d
 - [ ] Matrixborden: bovenaan als digitale LED-weergave (rood kruis, pijlen, limieten) met advies eronder, en op de kaart op de plek van de portaal boven de weg.
 - [ ] Tooltips op de kaart voor naderende situaties (slot `ReportTooltip`), met lijntje naar het punt op de weg.
 - [x] Omleidingsadvies: als een alternatief minstens een instelbare drempel sneller is (bijv. 4 minuten), vervangt het advies de reistijdkaart op de telefoon (onderin het midden op Android Auto) met Blijven of Kies route; zonder reactie verdwijnt het na een time-out.
-- [ ] Trajectcontrole: balk met gemiddelde snelheid, maximum en resterende afstand zolang je in het traject rijdt.
+- [x] Trajectcontrole: balk met gemiddelde snelheid, maximum en resterende afstand zolang je in het traject rijdt.
 - [x] Vertraging meerekenen in de aankomsttijd en die tijdens de rit bijwerken.
 
 **Oplevering:** live verkeer op kaart en route, matrixborden, trajectcontrole en omleidingsadvies.
@@ -542,4 +542,6 @@ Uitgaande van één ervaren Android-ontwikkelaar voltijds plus een backend-ontwi
 - App: client voor de server (debug: `http://10.0.2.2:8080`; release alleen met `RITMO_SERVER_URL`, anders staan melden en verkeer uit). `RoadAhead` bepaalt per positie waarschuwing, matrixbord met advies, vraag "nog aanwezig?" en vertraging; de vertraging zit in de aankomsttijd. Verkeerslaag tijdens navigatie in themakleuren. Omleidingsadvies als een alternatief met eigen live vertraging minstens 3 minuten scheelt. Melding wordt direct verstuurd, ongedaan maken trekt hem in op de server. De vraag komt niet binnen 500 m voor een afslag.
 - Op de emulator getest met de lokale server: waarschuwing "Flitser · Mobiel over 1,8 km", vraag na passeren, "Staat er nog" komt aan (bevestigingen 1), melden en ongedaan maken in de database gecontroleerd.
 - Afwijking: verkeer gaat als GeoJSON en lijst langs de route, nog niet als vectortegels; NDW-locaties zijn WGS84-lijnen en worden direct op de route geprojecteerd in plaats van eerst aan OSM-wegen gekoppeld. Valhalla rekent nog niet met live snelheden; het omleidingsadvies telt daarom per alternatief de live vertraging op.
+- Flitspalen en trajectcontroles uit OpenStreetMap (NL, BE, LU; Duitsland bewust niet), dagelijks via Overpass met terugval bij drukte: ~2.570 vaste flitsers met richting en limiet, trajecten als begin- en eindpunt. Trajecten tellen alleen als de route ze van begin tot eind rijdt.
+- Trajectcontrolebalk (nieuw slot `sectionCheck`, zoals in het prototype): lengte, lopend gemiddelde (rood boven het maximum), maximum, resterende afstand en voortgangsbalk. Geschikt gemaakt voor alle thema's; screenshots `navigatie-trajectcontrole` en `navigatie-vraag` toegevoegd.
 

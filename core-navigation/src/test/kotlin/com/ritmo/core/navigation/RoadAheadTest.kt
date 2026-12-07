@@ -73,6 +73,39 @@ class RoadAheadTest {
     }
 
     @Test
+    fun `average speed section bar with running average`() {
+        val road =
+            RoadAhead { false }.apply {
+                reports =
+                    listOf(
+                        RouteReport(
+                            RoadReport(
+                                "t",
+                                ReportType.AVERAGE_SPEED_CHECK,
+                                null,
+                                nl,
+                                90.0,
+                                source = "osm",
+                                limitKmh = 100,
+                            ),
+                            1_000.0,
+                            5_000.0,
+                        ),
+                    )
+            }
+        assertNull(road.at(900.0, true, true, nowMillis = 0).sectionCheck)
+        val start = road.at(1_000.0, true, true, nowMillis = 10_000).sectionCheck!!
+        assertNull(start.averageKmh)
+        assertEquals(4_000, start.remainingMeters)
+        // 1000 m in 40 s = 90 km/h
+        val mid = road.at(2_000.0, true, true, nowMillis = 50_000).sectionCheck!!
+        assertEquals(90, mid.averageKmh)
+        assertEquals(0.25f, mid.progress, 0.001f)
+        assertEquals(false, mid.tooFast)
+        assertNull(road.at(5_100.0, true, true, nowMillis = 200_000).sectionCheck)
+    }
+
+    @Test
     fun `delay counts only the jam still ahead`() {
         assertEquals(5, ahead.at(0.0, true, true).delayMinutes)
         assertEquals(3, ahead.at(5_800.0, true, true).delayMinutes)
