@@ -115,6 +115,17 @@ class ThemePackageTest {
     }
 
     @Test
+    fun `visible themes are distinguishable by day and by night`() {
+        val visible = themes.filter { !it.internal }
+        visible.forEach { a ->
+            visible.filter { it.id > a.id }.forEach { b ->
+                assertTrue("${a.id} and ${b.id} look the same by day", a.day != b.day)
+                assertTrue("${a.id} and ${b.id} look the same at night", a.night != b.night)
+            }
+        }
+    }
+
+    @Test
     fun `games themes rearrange the navigation screen`() {
         listOf("pixel-rpg", "retro-arcade").forEach { id ->
             assertNotSame(id, DefaultSlots.navigationHud, themes.single { it.id == id }.slots.navigationHud)

@@ -3,7 +3,7 @@
   "name": "Klassiek licht",
   "group": "Klassiek",
   "day": "licht",
-  "night": "donker",
+  "night": "licht-nacht",
   "fonts": {
     "display": "inter",
     "body": "inter",
