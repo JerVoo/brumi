@@ -68,6 +68,8 @@ data class HomeUiState(
     val camera: MapCamera? = null,
     /** A point chosen with a long press. */
     val chosen: ChosenLocation? = null,
+    /** A trip that was stopped before arriving. */
+    val resume: Place? = null,
 )
 
 /** Actions on the start screen. */
@@ -85,6 +87,8 @@ data class HomeActions(
     val onLongPress: (GeoPoint) -> Unit = {},
     val onClearChosen: () -> Unit = {},
     val onRouteToChosen: (Place) -> Unit = {},
+    val onResume: (Place) -> Unit = {},
+    val onDismissResume: () -> Unit = {},
 )
 
 @Composable
@@ -102,6 +106,8 @@ fun HomeRoute(
     chosen: ChosenLocation?,
     onChoose: (GeoPoint?) -> Unit,
     message: String? = null,
+    resume: Place? = null,
+    onDismissResume: () -> Unit = {},
 ) {
     var zoom by rememberSaveable { mutableFloatStateOf(1f) }
     var follow by rememberSaveable { mutableStateOf(true) }
@@ -122,6 +128,7 @@ fun HomeRoute(
                 toast = toast,
                 camera = position?.let { MapCamera(it, zoom = 15.0 + ln(zoom.toDouble()) / ln(2.0), follow = follow) },
                 chosen = chosen,
+                resume = resume,
             ),
         actions =
             HomeActions(
@@ -156,6 +163,11 @@ fun HomeRoute(
                     onChoose(null)
                     onPlace(it)
                 },
+                onResume = {
+                    onDismissResume()
+                    onPlace(it)
+                },
+                onDismissResume = onDismissResume,
             ),
     )
 }
@@ -251,7 +263,12 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions) {
             ) {
                 state.toast?.let { t.slots.toast(ToastParams(it), Modifier.fillMaxWidth()) }
                 val chosen = state.chosen
-                if (chosen != null) ChosenSheet(chosen, actions) else RecentSheet(state.recent, actions)
+                val resume = state.resume
+                when {
+                    chosen != null -> ChosenSheet(chosen, actions)
+                    resume != null -> ResumeSheet(resume, actions)
+                    else -> RecentSheet(state.recent, actions)
+                }
                 Text("© OpenStreetMap-bijdragers · OpenFreeMap", style = t.typography.caption, color = t.map.label)
             }
         }
@@ -331,6 +348,22 @@ private fun ChosenSheet(chosen: ChosenLocation, actions: HomeActions) {
                     { place?.let(actions.onRouteToChosen) },
                     ButtonEmphasis.Primary,
                 ),
+                Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun ResumeSheet(place: Place, actions: HomeActions) {
+    val t = RitmoTheme.current
+    Column(Modifier.fillMaxWidth().themedSurface().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionTitle("Rit hervatten?")
+        ListRow(title = place.name, subtitle = place.detail.ifBlank { null }, iconKey = "flag")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            t.slots.actionButton(ActionButtonParams("Nee", "close", actions.onDismissResume), Modifier.weight(1f))
+            t.slots.actionButton(
+                ActionButtonParams("Hervatten", "route", { actions.onResume(place) }, ButtonEmphasis.Primary),
                 Modifier.weight(1f),
             )
         }

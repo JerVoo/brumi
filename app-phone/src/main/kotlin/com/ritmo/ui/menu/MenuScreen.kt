@@ -1,5 +1,7 @@
 package com.ritmo.ui.menu
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,13 +18,16 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ritmo.core.data.settings.AppSettings
 import com.ritmo.core.data.settings.SavedPlace
 import com.ritmo.core.map.PlaceholderMap
@@ -58,6 +63,7 @@ data class MenuUiState(
     val speedWarningSound: Boolean = true,
     /** Shown in debug builds only. */
     val simulationSpeed: Float? = null,
+    val trackPoints: Int = 0,
 )
 
 data class MenuActions(
@@ -74,6 +80,7 @@ data class MenuActions(
     val onSpeedMargin: (Int) -> Unit = {},
     val onSpeedWarningSound: (Boolean) -> Unit = {},
     val onSimulationSpeed: (Float) -> Unit = {},
+    val onLoadTrack: () -> Unit = {},
 )
 
 @Composable
@@ -87,6 +94,17 @@ fun MenuRoute(
     onEditSaved: (SavedPlace) -> Unit,
     showDeveloper: Boolean,
 ) {
+    val context = LocalContext.current
+    val trackPoints by appViewModel.trackPoints.collectAsStateWithLifecycle()
+    val pickTrack =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            uri ?: return@rememberLauncherForActivityResult
+            context.contentResolver
+                .openInputStream(uri)
+                ?.bufferedReader()
+                ?.use { it.readText() }
+                ?.let(appViewModel::loadTrack)
+        }
     MenuScreen(
         state =
             MenuUiState(
@@ -104,6 +122,7 @@ fun MenuRoute(
                 speedMarginKmh = settings.speedMarginKmh,
                 speedWarningSound = settings.speedWarningSound,
                 simulationSpeed = settings.simulationSpeed.takeIf { showDeveloper },
+                trackPoints = trackPoints,
             ),
         actions =
             MenuActions(
@@ -120,6 +139,11 @@ fun MenuRoute(
                 onSpeedMargin = appViewModel::setSpeedMargin,
                 onSpeedWarningSound = appViewModel::setSpeedWarningSound,
                 onSimulationSpeed = appViewModel::setSimulationSpeed,
+                onLoadTrack = {
+                    pickTrack.launch(
+                        arrayOf("application/gpx+xml", "application/xml", "text/xml", "*/*"),
+                    )
+                },
             ),
     )
 }
@@ -213,6 +237,17 @@ fun MenuScreen(state: MenuUiState, actions: MenuActions) {
                     "${speed.formatFactor()}×",
                     onMinus = { actions.onSimulationSpeed(SIM_SPEEDS.lastOrNull { it < speed } ?: speed) },
                     onPlus = { actions.onSimulationSpeed(SIM_SPEEDS.firstOrNull { it > speed } ?: speed) },
+                )
+                ListRow(
+                    title = "GPS-spoor (GPX) laden",
+                    subtitle =
+                        if (state.trackPoints > 0) {
+                            "${state.trackPoints} punten geladen: kies Spoor bij de route"
+                        } else {
+                            "Speelt een opgenomen rit af in plaats van GPS"
+                        },
+                    iconKey = "route",
+                    onClick = actions.onLoadTrack,
                 )
             }
 

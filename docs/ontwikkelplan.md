@@ -132,7 +132,7 @@ Doel: alles staat klaar om te bouwen, zonder dat er later op accounts of toestem
 
 - [ ] Kiezen tussen persoonlijk en organisatieaccount voor Play Console en dat account registreren en verifiëren.
 - [x] App-naam en package name vastleggen (bijv. `nl.<naam>.navigatie`); package name kan na publicatie niet meer wijzigen.
-- [ ] Repository aanmaken met branch-strategie (main + feature branches, pull requests met review).
+- [x] Repository aanmaken met branch-strategie (main + feature branches, pull requests met review).
 - [ ] CI opzetten: build, lint (ktlint/detekt), unit tests en screenshottests bij elke pull request; ondertekende release-build bij een tag.
 - [ ] Upload-sleutel en Play App Signing instellen; sleutels in een kluis (bijv. 1Password of GitHub Secrets), nooit in de repository.
 - [ ] Projectbord met de fasen uit dit document als epics.
@@ -180,8 +180,8 @@ Doel: het startscherm uit het prototype werkt: een vrij te bedienen kaart in het
 - [x] Eigen locatie tonen met het themavoertuig uit het slot `Vehicle`, inclusief richting (bearing).
 - [x] Gebaren: slepen, knijpen, draaien, kantelen; knoppen voor in- en uitzoomen en terug naar eigen locatie.
 - [x] Startscherm opbouwen: zoekbalk, snelkeuzes (Thuis, Werk, Tanken, Laden, Parkeren), recente bestemmingen, knoppen rechts (menu, verkeer aan/uit, zoom, locatie).
-- [ ] Lang drukken op de kaart plaatst een speld met kaartje “Gekozen locatie” en de knoppen Wissen en Route.
-- [ ] Verkeerslaag aan/uit (vult zich in fase 7).
+- [x] Lang drukken op de kaart plaatst een speld met kaartje “Gekozen locatie” en de knoppen Wissen en Route.
+- [x] Verkeerslaag aan/uit (vult zich in fase 7).
 - [x] Bronvermelding OpenStreetMap op de kaart.
 - [ ] Prestatiebudget vastleggen: kaart moet op het middenklassetoestel vloeiend (rond 60 fps) bewegen.
 
@@ -198,11 +198,11 @@ Doel: een bestemming vinden gaat snel, met typen op de telefoon en met spraak in
 - [ ] Photon op de server installeren met een index voor Nederland, België, Luxemburg en Duitsland (meertalig: Nederlands, Frans, Duits), met dagelijkse of wekelijkse update uit OSM.
 - [x] Zoekscherm “Waarheen?”: zoeken terwijl je typt, resultaten gesorteerd op afstand tot de eigen locatie, afstand per resultaat.
 - [ ] Categorieën: tanken, laden, parkeren (P+R), met resultaten langs de route zodra er genavigeerd wordt (nodig voor tussenstops in fase 5).
-- [ ] Thuis en Werk instellen en wijzigen.
-- [ ] Geschiedenis lokaal opslaan in Room (bestemming, tijdstip, afstand), tonen op het startscherm (laatste twee) en als volledige lijst met “wissen”.
-- [ ] Spraakinvoer via de Android-spraakherkenning, met dezelfde zoeklogica.
-- [ ] Omgekeerd geocoderen voor een gekozen punt op de kaart (“Stationsweg 12”).
-- [ ] Gedeelde links en intents ontvangen (`geo:` en Google Maps-links), zodat andere apps een adres naar deze app kunnen sturen.
+- [x] Thuis en Werk instellen en wijzigen.
+- [x] Geschiedenis lokaal opslaan in Room (bestemming, tijdstip, afstand), tonen op het startscherm (laatste twee) en als volledige lijst met “wissen”.
+- [x] Spraakinvoer via de Android-spraakherkenning, met dezelfde zoeklogica.
+- [x] Omgekeerd geocoderen voor een gekozen punt op de kaart (“Stationsweg 12”).
+- [x] Gedeelde links en intents ontvangen (`geo:` en Google Maps-links), zodat andere apps een adres naar deze app kunnen sturen.
 
 **Oplevering:** zoeken, snelkeuzes en geschiedenis werken van startscherm tot gekozen bestemming.
 
@@ -217,7 +217,7 @@ Doel: van bestemming naar gekozen route, met een vergelijking van de opties zoal
 - [ ] Valhalla op de server installeren met OSM-extracten van Nederland, België, Luxemburg en Duitsland (Geofabrik), automatische herbouw van de routegraaf minstens wekelijks.
 - [ ] Routes opvragen met alternatieven (minimaal 3): snelste, zonder snelweg, zuinigste. Per route: reistijd, afstand, aantal flitsers en werkvakken op de route (vult zich in fase 7 en 8).
 - [ ] Routekeuzescherm: kaart met alle routes in themakleuren, lijst met de opties, knop “Start navigatie”.
-- [ ] Routevoorkeuren in instellingen: tol vermijden, snelweg vermijden, veerboten vermijden.
+- [x] Routevoorkeuren in instellingen: tol vermijden, snelweg vermijden, veerboten vermijden.
 - [x] Route-overzicht tijdens navigatie (tik op de reistijd): hele route op de kaart, resterende tijd en afstand, aankomsttijd.
 - [ ] Tussenstop toevoegen: zoeken of categorie (tanken, laden, parkeren) langs de route; route opnieuw berekenen met de stop; stop verwijderen.
 - [ ] Fallback als de eigen server niet bereikbaar is: duidelijke melding, opnieuw proberen. Optioneel een betaalde Valhalla-provider als reserve.
@@ -235,19 +235,19 @@ Doel: de kern van de app. Turn-by-turn navigatie met de schermindeling uit het t
 - [ ] Ferrostar integreren met de Valhalla-routes uit fase 4; locatie via de Fused Location Provider, met een foreground service zodat navigatie doorloopt als het scherm uit is.
 - [x] Snappen aan de route, afwijking detecteren en automatisch herberekenen (met korte melding onderin).
 - [x] Gesproken instructies via Android Text-to-Speech in het Nederlands; volume en dempen via de knop Geluid; audiofocus netjes afhandelen (muziek zachter tijdens een instructie).
-- [ ] Simulatiemodus voor ontwikkelaars: een route afspelen met instelbare snelheid, plus het afspelen van opgenomen GPS-sporen (nodig voor tests en voor de Android Auto-review).
+- [x] Simulatiemodus voor ontwikkelaars: een route afspelen met instelbare snelheid, plus het afspelen van opgenomen GPS-sporen (nodig voor tests en voor de Android Auto-review).
 
 **Taken: scherm (volgens prototype)**
 
-- [ ] Kaart volgt de auto in rijrichting, met een ruim overzicht op de snelweg en automatisch inzoomen op de rijstroken alleen vlak voor een afslag.
-- [ ] Kaart en eigen voertuig schuiven omhoog als onderaan een groter blok verschijnt (grote instructie, rijstroken, omleidingsadvies), zodat de auto altijd zichtbaar blijft.
+- [x] Kaart volgt de auto in rijrichting, met een ruim overzicht op de snelweg en automatisch inzoomen op de rijstroken alleen vlak voor een afslag.
+- [x] Kaart en eigen voertuig schuiven omhoog als onderaan een groter blok verschijnt (grote instructie, rijstroken, omleidingsadvies), zodat de auto altijd zichtbaar blijft.
 - [ ] Ingeklapte instructie linksonder naast snelheid; grote instructie boven de reistijd als er een actie nodig is (afslag, afrit). Tikken op de compacte instructie klapt hem uit.
-- [ ] Rijstrookbegeleiding uit de `turn:lanes`-gegevens van Valhalla: alleen tonen als er een actie nodig is. Telefoon: naast de snelheid. Auto (fase 9): eigen blok onderin het midden.
+- [x] Rijstrookbegeleiding uit de `turn:lanes`-gegevens van Valhalla: alleen tonen als er een actie nodig is. Telefoon: naast de snelheid. Auto (fase 9): eigen blok onderin het midden.
 - [x] Reistijdkaart: resterende minuten, afstand, aankomsttijd; tik opent het route-overzicht.
 - [ ] Knoppen rechts: Melden, Tussenstop, Geluid, Menu. Stoppen zit in het menu.
 - [x] Korte meldingen (toasts) klein en onderin, zoals “Route naar Werk gestart”.
-- [ ] Aankomstscherm: adres, aankomsttijd, afstand, rijtijd, aantal meldingen onderweg, parkeersuggestie in de buurt, beoordeling met sterren, knoppen Klaar en Waarheen nu? Beeld bovenaan volgens het besluit over straatbeelden (zie juridisch).
-- [ ] Navigatie stoppen en hervatten.
+- [x] Aankomstscherm: adres, aankomsttijd, afstand, rijtijd, aantal meldingen onderweg, parkeersuggestie in de buurt, beoordeling met sterren, knoppen Klaar en Waarheen nu? Beeld bovenaan volgens het besluit over straatbeelden (zie juridisch).
+- [x] Navigatie stoppen en hervatten.
 
 **Oplevering:** volledige rit van start tot aankomst op de telefoon, inclusief tussenstop en herberekenen.
 
@@ -271,7 +271,7 @@ Doel: de bestuurder ziet altijd de geldende limiet en de eigen snelheid, en ziet
 - [x] Huidige snelheid uit GPS tonen (`CurrentSpeed`-slot), rood of themawaarschuwing bij meer dan 2 km/u boven de limiet; optioneel geluidssignaal.
 - [ ] Komende limietwijziging als klein bord op de kaart, op de plek waar de wijziging ingaat, zonder tekst erbij.
 - [ ] Tijdsafhankelijke limieten correct toepassen op basis van de huidige tijd.
-- [ ] Instelling: snelheidsmarge en waarschuwingsgeluid aan/uit.
+- [x] Instelling: snelheidsmarge en waarschuwingsgeluid aan/uit.
 
 **Oplevering:** limiet en snelheid in beeld tijdens navigatie en tijdens vrij rijden.
 
@@ -531,3 +531,5 @@ Uitgaande van één ervaren Android-ontwikkelaar voltijds plus een backend-ontwi
 - **2026-12-07** — Navigatie loopt door met het scherm uit of een andere app ervoor: voorgronddienst (type locatie) met een stille melding die de volgende instructie en de aankomsttijd toont; tikken opent de app.
 - **2026-12-07** — Duitsland-regel (StVO § 23 lid 1c) in de app: op en binnen 5 km van de (vereenvoudigde) Duitse grens verdwijnen de tegels Flitser, Politie en Trajectcontrole uit het meldscherm en worden flitserwaarschuwingen niet getoond. Landbepaling op de GPS-positie bij elke update, dus ook direct na de grens. De marge betekent dat ook vlak aan de Nederlandse kant van de grens (bijv. Venlo, Kerkrade) geen flitsers worden getoond; bewust aan de veilige kant.
 - **2026-12-07** — Snelheidslimieten tijdens de rit: bij het starten haalt de app eenmalig de limiet per wegvak langs de hele route op (OSM `maxspeed` via Valhalla `trace_attributes`), zodat het bord onderweg ook zonder netwerk klopt. Huidige snelheid uit GPS, rood boven limiet plus marge. RWS-limieten, tijdsafhankelijke limieten en het bord voor een komende wijziging volgen met de eigen server (fase 6). Nog niet bij vrij rijden zonder route.
+- **2026-12-07** — Zoeken en plaatsen af (fase 3, behalve de eigen Photon-server): Thuis en Werk instellen en wijzigen (snelkeuze of menu), categorieën Tanken, Laden en Parkeren in de buurt, volledige geschiedenis met verwijderen per bestemming en alles wissen, spraakinvoer via de Android-spraakherkenning, lang drukken op de kaart voor een speld met adres (omgekeerd geocoderen) en de knoppen Wissen en Route. Adressen van andere apps komen binnen via `geo:`, `google.navigation:`, Google Maps-links (ook korte links) en gedeelde tekst. Menu: tol en veerboten vermijden, snelheidsmarge en waarschuwingsgeluid.
+- **2026-12-07** — Navigatie (fase 5): rijstrookpijlen uit de `turn:lanes`-gegevens van Valhalla, alleen vlak voor een afslag waar je moet kiezen; kaart zoomt in vlak voor een afslag en schuift omhoog als er onderin een groter blok staat; aankomstscherm met aankomsttijd, afstand, rijtijd, meldingen onderweg, parkeren in de buurt, sterren en de knoppen Klaar en Waarheen nu?; een gestopte rit kan vanaf het startscherm worden hervat; simulatie met instelbare snelheid en het afspelen van opgenomen GPS-sporen (GPX) voor ontwikkelaars. Beoordelingen blijven op het toestel. Afwijking: de instructie blijft bovenaan zoals in de ontwerpen (niet ingeklapt linksonder).

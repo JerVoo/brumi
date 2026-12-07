@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.media.ToneGenerator
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
@@ -49,6 +50,19 @@ class VoiceSpeaker
             engine.speak(text, TextToSpeech.QUEUE_FLUSH, Bundle(), "ritmo-${counter++}")
         }
 
+        /** Short double tone, e.g. when driving over the speed limit. */
+        fun beep() {
+            try {
+                ToneGenerator(AudioManager.STREAM_NOTIFICATION, BEEP_VOLUME).apply {
+                    startTone(ToneGenerator.TONE_PROP_BEEP2, BEEP_MILLIS)
+                    // Release after the tone has played.
+                    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ release() }, BEEP_MILLIS + 200L)
+                }
+            } catch (_: RuntimeException) {
+                // No tone generator available (some emulators): stay silent.
+            }
+        }
+
         fun stop() {
             tts?.stop()
             audio.abandonAudioFocusRequest(focus)
@@ -83,5 +97,7 @@ class VoiceSpeaker
 
         private companion object {
             val DUTCH: Locale = Locale.forLanguageTag("nl-NL")
+            const val BEEP_VOLUME = 80
+            const val BEEP_MILLIS = 300
         }
     }

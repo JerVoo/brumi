@@ -10,8 +10,10 @@ import com.ritmo.core.data.history.RecentDestinationDao
 import com.ritmo.core.data.history.RitmoDatabase
 import com.ritmo.core.data.network.JsonHttp
 import com.ritmo.core.data.network.ServiceEndpoints
+import com.ritmo.core.data.routing.LaneSource
 import com.ritmo.core.data.routing.Router
 import com.ritmo.core.data.routing.SpeedLimits
+import com.ritmo.core.data.routing.ValhallaLanes
 import com.ritmo.core.data.routing.ValhallaRouter
 import com.ritmo.core.data.routing.ValhallaSpeedLimits
 import com.ritmo.core.data.search.LinkResolver
@@ -62,6 +64,13 @@ object DataModule {
         endpoints: ServiceEndpoints,
         http: JsonHttp,
     ): SpeedLimits = ValhallaSpeedLimits(endpoints.valhallaUrl, http)
+
+    @Provides
+    @Singleton
+    fun lanes(
+        endpoints: ServiceEndpoints,
+        http: JsonHttp,
+    ): LaneSource = ValhallaLanes(endpoints.valhallaUrl, http)
 
     @Provides
     @Singleton

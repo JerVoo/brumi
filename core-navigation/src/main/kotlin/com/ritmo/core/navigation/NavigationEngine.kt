@@ -3,6 +3,8 @@ package com.ritmo.core.navigation
 import com.ritmo.core.model.EtaInfo
 import com.ritmo.core.model.GeoPoint
 import com.ritmo.core.model.Instruction
+import com.ritmo.core.model.Lane
+import com.ritmo.core.model.LanePoint
 import com.ritmo.core.model.Maneuver
 import com.ritmo.core.model.Route
 import com.ritmo.core.model.RouteManeuver
@@ -61,6 +63,39 @@ class NavigationEngine(
     @Volatile
     var speedProfile: SpeedProfile? = null
 
+    /** Lane layouts placed on the route (distance along it); also arrive a moment after the route. */
+    @Volatile
+    private var laneSpots: List<Pair<Double, List<Lane>>> = emptyList()
+
+    fun setLanes(points: List<LanePoint>) {
+        laneSpots =
+            points
+                .mapNotNull { lp ->
+                    var best: Snap? = null
+                    for (i in 0 until route.points.lastIndex) {
+                        val s = project(lp.point, i)
+                        if (best == null || s.offsetMeters < best.offsetMeters) best = s
+                    }
+                    best?.takeIf { it.offsetMeters < LANE_SNAP_METERS }?.let { it.along to lp.lanes }
+                }.sortedBy { it.first }
+    }
+
+    /**
+     * Lanes for the next maneuver, only when there is a choice to make: shown from [LANES_TOWN_METERS]
+     * (motorway [LANES_MOTORWAY_METERS]) before it, using the junction just before the maneuver point.
+     */
+    private fun lanesFor(next: RouteManeuver, toNext: Double, maneuverAlong: Double, motorway: Boolean): List<Lane> {
+        if (next.maneuver == Maneuver.STRAIGHT || next.maneuver == Maneuver.ARRIVE) return emptyList()
+        if (toNext > if (motorway) LANES_MOTORWAY_METERS else LANES_TOWN_METERS) return emptyList()
+        val lanes =
+            laneSpots
+                .filter { it.first in (maneuverAlong - LANE_BEFORE_METERS)..(maneuverAlong + LANE_AFTER_METERS) }
+                .minByOrNull { kotlin.math.abs(it.first - maneuverAlong) }
+                ?.second ?: return emptyList()
+        val choice = lanes.size >= 2 && lanes.any { it.recommended } && lanes.any { !it.recommended }
+        return if (choice) lanes else emptyList()
+    }
+
     fun update(fix: LocationFix): NavigationUpdate {
         val snap = snap(fix.point)
         segment = snap.segment
@@ -72,7 +107,8 @@ class NavigationEngine(
         val nextIndex = route.maneuvers.indexOf(next)
         val after = route.maneuvers.getOrNull(nextIndex + 1)
         val current = route.maneuvers.lastOrNull { it.shapeIndex <= segment }
-        val toNext = max(0.0, cumulative[next.shapeIndex.coerceIn(0, cumulative.lastIndex)] - along)
+        val maneuverAlong = cumulative[next.shapeIndex.coerceIn(0, cumulative.lastIndex)]
+        val toNext = max(0.0, maneuverAlong - along)
         val showThen = after != null && next.maneuver != Maneuver.ARRIVE && next.lengthMeters <= THEN_WITHIN_METERS
 
         val remainingSeconds = if (total > 0) route.durationSeconds * remaining / total else 0.0
@@ -90,7 +126,7 @@ class NavigationEngine(
                         thenRoad = if (showThen) after.road.ifBlank { null } else null,
                         exitNumber = next.exitNumber,
                     ),
-                lanes = emptyList(),
+                lanes = lanesFor(next, toNext, maneuverAlong, current?.onMotorway ?: false),
                 speed =
                     SpeedInfo(
                         limitKmh = speedProfile?.limitAt(along),
@@ -168,6 +204,11 @@ class NavigationEngine(
         const val OFF_ROUTE_FIXES = 3
         const val ARRIVED_METERS = 25.0
         const val THEN_WITHIN_METERS = 1_000.0
+        const val LANES_TOWN_METERS = 400.0
+        const val LANES_MOTORWAY_METERS = 1_500.0
+        private const val LANE_SNAP_METERS = 20.0
+        private const val LANE_BEFORE_METERS = 120.0
+        private const val LANE_AFTER_METERS = 15.0
         private const val SEARCH_WINDOW = 60
         private val TIME = DateTimeFormatter.ofPattern("HH:mm")
 

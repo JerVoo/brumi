@@ -21,6 +21,7 @@ import com.ritmo.core.model.GeoPoint
 import com.ritmo.core.model.Place
 import com.ritmo.core.theme.RitmoTheme
 import com.ritmo.core.theme.ThemeRegistry
+import com.ritmo.ui.arrival.ArrivalRoute
 import com.ritmo.ui.daynight.rememberIsNight
 import com.ritmo.ui.history.HistoryActions
 import com.ritmo.ui.history.HistoryScreen
@@ -48,7 +49,10 @@ import kotlinx.serialization.Serializable
 
 @Serializable data object RoutePreviewDest
 
-@Serializable data class LiveNavigationDest(val simulate: Boolean)
+/** [mode] is a [com.ritmo.trip.TripMode] name. */
+@Serializable data class LiveNavigationDest(val mode: String)
+
+@Serializable data object ArrivalDest
 
 /** Applies the chosen theme (with automatic day/night) and hosts the phone screens. */
 @Composable
@@ -86,6 +90,7 @@ fun RitmoAppRoot(themes: ThemeRegistry, appViewModel: AppViewModel = hiltViewMod
                 val recent by appViewModel.recent.collectAsStateWithLifecycle()
                 val position by appViewModel.position.collectAsStateWithLifecycle()
                 val chosen by appViewModel.chosenLocation.collectAsStateWithLifecycle()
+                val unfinished by appViewModel.unfinished.collectAsStateWithLifecycle()
                 HomeRoute(
                     settings = settings,
                     recent = recent,
@@ -103,6 +108,8 @@ fun RitmoAppRoot(themes: ThemeRegistry, appViewModel: AppViewModel = hiltViewMod
                     chosen = chosen,
                     onChoose = appViewModel::choose,
                     message = homeMessage,
+                    resume = unfinished,
+                    onDismissResume = appViewModel::dismissResume,
                 )
             }
             composable<SearchDest> {
@@ -133,7 +140,7 @@ fun RitmoAppRoot(themes: ThemeRegistry, appViewModel: AppViewModel = hiltViewMod
                 RoutePreviewRoute(
                     showSimulate = true,
                     onBack = { nav.popBackStack() },
-                    onStart = { simulate -> nav.navigate(LiveNavigationDest(simulate)) { popUpTo(HomeDest) } },
+                    onStart = { mode -> nav.navigate(LiveNavigationDest(mode.name)) { popUpTo(HomeDest) } },
                 )
             }
             composable<LiveNavigationDest> {
@@ -143,6 +150,17 @@ fun RitmoAppRoot(themes: ThemeRegistry, appViewModel: AppViewModel = hiltViewMod
                     onToggleSound = { appViewModel.setSpokenInstructions(!settings.spokenInstructions) },
                     onOpenMenu = { nav.navigate(MenuDest(navigating = true)) },
                     onStop = { nav.popBackStack(HomeDest, inclusive = false) },
+                    onArrived = { nav.navigate(ArrivalDest) { popUpTo(HomeDest) } },
+                )
+            }
+            composable<ArrivalDest> {
+                ArrivalRoute(
+                    onDone = { nav.popBackStack(HomeDest, inclusive = false) },
+                    onWhereNext = { nav.navigate(SearchDest()) { popUpTo(HomeDest) } },
+                    onParking = {
+                        appViewModel.planTo(it)
+                        nav.navigate(RoutePreviewDest) { popUpTo(HomeDest) }
+                    },
                 )
             }
             composable<NavigationDest> { entry ->
