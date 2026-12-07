@@ -17,6 +17,7 @@ import com.ritmo.core.model.Place
 import com.ritmo.core.navigation.TrackReplay
 import com.ritmo.trip.IncomingLinks
 import com.ritmo.trip.LocationSource
+import com.ritmo.trip.NavigationSession
 import com.ritmo.trip.TripRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -53,7 +54,11 @@ class AppViewModel
         private val resolver: LinkResolver,
         val links: IncomingLinks,
         private val traffic: TrafficFeed,
+        private val session: NavigationSession,
     ) : ViewModel() {
+        /** "Navigatie stoppen" in the menu: ends the trip on the phone and the car screen. */
+        fun stopTrip() = session.stop()
+
         /** Own position for the home map; a demo point when unknown or outside the region. */
         val position: StateFlow<GeoPoint?> =
             location

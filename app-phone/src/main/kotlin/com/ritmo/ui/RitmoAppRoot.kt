@@ -188,7 +188,10 @@ fun RitmoAppRoot(themes: ThemeRegistry, appViewModel: AppViewModel = hiltViewMod
                     navigating = entry.toRoute<MenuDest>().navigating,
                     appViewModel = appViewModel,
                     onClose = { nav.popBackStack() },
-                    onStopNavigation = { nav.popBackStack(HomeDest, inclusive = false) },
+                    onStopNavigation = {
+                        appViewModel.stopTrip()
+                        nav.popBackStack(HomeDest, inclusive = false)
+                    },
                     onEditSaved = { nav.navigate(SearchDest(saveAs = it.name)) },
                     onAddStop = { nav.navigate(SearchDest(stop = true)) },
                     showDeveloper = BuildConfig.DEBUG,
