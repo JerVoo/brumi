@@ -1,0 +1,202 @@
+package com.ritmo.trip
+
+import com.ritmo.BuildConfig
+import com.ritmo.car.CarBridge
+import com.ritmo.car.CarPlace
+import com.ritmo.car.CarRouteChoice
+import com.ritmo.car.CarTrip
+import com.ritmo.core.data.history.HistoryRepository
+import com.ritmo.core.data.history.RecentDestination
+import com.ritmo.core.data.network.ServiceEndpoints
+import com.ritmo.core.data.routing.RoutePlanner
+import com.ritmo.core.data.search.PlaceSearch
+import com.ritmo.core.data.settings.AppSettings
+import com.ritmo.core.data.settings.SettingsRepository
+import com.ritmo.core.data.settings.routeOptions
+import com.ritmo.core.map.MapSource
+import com.ritmo.core.model.GeoPoint
+import com.ritmo.core.model.Germany
+import com.ritmo.core.model.Place
+import com.ritmo.core.model.ReportType
+import com.ritmo.core.model.Route
+import com.ritmo.core.theme.ThemeRegistry
+import com.ritmo.core.theme.ThemeSpec
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlin.math.roundToInt
+
+/** The phone app's side of Android Auto: the same settings, places and the same [NavigationSession]. */
+@Singleton
+class PhoneCarBridge
+    @Inject
+    constructor(
+        private val themes: ThemeRegistry,
+        private val settings: SettingsRepository,
+        endpoints: ServiceEndpoints,
+        private val location: LocationSource,
+        private val history: HistoryRepository,
+        private val places: PlaceSearch,
+        private val planner: RoutePlanner,
+        private val tripRepository: TripRepository,
+        private val session: NavigationSession,
+    ) : CarBridge {
+        private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        private val current = settings.settings.stateIn(scope, SharingStarted.Eagerly, AppSettings())
+
+        override val theme: StateFlow<ThemeSpec> =
+            current.map { themes[it.themeId] }.stateIn(scope, SharingStarted.Eagerly, themes[null])
+
+        override val mapSource = MapSource(endpoints.tilesUrl, endpoints.glyphsUrl)
+
+        override val position: StateFlow<GeoPoint> =
+            flow {
+                while (true) {
+                    emit(location.startPoint().point)
+                    delay(POSITION_REFRESH_MS)
+                }
+            }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), location.startPoint().point)
+
+        override val shortcuts: Flow<List<CarPlace>> =
+            combine(current, history.recent(limit = 8)) { s, recent ->
+                listOfNotNull(
+                    s.home?.let { CarPlace("Thuis", it, "home") },
+                    s.work?.let { CarPlace("Werk", it, "work") },
+                ) +
+                    recent.map {
+                        CarPlace(it.name, Place(it.name, it.address, GeoPoint(it.latitude, it.longitude)), "clock")
+                    }
+            }
+
+        override suspend fun search(query: String): List<Place> = places.search(query, location.startPoint().point)
+
+        override suspend fun plan(to: Place): List<CarRouteChoice> {
+            tripRepository.destination = to
+            tripRepository.route = null
+            tripRepository.clearStops(notify = false)
+            val options = settings.settings.first().routeOptions
+            return planner.choices(location.startPoint().point, to, options).map { CarRouteChoice(it.label, it.route) }
+        }
+
+        override fun choose(route: Route) {
+            tripRepository.route = route
+        }
+
+        override fun start(simulate: Boolean) {
+            val route = tripRepository.route ?: return
+            val d = route.destination
+            // Remembered on this device only, never on the server.
+            scope.launch {
+                history.add(
+                    RecentDestination(
+                        name = d.name,
+                        address = d.detail,
+                        latitude = d.point.lat,
+                        longitude = d.point.lon,
+                        visitedAtEpochMillis = System.currentTimeMillis(),
+                        distanceMeters = route.lengthMeters.roundToInt(),
+                    ),
+                )
+            }
+            session.start(if (simulate) TripMode.SIMULATE else TripMode.GPS)
+        }
+
+        override val trip: Flow<CarTrip?> =
+            combine(session.state, current) { s, settings ->
+                val route = s?.route ?: return@combine null
+                CarTrip(
+                    route = route,
+                    update = s.update,
+                    marks = s.mapMarks,
+                    traffic = s.trafficGeoJson,
+                    showTraffic = settings.showTraffic,
+                    toast = s.toast,
+                    reroute = s.reroute,
+                    arrived = s.arrived,
+                )
+            }
+
+        override fun attach() = session.attach(HOLDER)
+
+        override fun detach() = session.detach(HOLDER)
+
+        override fun stop() = session.stop()
+
+        override fun reportTypes(): List<ReportType> {
+            val here =
+                session.run.value
+                    ?.state
+                    ?.value
+                    ?.update
+                    ?.snapped ?: position.value
+            return ReportType.reportable.filterNot { it.isEnforcement && Germany.enforcementRestricted(here) }
+        }
+
+        override fun report(type: ReportType) {
+            session.run.value?.let {
+                it.reported(type)
+                // No subtype panel in the car: the report goes as it is.
+                it.finishReport()
+            }
+        }
+
+        override fun toastPrimary() {
+            session.run.value?.toastPrimary()
+        }
+
+        override fun toastSecondary() {
+            session.run.value?.toastSecondary()
+        }
+
+        /** The car shows a message once; it goes away after the same time as on the phone. */
+        override fun toastShown() {
+            val run = session.run.value ?: return
+            val shown = run.state.value.toast ?: return
+            scope.launch {
+                delay(
+                    if (shown.secondaryLabel != null) {
+                        10_000
+                    } else if (shown.undoLabel != null) {
+                        6_000
+                    } else {
+                        3_500
+                    },
+                )
+                if (run.state.value.toast == shown) run.toast(null)
+            }
+        }
+
+        override fun acceptReroute() {
+            session.run.value?.acceptReroute()
+        }
+
+        override fun dismissReroute() {
+            session.run.value?.dismissReroute()
+        }
+
+        override val spoken: StateFlow<Boolean> =
+            current.map { it.spokenInstructions }.stateIn(scope, SharingStarted.Eagerly, true)
+
+        override fun toggleSound() {
+            scope.launch { settings.setSpokenInstructions(!current.value.spokenInstructions) }
+        }
+
+        override val canSimulate: Boolean = BuildConfig.DEBUG
+
+        private companion object {
+            const val HOLDER = "car"
+            const val POSITION_REFRESH_MS = 5_000L
+        }
+    }

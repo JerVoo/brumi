@@ -81,6 +81,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":app-car"))
     implementation(project(":core-model"))
     implementation(project(":core-theme"))
     implementation(project(":core-map"))

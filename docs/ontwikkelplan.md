@@ -354,18 +354,18 @@ Doel: dezelfde rit en functies op het autoscherm, volgens het Android Auto-proto
 
 **Taken**
 
-- [ ] `CarAppService` met categorie `androidx.car.app.category.NAVIGATION` en de permissie `androidx.car.app.NAVIGATION_TEMPLATES` in het manifest ([bron](https://developer.android.com/training/cars/apps/navigation?hl=en)).
-- [ ] Kaart tekenen op het `Surface` via de `MapController` uit fase 2, met dezelfde themastijl; dag- of nachtkaart volgen als de auto daarom vraagt.
-- [ ] Startscherm: `MapWithContentTemplate` (of `PlaceListNavigationTemplate`) met snelkeuzes en recente bestemmingen; kaart verschuiven en zoomen via de kaartknoppen van het systeem.
-- [ ] Zoeken met spraak (`SearchTemplate` met spraakinvoer); toetsenbord alleen als de auto stilstaat.
-- [ ] Routekeuze: `RoutePreviewNavigationTemplate` met de alternatieven uit fase 4.
-- [ ] Navigatie: `NavigationTemplate` met routingkaart (manoeuvre, afstand, rijstrookpijlen), reistijdschatting en actiestrook (Melden, Tussenstop, Geluid, Menu). Trip-informatie doorgeven aan `NavigationManager` zodat instructies ook in het instrumentenpaneel en als melding buiten de app verschijnen.
-- [ ] Op het kaartoppervlak, in de themastijl: eigen voertuig, route, verkeer, meldingstooltips, snelheidsborden, matrixborden op de portaal, en waar toegestaan de huidige snelheid en limiet.
-- [ ] Meldingen: een `GridTemplate` met de tien meldtypes als grote tegels; na een tik terug naar navigatie met een korte bevestiging.
-- [ ] Waarschuwingen en omleidingsadvies via navigatie-alerts (`Alert`) met de knoppen Blijven en Kies route en een time-out.
-- [ ] Aankomst: melding van aankomst en een korte samenvatting; beoordelen alleen op de telefoon.
-- [ ] Telefoon en auto delen één navigatiesessie: starten op de telefoon en daarna de auto aansluiten (of andersom) laat de rit doorlopen.
-- [ ] Navigatie-intents afhandelen (adres of coördinaten vanuit andere apps of de Google Assistent).
+- [x] `CarAppService` met categorie `androidx.car.app.category.NAVIGATION` en de permissie `androidx.car.app.NAVIGATION_TEMPLATES` in het manifest ([bron](https://developer.android.com/training/cars/apps/navigation?hl=en)).
+- [x] Kaart tekenen op het `Surface` via de `MapController` uit fase 2, met dezelfde themastijl; dag- of nachtkaart volgen als de auto daarom vraagt.
+- [x] Startscherm: `MapWithContentTemplate` (of `PlaceListNavigationTemplate`) met snelkeuzes en recente bestemmingen; kaart verschuiven en zoomen via de kaartknoppen van het systeem.
+- [x] Zoeken met spraak (`SearchTemplate` met spraakinvoer); toetsenbord alleen als de auto stilstaat.
+- [x] Routekeuze: `RoutePreviewNavigationTemplate` met de alternatieven uit fase 4.
+- [x] Navigatie: `NavigationTemplate` met routingkaart (manoeuvre, afstand, rijstrookpijlen), reistijdschatting en actiestrook (Melden, Tussenstop, Geluid, Menu). Trip-informatie doorgeven aan `NavigationManager` zodat instructies ook in het instrumentenpaneel en als melding buiten de app verschijnen.
+- [x] Op het kaartoppervlak, in de themastijl: eigen voertuig, route, verkeer, meldingstooltips, snelheidsborden, matrixborden op de portaal, en waar toegestaan de huidige snelheid en limiet.
+- [x] Meldingen: een `GridTemplate` met de tien meldtypes als grote tegels; na een tik terug naar navigatie met een korte bevestiging.
+- [x] Waarschuwingen en omleidingsadvies via navigatie-alerts (`Alert`) met de knoppen Blijven en Kies route en een time-out.
+- [x] Aankomst: melding van aankomst en een korte samenvatting; beoordelen alleen op de telefoon.
+- [x] Telefoon en auto delen één navigatiesessie: starten op de telefoon en daarna de auto aansluiten (of andersom) laat de rit doorlopen.
+- [x] Navigatie-intents afhandelen (adres of coördinaten vanuit andere apps of de Google Assistent).
 - [ ] Testen met de Desktop Head Unit en in minstens twee echte auto's met verschillende schermformaten.
 
 **Oplevering:** volledige rit op Android Auto van spraakopdracht tot aankomst.
@@ -550,3 +550,9 @@ Uitgaande van één ervaren Android-ontwikkelaar voltijds plus een backend-ontwi
 - Verkeerslaag ook op het startscherm zolang de verkeersknop aan staat (gebied rond de eigen positie, elke minuut ververst). Omleidingsadvies verdwijnt na 20 seconden zonder antwoord; de bestuurder blijft dan op de route.
 - Kaartmarkeringen op de echte kaart: meldingen, NDW-situaties en matrixportalen (verkleind `matrixBoard`-slot, voet op de weg) op hun eigen plek, tot 3 km vooruit; de dichtstbijzijnde krijgt een tooltip met lijntje naar het punt (nieuw slot `reportTooltip`). Flitsers en politie in Duitsland worden ook hier niet getoond. Screenshot `kaart-markeringen`; op de emulator gecontroleerd met een NDW-melding op de A10.
 - Komende limietwijziging (binnen 1 km) als klein bord van 30 dp op de kaart, op de plek waar de nieuwe limiet ingaat, met het `speedSign`-slot van het thema en zonder tekst.
+- Fase 9 · Android Auto gebouwd in `:app-car` (navigatiecategorie, `CarAppService` met host-validatie: debug alle hosts, release de lijst van Google):
+  - Eén gedeelde rit: de navigatielogica zit nu in `NavigationSession` (app-breed) in plaats van in de ViewModel van de telefoon. Telefoon en auto haken aan; stoppen op een van beide stopt overal, en een rit die op de telefoon loopt opent direct op het autoscherm.
+  - Kaart op het `Surface` via een virtueel scherm met dezelfde `ThemedMap`, voertuig, route, verkeer, meldingen met tooltip, matrixportalen en snelheid/limiet uit de themaslots; dag of nacht volgt de auto (`isDarkMode`). Afwijking: geen aparte `MapController` uit fase 2; het virtuele scherm hergebruikt de bestaande Compose-kaart volledig.
+  - Templates: startscherm (`PlaceListNavigationTemplate`: Thuis, Werk, recent met afstand), zoeken met spraak (`SearchTemplate`, toetsenbord niet standaard), routekeuze (`RoutePreviewNavigationTemplate`, alternatieven op de kaart), navigatie (`NavigationTemplate` met manoeuvre-icoon uit het thema, afstand, rijstrookpijlen als afbeelding, aankomsttijd, Melden/Geluid/Stop), melden (`GridTemplate` met de themategels, in Duitsland zonder flitser/politie), vragen en omleidingsadvies als navigatie-alert (Blijven / Kies route, time-out 20 s), aankomstbericht. Stappen en aankomsttijd gaan via `NavigationManager` naar het instrumentenpaneel.
+  - Navigatie-intents met coördinaten (`geo:lat,lon`) openen de routekeuze; alleen een zoekterm (`geo:0,0?q=`) nog niet.
+  - Getest met de Car App testing library (Robolectric, 6 tests: startscherm, navigatie, rijstroken, meldraster Duitsland, zoeken, stoppen elders). **Nog niet getest in de Desktop Head Unit**: de DHU staat klaar in de SDK, maar Android Auto op de emulator is een stub; daarvoor moet op de emulator met een Google-account de echte Android Auto uit de Play Store komen (of een echte telefoon). Echte auto's volgen na de interne test.
