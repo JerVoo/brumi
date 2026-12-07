@@ -40,10 +40,10 @@ class VoiceGuideTest {
         val prompts = fixes.mapNotNull { guide.next(engine.update(it)) }
         assertEquals(
             listOf(
-                "Volg de route. Over 1,5 kilometer, sla rechtsaf de Domstraat op.",
-                "Over 190 meter, sla rechtsaf de Domstraat op, en daarna sla linksaf de Oudegracht op.",
-                "Sla nu rechtsaf de Domstraat op, en daarna sla linksaf de Oudegracht op.",
-                "Sla nu linksaf de Oudegracht op.",
+                "Volg de route. Over 1,5 kilometer, sla rechtsaf naar Domstraat.",
+                "Over 190 meter, sla rechtsaf naar Domstraat, en daarna sla linksaf naar Oudegracht.",
+                "Sla nu rechtsaf naar Domstraat, en daarna sla linksaf naar Oudegracht.",
+                "Sla nu linksaf naar Oudegracht.",
                 "Over 200 meter, bereik je je bestemming.",
                 "Je bestemming ligt voor je.",
                 "Je hebt je bestemming bereikt.",

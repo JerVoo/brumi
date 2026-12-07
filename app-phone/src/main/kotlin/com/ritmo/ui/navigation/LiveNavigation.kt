@@ -18,7 +18,9 @@ import com.ritmo.core.data.settings.SettingsRepository
 import com.ritmo.core.data.settings.routeOptions
 import com.ritmo.core.map.MapCamera
 import com.ritmo.core.map.overviewCamera
+import com.ritmo.core.model.Format
 import com.ritmo.core.model.GeoPoint
+import com.ritmo.core.model.Maneuver
 import com.ritmo.core.model.ReportType
 import com.ritmo.core.model.Route
 import com.ritmo.core.model.ToastMessage
@@ -29,6 +31,8 @@ import com.ritmo.core.navigation.RouteSimulator
 import com.ritmo.core.navigation.UpcomingManeuver
 import com.ritmo.core.navigation.VoiceGuide
 import com.ritmo.trip.LocationSource
+import com.ritmo.trip.TripForeground
+import com.ritmo.trip.TripNotice
 import com.ritmo.trip.TripRepository
 import com.ritmo.trip.VoiceSpeaker
 import com.ritmo.ui.LiveNavigationDest
@@ -70,6 +74,7 @@ class LiveNavigationViewModel
         private val router: Router,
         private val location: LocationSource,
         private val speaker: VoiceSpeaker,
+        private val foreground: TripForeground,
         private val settings: SettingsRepository,
     ) : ViewModel() {
         private val spoken =
@@ -100,6 +105,7 @@ class LiveNavigationViewModel
                         val u = engine.update(fix)
                         _state.update { it.copy(update = u, ahead = engine.upcoming(u.distanceAlongMeters)) }
                         voice.next(u)?.let { if (spoken.value) speaker.speak(it) }
+                        foreground.show(notice(u, route))
                         if (u.arrived) {
                             _state.update {
                                 it.copy(
@@ -107,6 +113,7 @@ class LiveNavigationViewModel
                                     toast = ToastMessage("Je bent aangekomen bij ${route.destination.name}"),
                                 )
                             }
+                            foreground.stop()
                             job?.cancel()
                         } else if (u.offRoute) {
                             reroute(fix.point, fix.bearing)
@@ -146,6 +153,31 @@ class LiveNavigationViewModel
 
         override fun onCleared() {
             speaker.stop()
+            foreground.stop()
+        }
+
+        /** "300 m · Sla rechtsaf de Domstraat op", with the arrival below. */
+        private fun notice(
+            u: NavigationUpdate,
+            route: Route,
+        ): TripNotice {
+            val action =
+                route.maneuvers.getOrNull(u.maneuverIndex)?.let {
+                    if (it.maneuver ==
+                        Maneuver.ARRIVE
+                    ) {
+                        "Bestemming"
+                    } else {
+                        VoiceGuide.action(it).replaceFirstChar { c -> c.uppercase() }
+                    }
+                } ?: route.destination.name
+            val eta = u.state.eta
+            return TripNotice(
+                title = "${Format.distance(u.state.instruction.distanceMeters)} · $action",
+                text = "${route.destination.name} · ${Format.minutes(
+                    eta.remainingMinutes,
+                )} · aankomst ${eta.arrivalTime}",
+            )
         }
 
         companion object {
