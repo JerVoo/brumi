@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.ritmo.core.data.history.HistoryRepository
 import com.ritmo.core.data.history.RecentDestination
 import com.ritmo.core.data.network.ServiceException
+import com.ritmo.core.data.road.TrafficFeed
 import com.ritmo.core.data.search.LinkResolver
 import com.ritmo.core.data.search.PlaceSearch
 import com.ritmo.core.data.settings.AppSettings
@@ -18,14 +19,23 @@ import com.ritmo.trip.IncomingLinks
 import com.ritmo.trip.LocationSource
 import com.ritmo.trip.TripRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import kotlin.math.round
 
 /** A point chosen on the map; [place] is null while its address is being looked up. */
 data class ChosenLocation(val point: GeoPoint, val place: Place?)
@@ -42,6 +52,7 @@ class AppViewModel
         private val search: PlaceSearch,
         private val resolver: LinkResolver,
         val links: IncomingLinks,
+        private val traffic: TrafficFeed,
     ) : ViewModel() {
         /** Own position for the home map; a demo point when unknown or outside the region. */
         val position: StateFlow<GeoPoint?> =
@@ -79,6 +90,40 @@ class AppViewModel
         val settings: StateFlow<AppSettings?> =
             settingsRepository.settings
                 .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+        /**
+         * Traffic layer around the own position for the home map, while the traffic button is on. Refetched every
+         * minute and when the position moves to another 0.1° cell.
+         */
+        @OptIn(ExperimentalCoroutinesApi::class)
+        val trafficGeoJson: StateFlow<String?> =
+            combine(
+                position
+                    .filterNotNull()
+                    .map {
+                        GeoPoint(
+                            round(it.lat * 10) / 10,
+                            round(it.lon * 10) / 10,
+                        )
+                    }.distinctUntilChanged(),
+                settingsRepository.settings.map { it.showTraffic }.distinctUntilChanged(),
+            ) { cell, show -> cell.takeIf { show && traffic.available } }
+                .flatMapLatest { cell ->
+                    if (cell == null) {
+                        flowOf<String?>(null)
+                    } else {
+                        flow<String?> {
+                            while (true) {
+                                try {
+                                    emit(traffic.area(cell.lon - 0.4, cell.lat - 0.25, cell.lon + 0.4, cell.lat + 0.25))
+                                } catch (_: ServiceException) {
+                                    // Keep the last layer.
+                                }
+                                delay(60_000)
+                            }
+                        }
+                    }
+                }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
         val recent: StateFlow<List<RecentDestination>> =
             historyRepository

@@ -92,6 +92,7 @@ fun RitmoAppRoot(themes: ThemeRegistry, appViewModel: AppViewModel = hiltViewMod
                 val position by appViewModel.position.collectAsStateWithLifecycle()
                 val chosen by appViewModel.chosenLocation.collectAsStateWithLifecycle()
                 val unfinished by appViewModel.unfinished.collectAsStateWithLifecycle()
+                val traffic by appViewModel.trafficGeoJson.collectAsStateWithLifecycle()
                 HomeRoute(
                     settings = settings,
                     recent = recent,
@@ -111,6 +112,7 @@ fun RitmoAppRoot(themes: ThemeRegistry, appViewModel: AppViewModel = hiltViewMod
                     message = homeMessage,
                     resume = unfinished,
                     onDismissResume = appViewModel::dismissResume,
+                    traffic = traffic,
                 )
             }
             composable<SearchDest> {

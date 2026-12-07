@@ -66,6 +66,8 @@ data class HomeUiState(
     val toast: ToastMessage? = null,
     /** Real map camera; null shows the placeholder map. */
     val camera: MapCamera? = null,
+    /** Live traffic layer around the position. */
+    val trafficGeoJson: String? = null,
     /** A point chosen with a long press. */
     val chosen: ChosenLocation? = null,
     /** A trip that was stopped before arriving. */
@@ -108,6 +110,7 @@ fun HomeRoute(
     message: String? = null,
     resume: Place? = null,
     onDismissResume: () -> Unit = {},
+    traffic: String? = null,
 ) {
     var zoom by rememberSaveable { mutableFloatStateOf(1f) }
     var follow by rememberSaveable { mutableStateOf(true) }
@@ -129,6 +132,7 @@ fun HomeRoute(
                 camera = position?.let { MapCamera(it, zoom = 15.0 + ln(zoom.toDouble()) / ln(2.0), follow = follow) },
                 chosen = chosen,
                 resume = resume,
+                trafficGeoJson = traffic,
             ),
         actions =
             HomeActions(
@@ -196,6 +200,7 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions) {
             zoom = state.zoom,
             onLongPress = actions.onLongPress,
             pin = state.chosen?.point,
+            traffic = state.trafficGeoJson,
         )
 
         Box(Modifier.fillMaxSize().safeDrawingPadding().padding(12.dp)) {

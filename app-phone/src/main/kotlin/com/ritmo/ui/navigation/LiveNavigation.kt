@@ -262,8 +262,12 @@ class LiveNavigationViewModel
                     .map { it.road }
                     .firstOrNull { it.isNotBlank() && it !in currentRoads } ?: "een andere route"
             alternative = best.first
-            _state.update {
-                it.copy(reroute = RerouteOffer(savedMinutes, "File op je route (+${(delay + 30) / 60} min)", via))
+            val offer = RerouteOffer(savedMinutes, "File op je route (+${(delay + 30) / 60} min)", via)
+            _state.update { it.copy(reroute = offer) }
+            // No answer: the advice goes away, the driver stays on the route.
+            viewModelScope.launch {
+                delay(ADVICE_TIMEOUT_MS)
+                if (_state.value.reroute == offer) dismissReroute()
             }
         }
 
@@ -538,6 +542,7 @@ class LiveNavigationViewModel
             const val MIN_DELAY_FOR_ADVICE_S = 300
             const val MIN_SAVING_MINUTES = 3
             const val ADVICE_INTERVAL_MS = 5 * 60_000L
+            const val ADVICE_TIMEOUT_MS = 20_000L
         }
     }
 
