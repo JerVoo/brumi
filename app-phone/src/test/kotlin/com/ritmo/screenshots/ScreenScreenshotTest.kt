@@ -4,11 +4,17 @@ import androidx.compose.runtime.Composable
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.ritmo.core.data.history.RecentDestination
+import com.ritmo.core.data.search.PlaceCategory
 import com.ritmo.core.model.DayNightMode
+import com.ritmo.core.model.GeoPoint
+import com.ritmo.core.model.Place
 import com.ritmo.core.model.ToastMessage
 import com.ritmo.core.navigation.DemoNavigation
 import com.ritmo.core.theme.RitmoTheme
 import com.ritmo.core.theme.ThemeRegistry
+import com.ritmo.ui.ChosenLocation
+import com.ritmo.ui.history.HistoryActions
+import com.ritmo.ui.history.HistoryScreen
 import com.ritmo.ui.home.HomeActions
 import com.ritmo.ui.home.HomeScreen
 import com.ritmo.ui.home.HomeUiState
@@ -21,6 +27,9 @@ import com.ritmo.ui.navigation.NavigationScreenState
 import com.ritmo.ui.navigation.OverviewRow
 import com.ritmo.ui.navigation.RouteOverview
 import com.ritmo.ui.onboarding.OnboardingScreen
+import com.ritmo.ui.search.SearchMode
+import com.ritmo.ui.search.SearchScreen
+import com.ritmo.ui.search.SearchUiState
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
@@ -70,6 +79,49 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
         }
 
     @Test
+    fun homeChosenLocation() =
+        shoot("start-gekozen-locatie") {
+            val point = GeoPoint(52.0907, 5.1214)
+            HomeScreen(
+                HomeUiState(
+                    recent = SAMPLE_RECENT,
+                    showTraffic = false,
+                    chosen = ChosenLocation(point, Place("Domplein 9", "3512 JC Utrecht, Nederland", point)),
+                ),
+                HomeActions(),
+            )
+        }
+
+    @Test
+    fun history() =
+        shoot("geschiedenis") {
+            HistoryScreen(SAMPLE_RECENT, HistoryActions())
+        }
+
+    @Test
+    fun searchCategory() =
+        shoot("zoeken-tanken") {
+            val origin = GeoPoint(52.09, 5.12)
+            SearchScreen(
+                query = "",
+                state =
+                    SearchUiState(
+                        results =
+                            listOf(
+                                Place("Esso", "Briljantlaan 15, 3523 CD Utrecht", GeoPoint(52.075, 5.13)),
+                                Place("Shell Waterlinieweg", "Waterlinieweg, Utrecht", GeoPoint(52.087, 5.15)),
+                                Place("Tango", "Europalaan 2, Utrecht", GeoPoint(52.07, 5.11)),
+                            ),
+                        origin = origin,
+                    ),
+                onQuery = {},
+                onBack = {},
+                onPick = {},
+                mode = SearchMode(category = PlaceCategory.FUEL),
+            )
+        }
+
+    @Test
     fun navigationCity() = shoot("navigatie-stad") { Navigation(4) }
 
     @Test
@@ -103,6 +155,7 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
                     avoidMotorways = false,
                     askReportConfirmation = true,
                     navigating = true,
+                    home = Place("Thuis", "Biltstraat 120, Utrecht", GeoPoint(52.093, 5.135)),
                 ),
                 MenuActions(),
             )

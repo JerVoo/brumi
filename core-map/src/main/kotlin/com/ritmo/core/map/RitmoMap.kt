@@ -3,20 +3,25 @@ package com.ritmo.core.map
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -24,6 +29,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.ritmo.core.model.GeoPoint
 import com.ritmo.core.model.Hazard
 import com.ritmo.core.theme.RitmoTheme
+import com.ritmo.core.theme.components.ThemedIcon
 import com.ritmo.core.theme.slots.VehicleParams
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
@@ -69,14 +75,42 @@ fun ThemedMap(
     showTraffic: Boolean = false,
     hazard: Hazard? = null,
     zoom: Float = 1f,
+    /** A long press on the map; null disables it. */
+    onLongPress: ((GeoPoint) -> Unit)? = null,
+    /** A chosen location, marked with the theme's pin. */
+    pin: GeoPoint? = null,
 ) {
     val source = LocalMapSource.current
     if (source == null || camera == null) {
-        PlaceholderMap(modifier, placeholderScene, placeholderRoute, showTraffic, hazard, showVehicle, anchor, zoom)
+        Box(modifier) {
+            PlaceholderMap(
+                Modifier.fillMaxSize(),
+                placeholderScene,
+                placeholderRoute,
+                showTraffic,
+                hazard,
+                showVehicle,
+                anchor,
+                zoom,
+            )
+            // The placeholder has no real coordinates: show the pin in the middle.
+            if (pin != null) PinMarker(Modifier.align(Alignment.Center))
+        }
     } else {
-        RitmoMap(modifier, source, camera, route, anchor, showVehicle, onUserMovedMap)
+        RitmoMap(modifier, source, camera, route, anchor, showVehicle, onUserMovedMap, onLongPress, pin)
     }
 }
+
+/** The theme's pin, with its point at the bottom centre. */
+@Composable
+private fun PinMarker(modifier: Modifier) {
+    val t = RitmoTheme.current
+    Box(modifier.padding(bottom = PIN_SIZE)) {
+        ThemedIcon("pin", t.colors.accent, size = PIN_SIZE)
+    }
+}
+
+private val PIN_SIZE = 40.dp
 
 @Composable
 private fun RitmoMap(
@@ -87,6 +121,8 @@ private fun RitmoMap(
     anchor: MapAnchor,
     showVehicle: Boolean,
     onUserMovedMap: () -> Unit,
+    onLongPress: ((GeoPoint) -> Unit)?,
+    pin: GeoPoint?,
 ) {
     val theme = RitmoTheme.current
     val context = LocalContext.current
@@ -100,6 +136,9 @@ private fun RitmoMap(
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
     val onMoved by rememberUpdatedState(onUserMovedMap)
+    val onLong by rememberUpdatedState(onLongPress)
+    // Bumped on every camera move so overlays tied to a coordinate (the pin) follow the map.
+    var cameraTick by remember { mutableIntStateOf(0) }
 
     DisposableEffect(lifecycle, mapView) {
         val observer =
@@ -128,6 +167,12 @@ private fun RitmoMap(
             m.uiSettings.isCompassEnabled = false
             m.addOnCameraMoveStartedListener { reason ->
                 if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) onMoved()
+            }
+            m.addOnCameraMoveListener { cameraTick++ }
+            m.addOnMapLongClickListener { latLng ->
+                val handler = onLong ?: return@addOnMapLongClickListener false
+                handler(GeoPoint(latLng.latitude, latLng.longitude))
+                true
             }
             map = m
         }
@@ -167,6 +212,17 @@ private fun RitmoMap(
             m.easeCamera(CameraUpdateFactory.newCameraPosition(position), 900, false)
         }
         AndroidView({ mapView }, Modifier.fillMaxSize())
+        val m = map
+        if (pin != null && m != null) {
+            @Suppress("UNUSED_EXPRESSION")
+            cameraTick
+            val screen = m.projection.toScreenLocation(LatLng(pin.lat, pin.lon))
+            val pinPx = with(density) { PIN_SIZE.roundToPx() }
+            PinMarker(
+                Modifier
+                    .offset { IntOffset((screen.x - pinPx / 2f).roundToInt(), (screen.y - pinPx).roundToInt()) },
+            )
+        }
         if (showVehicle && camera.follow) {
             Box(
                 Modifier.layout { measurable, constraints ->
