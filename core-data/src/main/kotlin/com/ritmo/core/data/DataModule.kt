@@ -15,6 +15,7 @@ import com.ritmo.core.data.road.RitmoTraffic
 import com.ritmo.core.data.road.RoadReports
 import com.ritmo.core.data.road.TrafficFeed
 import com.ritmo.core.data.routing.LaneSource
+import com.ritmo.core.data.routing.RitmoConditionalLimits
 import com.ritmo.core.data.routing.Router
 import com.ritmo.core.data.routing.SpeedLimits
 import com.ritmo.core.data.routing.ValhallaLanes
@@ -68,7 +69,12 @@ object DataModule {
     fun speedLimits(
         endpoints: ServiceEndpoints,
         http: JsonHttp,
-    ): SpeedLimits = ValhallaSpeedLimits(endpoints.valhallaUrl, http)
+    ): SpeedLimits =
+        ValhallaSpeedLimits(
+            endpoints.valhallaUrl,
+            http,
+            endpoints.ritmoUrl.takeIf { it.isNotBlank() }?.let { RitmoConditionalLimits(it, http) },
+        )
 
     @Provides
     @Singleton
