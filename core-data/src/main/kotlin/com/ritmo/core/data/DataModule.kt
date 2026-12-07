@@ -14,6 +14,7 @@ import com.ritmo.core.data.routing.Router
 import com.ritmo.core.data.routing.SpeedLimits
 import com.ritmo.core.data.routing.ValhallaRouter
 import com.ritmo.core.data.routing.ValhallaSpeedLimits
+import com.ritmo.core.data.search.LinkResolver
 import com.ritmo.core.data.search.PhotonPlaceSearch
 import com.ritmo.core.data.search.PlaceSearch
 import dagger.Module
@@ -61,6 +62,10 @@ object DataModule {
         endpoints: ServiceEndpoints,
         http: JsonHttp,
     ): SpeedLimits = ValhallaSpeedLimits(endpoints.valhallaUrl, http)
+
+    @Provides
+    @Singleton
+    fun linkResolver(search: PlaceSearch): LinkResolver = LinkResolver(search)
 
     @Provides
     fun recentDestinationDao(db: RitmoDatabase): RecentDestinationDao = db.recentDestinations()

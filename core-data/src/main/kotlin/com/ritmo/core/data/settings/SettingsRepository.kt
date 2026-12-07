@@ -4,8 +4,12 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.ritmo.core.model.DayNightMode
+import com.ritmo.core.model.GeoPoint
+import com.ritmo.core.model.Place
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
@@ -24,7 +28,18 @@ data class AppSettings(
     val showTraffic: Boolean = true,
     /** Set after the first-run explanation (permissions and disclaimer) has been shown. */
     val onboardingDone: Boolean = false,
+    val home: Place? = null,
+    val work: Place? = null,
+    /** km/h above the limit before the speed turns red. */
+    val speedMarginKmh: Int = 2,
+    /** Short tone when the driver goes over the limit plus margin. */
+    val speedWarningSound: Boolean = true,
+    /** Speed factor of "Simuleer rit" (developer setting). */
+    val simulationSpeed: Float = 1f,
 )
+
+/** Which saved place. */
+enum class SavedPlace(val label: String) { HOME("Thuis"), WORK("Werk") }
 
 @Singleton
 class SettingsRepository
@@ -45,6 +60,11 @@ class SettingsRepository
                     askReportConfirmation = p[ASK_CONFIRM] ?: true,
                     showTraffic = p[SHOW_TRAFFIC] ?: true,
                     onboardingDone = p[ONBOARDING_DONE] ?: false,
+                    home = p[HOME]?.let(::decodePlace),
+                    work = p[WORK]?.let(::decodePlace),
+                    speedMarginKmh = p[SPEED_MARGIN] ?: 2,
+                    speedWarningSound = p[SPEED_SOUND] ?: true,
+                    simulationSpeed = p[SIM_SPEED] ?: 1f,
                 )
             }
 
@@ -84,7 +104,29 @@ class SettingsRepository
             store.edit { it[ONBOARDING_DONE] = true }
         }
 
+        suspend fun setSavedPlace(which: SavedPlace, place: Place?) {
+            val key = if (which == SavedPlace.HOME) HOME else WORK
+            store.edit { if (place == null) it.remove(key) else it[key] = encodePlace(place) }
+        }
+
+        suspend fun setSpeedMargin(kmh: Int) {
+            store.edit { it[SPEED_MARGIN] = kmh.coerceIn(0, 10) }
+        }
+
+        suspend fun setSpeedWarningSound(on: Boolean) {
+            store.edit { it[SPEED_SOUND] = on }
+        }
+
+        suspend fun setSimulationSpeed(factor: Float) {
+            store.edit { it[SIM_SPEED] = factor }
+        }
+
         private companion object {
+            val HOME = stringPreferencesKey("home")
+            val WORK = stringPreferencesKey("work")
+            val SPEED_MARGIN = intPreferencesKey("speed_margin_kmh")
+            val SPEED_SOUND = booleanPreferencesKey("speed_warning_sound")
+            val SIM_SPEED = floatPreferencesKey("simulation_speed")
             val THEME_ID = stringPreferencesKey("theme_id")
             val DAY_NIGHT = stringPreferencesKey("day_night_mode")
             val SPOKEN = booleanPreferencesKey("spoken_instructions")
@@ -102,3 +144,21 @@ val AppSettings.routeOptions: com.ritmo.core.data.routing.RouteOptions
     get() =
         com.ritmo.core.data.routing
             .RouteOptions(avoidMotorways, avoidTolls, avoidFerries)
+
+private const val SEP = ''
+
+internal fun encodePlace(p: Place): String =
+    listOf(
+        p.name,
+        p.detail,
+        p.point.lat,
+        p.point.lon,
+    ).joinToString(SEP.toString())
+
+internal fun decodePlace(s: String): Place? {
+    val parts = s.split(SEP)
+    if (parts.size != 4) return null
+    val lat = parts[2].toDoubleOrNull() ?: return null
+    val lon = parts[3].toDoubleOrNull() ?: return null
+    return Place(parts[0], parts[1], GeoPoint(lat, lon))
+}
