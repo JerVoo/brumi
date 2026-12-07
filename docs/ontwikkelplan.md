@@ -304,7 +304,7 @@ Doel: files, werkzaamheden, incidenten en matrixborden staan op de kaart en op d
 
 **Taken: app**
 
-- [ ] Verkeerslaag op de kaart: druk en file in themakleuren, ook op het startscherm als de verkeersknop aan staat.
+- [x] Verkeerslaag op de kaart: druk en file in themakleuren, ook op het startscherm als de verkeersknop aan staat.
 - [x] Waarschuwingen bovenaan over de volle breedte, met thema-icoon en korte tekst (werkvak, schoolzone, file).
 - [ ] Matrixborden: bovenaan als digitale LED-weergave (rood kruis, pijlen, limieten) met advies eronder, en op de kaart op de plek van de portaal boven de weg.
 - [ ] Tooltips op de kaart voor naderende situaties (slot `ReportTooltip`), met lijntje naar het punt op de weg.
@@ -547,3 +547,4 @@ Uitgaande van één ervaren Android-ontwikkelaar voltijds plus een backend-ontwi
 - Na het melden opent een paneel zoals in het prototype ("Flitser gemeld · Hier · jouw rijrichting"): subtypes (eerste voorgekozen), Ongedaan en Klaar, aftelbalk van 6 seconden die bij elke keuze opnieuw begint; het meldscherm sluit na 10 seconden zonder tik. De server neemt het subtype aan van de melder binnen 5 minuten. Screenshot `melden-subtype`.
 - OSM-flitsers opgeschoond: een camera per portaal (OSM heeft vaak een knoop per rijstrook) en geen losse flitsers op begin of eind van een traject. Na import: 2.570 knopen, 220 trajecten.
 
+- Verkeerslaag ook op het startscherm zolang de verkeersknop aan staat (gebied rond de eigen positie, elke minuut ververst). Omleidingsadvies verdwijnt na 20 seconden zonder antwoord; de bestuurder blijft dan op de route.
