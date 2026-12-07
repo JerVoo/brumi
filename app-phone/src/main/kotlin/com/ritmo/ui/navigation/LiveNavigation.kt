@@ -328,7 +328,14 @@ class LiveNavigationViewModel
                 raw.state.instruction.maneuver != Maneuver.STRAIGHT &&
                     raw.distanceToManeuverMeters < QUIET_BEFORE_TURN_M
             announce(road, s.spokenInstructions, askNow = !turnNear)
-            _state.update { it.copy(update = u, ahead = e.upcoming(u.distanceAlongMeters), mapMarks = road.marks) }
+            _state.update {
+                it.copy(
+                    update = u,
+                    ahead = e.upcoming(u.distanceAlongMeters),
+                    mapMarks =
+                        road.marks + listOfNotNull(e.upcomingLimit(u.distanceAlongMeters)),
+                )
+            }
             voice?.next(u)?.let { if (s.spokenInstructions) speaker.speak(it) }
             val over = u.state.speed.isOverLimit
             if (over && !wasOverLimit && s.speedWarningSound) speaker.beep()

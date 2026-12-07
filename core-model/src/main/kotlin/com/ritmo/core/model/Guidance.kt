@@ -105,6 +105,9 @@ sealed interface MapMark {
     data class Report(override val point: GeoPoint, val hazard: Hazard, val focus: Boolean = false) : MapMark
 
     data class Gantry(override val point: GeoPoint, val board: MatrixBoardInfo) : MapMark
+
+    /** Where the speed limit changes ahead: a small sign, no text. */
+    data class LimitChange(override val point: GeoPoint, val limitKmh: Int) : MapMark
 }
 
 /**

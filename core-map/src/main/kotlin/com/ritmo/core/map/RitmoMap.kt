@@ -37,6 +37,7 @@ import com.ritmo.core.theme.components.ThemedIcon
 import com.ritmo.core.theme.slots.MapMarkerParams
 import com.ritmo.core.theme.slots.MatrixBoardParams
 import com.ritmo.core.theme.slots.ReportTooltipParams
+import com.ritmo.core.theme.slots.SpeedSignParams
 import com.ritmo.core.theme.slots.VehicleParams
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
@@ -285,6 +286,10 @@ private fun RitmoMap(
                                 }
                             }
                         }
+                        is MapMark.LimitChange ->
+                            AtScreen(screen.x, screen.y, bottom = false) {
+                                theme.slots.speedSign(SpeedSignParams(mark.limitKmh, size = LIMIT_SIGN_SIZE), Modifier)
+                            }
                         is MapMark.Gantry ->
                             AtScreen(screen.x, screen.y, bottom = true) {
                                 theme.slots.matrixBoard(
@@ -348,6 +353,7 @@ private fun AtScreen(
 }
 
 private const val MARK_MARGIN = 200f
+private val LIMIT_SIGN_SIZE = 30.dp
 
 /** Half a marker: the tooltip's line ends on top of it. */
 private val TOOLTIP_LIFT = 14.dp
