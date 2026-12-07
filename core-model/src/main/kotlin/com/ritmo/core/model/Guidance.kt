@@ -38,6 +38,9 @@ enum class LaneDirection(val iconKey: String) {
 
 data class Lane(val directions: List<LaneDirection>, val recommended: Boolean)
 
+/** The lane layout at one junction on the route. */
+data class LanePoint(val point: GeoPoint, val lanes: List<Lane>)
+
 data class EtaInfo(
     val remainingMinutes: Int,
     val remainingMeters: Int,

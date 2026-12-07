@@ -13,6 +13,7 @@ import com.ritmo.core.data.settings.SettingsRepository
 import com.ritmo.core.model.DayNightMode
 import com.ritmo.core.model.GeoPoint
 import com.ritmo.core.model.Place
+import com.ritmo.core.navigation.TrackReplay
 import com.ritmo.trip.IncomingLinks
 import com.ritmo.trip.LocationSource
 import com.ritmo.trip.TripRepository
@@ -49,6 +50,20 @@ class AppViewModel
                 .map { if (LocationSource.inRegion(it.point)) it.point else location.startPoint().point }
                 .onStart { emit(location.startPoint().point) }
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+        val unfinished: StateFlow<Place?> = trip.unfinished
+
+        /** Number of points in the loaded GPS track (developer setting), 0 when none. */
+        private val track = MutableStateFlow(trip.replayTrack?.size ?: 0)
+        val trackPoints: StateFlow<Int> = track
+
+        fun loadTrack(gpx: String) {
+            val points = TrackReplay.parseGpx(gpx)
+            trip.replayTrack = points.takeIf { it.size >= 2 }
+            track.value = trip.replayTrack?.size ?: 0
+        }
+
+        fun dismissResume() = trip.markUnfinished(null)
 
         fun planTo(place: Place) {
             trip.destination = place

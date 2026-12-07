@@ -154,6 +154,8 @@ fun NavigationScreen(state: NavigationScreenState, actions: NavigationActions) {
                 when {
                     state.overview != null -> MapAnchor(0.5f, 0.3f)
                     landscape -> MapAnchor(0.66f, 0.8f)
+                    // A bigger block at the bottom (lanes, reroute advice, a message): move the car up so it stays visible.
+                    nav.lanes.isNotEmpty() || nav.reroute != null || state.toast != null -> MapAnchor(0.5f, 0.6f)
                     else -> MapAnchor()
                 },
             showVehicle = state.overview == null,

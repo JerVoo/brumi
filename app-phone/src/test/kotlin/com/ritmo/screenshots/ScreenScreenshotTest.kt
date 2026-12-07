@@ -12,7 +12,11 @@ import com.ritmo.core.model.ToastMessage
 import com.ritmo.core.navigation.DemoNavigation
 import com.ritmo.core.theme.RitmoTheme
 import com.ritmo.core.theme.ThemeRegistry
+import com.ritmo.trip.TripSummary
 import com.ritmo.ui.ChosenLocation
+import com.ritmo.ui.arrival.ArrivalActions
+import com.ritmo.ui.arrival.ArrivalScreen
+import com.ritmo.ui.arrival.ArrivalState
 import com.ritmo.ui.history.HistoryActions
 import com.ritmo.ui.history.HistoryScreen
 import com.ritmo.ui.home.HomeActions
@@ -89,6 +93,43 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
                     chosen = ChosenLocation(point, Place("Domplein 9", "3512 JC Utrecht, Nederland", point)),
                 ),
                 HomeActions(),
+            )
+        }
+
+    @Test
+    fun homeResume() =
+        shoot("start-hervatten") {
+            HomeScreen(
+                HomeUiState(
+                    recent = SAMPLE_RECENT,
+                    showTraffic = false,
+                    resume = Place("Werk", "Stationsweg 12, Houten", GeoPoint(52.03, 5.17)),
+                ),
+                HomeActions(),
+            )
+        }
+
+    @Test
+    fun arrival() =
+        shoot("aankomst") {
+            ArrivalScreen(
+                ArrivalState(
+                    summary =
+                        TripSummary(
+                            destination = Place("Werk", "Stationsweg 12, 3991 AB Houten", GeoPoint(52.03, 5.17)),
+                            arrivalTime = "08:42",
+                            drivenMeters = 21_400,
+                            drivingMinutes = 19,
+                            reportsMade = 2,
+                        ),
+                    parking =
+                        listOf(
+                            Place("P+R Houten", "Stationsplein, Houten", GeoPoint(52.032, 5.168)),
+                            Place("Parkeergarage Het Rond", "Het Rond, Houten", GeoPoint(52.028, 5.17)),
+                        ),
+                    rating = 4,
+                ),
+                ArrivalActions(),
             )
         }
 

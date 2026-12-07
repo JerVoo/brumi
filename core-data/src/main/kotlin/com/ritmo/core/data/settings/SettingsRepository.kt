@@ -35,7 +35,7 @@ data class AppSettings(
     /** Short tone when the driver goes over the limit plus margin. */
     val speedWarningSound: Boolean = true,
     /** Speed factor of "Simuleer rit" (developer setting). */
-    val simulationSpeed: Float = 1f,
+    val simulationSpeed: Float = 2f,
 )
 
 /** Which saved place. */
@@ -64,7 +64,7 @@ class SettingsRepository
                     work = p[WORK]?.let(::decodePlace),
                     speedMarginKmh = p[SPEED_MARGIN] ?: 2,
                     speedWarningSound = p[SPEED_SOUND] ?: true,
-                    simulationSpeed = p[SIM_SPEED] ?: 1f,
+                    simulationSpeed = p[SIM_SPEED] ?: 2f,
                 )
             }
 
