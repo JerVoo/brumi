@@ -174,7 +174,7 @@ Doel: het startscherm uit het prototype werkt: een vrij te bedienen kaart in het
 
 **Taken**
 
-- [ ] MapLibre Native integreren in `:core-map` met één `MapController` die zowel een Compose-weergave (telefoon) als een `Surface` (Android Auto, fase 9) kan bedienen.
+- [x] MapLibre Native integreren in `:core-map` met één `MapController` die zowel een Compose-weergave (telefoon) als een `Surface` (Android Auto, fase 9) kan bedienen.
 - [x] Kaartstijl per thema maken (dag en nacht) op basis van het OpenMapTiles-schema: snelweg, hoofdweg en overige wegen duidelijk onderscheiden, zoals op het canvas.
 - [x] Tegelbron instelbaar maken (eerst OpenFreeMap, later eigen PMTiles) zonder appwijziging, via een configuratie-endpoint.
 - [x] Eigen locatie tonen met het themavoertuig uit het slot `Vehicle`, inclusief richting (bearing).
@@ -197,7 +197,7 @@ Doel: een bestemming vinden gaat snel, met typen op de telefoon en met spraak in
 
 - [ ] Photon op de server installeren met een index voor Nederland, België, Luxemburg en Duitsland (meertalig: Nederlands, Frans, Duits), met dagelijkse of wekelijkse update uit OSM.
 - [x] Zoekscherm “Waarheen?”: zoeken terwijl je typt, resultaten gesorteerd op afstand tot de eigen locatie, afstand per resultaat.
-- [ ] Categorieën: tanken, laden, parkeren (P+R), met resultaten langs de route zodra er genavigeerd wordt (nodig voor tussenstops in fase 5).
+- [x] Categorieën: tanken, laden, parkeren (P+R), met resultaten langs de route zodra er genavigeerd wordt (nodig voor tussenstops in fase 5).
 - [x] Thuis en Werk instellen en wijzigen.
 - [x] Geschiedenis lokaal opslaan in Room (bestemming, tijdstip, afstand), tonen op het startscherm (laatste twee) en als volledige lijst met “wissen”.
 - [x] Spraakinvoer via de Android-spraakherkenning, met dezelfde zoeklogica.
@@ -561,3 +561,4 @@ Uitgaande van één ervaren Android-ontwikkelaar voltijds plus een backend-ontwi
 - Knop Tussenstop (pin met plus) in de kaartknoppen rechts tijdens navigatie; opent zoeken in tussenstopmodus. Thema's met eigen knoppen (stijlslots) houden de tussenstop in het menu. Afwijking: de Stop-knop blijft ook op de reistijdkaart staan, zoals in de ontwerpen.
 - Tijdsafhankelijke limieten: Valhalla kent alleen de gewone `maxspeed` (getest: A15 geeft altijd 100, ook na 19:00). De server haalt dagelijks alle wegen met `maxspeed:conditional` in NL, BE, LU en DE uit OSM (Overpass), leest dagen en tijden (bijv. `130 @ (19:00-06:00)`, `30 @ (Mo-Fr 07:00-09:00,16:00-18:00)`, `none @ (Sa,Su)`; nat weer, gewicht, feestdagen en maanden worden overgeslagen) en geeft één tabel voor iedereen via `/v1/limits/conditional`. De app vraagt Valhalla om de OSM-weg-id's langs de route en past de regel toe die nu geldt; om 19:00 springt het bord onderweg vanzelf om. Er gaat geen route naar de server. Richtingsgebonden varianten (`maxspeed:forward:conditional`) nog niet.
 - Ingeklapte instructie: zolang de volgende actie ver weg is (snelweg meer dan 2 km, elders meer dan 500 m) staat de instructie klein linksonder naast de snelheid (nieuw slot `compactInstruction`); tikken klapt hem uit, nog eens tikken weer in, en dichtbij een afslag of afrit is hij altijd groot. Wanneer hij inklapt bepaalt de app, niet het thema. Afwijking van het prototype: de grote instructie blijft bovenaan staan zoals in de ontwerpen (`ontwerpen/`), niet boven de reistijd; liggend blijft hij altijd groot in het zijpaneel.
+- Afgevinkt na controle: categorieën tanken, laden en parkeren werkten al (ook langs de route bij een tussenstop, in rijvolgorde; P+R valt onder parkeren). MapLibre-integratie afgevinkt met de eerder genoemde afwijking: geen aparte `MapController`, telefoon en auto delen dezelfde Compose-kaart (`ThemedMap`); de auto tekent die via een virtueel scherm op zijn `Surface`.
