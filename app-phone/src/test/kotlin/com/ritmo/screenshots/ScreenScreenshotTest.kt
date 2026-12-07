@@ -216,6 +216,9 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
     fun navigationMatrix() = shoot("navigatie-matrixbord") { Navigation(1) }
 
     @Test
+    fun navigationFolded() = shoot("navigatie-ingeklapt") { Navigation(1, collapsed = true) }
+
+    @Test
     fun reportDone() =
         shoot("melden-subtype") { Navigation(0, reportDone = ReportDone(ReportType.SPEED_CAMERA, "x", "Mobiel")) }
 
@@ -268,6 +271,7 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
         germany: Boolean = false,
         toast: ToastMessage? = null,
         reportDone: ReportDone? = null,
+        collapsed: Boolean = false,
     ) {
         NavigationScreen(
             NavigationScreenState(
@@ -278,6 +282,7 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
                 overview = overview,
                 enforcementRestricted = germany,
                 reportDone = reportDone,
+                instructionCollapsed = collapsed,
                 autoClose = false,
                 toast =
                     toast
