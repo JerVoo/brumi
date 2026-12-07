@@ -6,6 +6,7 @@ import com.ritmo.core.model.Instruction
 import com.ritmo.core.model.Lane
 import com.ritmo.core.model.LanePoint
 import com.ritmo.core.model.Maneuver
+import com.ritmo.core.model.MapMark
 import com.ritmo.core.model.Route
 import com.ritmo.core.model.RouteManeuver
 import com.ritmo.core.model.SpeedInfo
@@ -62,6 +63,21 @@ class NavigationEngine(
     /** Speed limits along the route; arrives a moment after the route itself, until then no sign is shown. */
     @Volatile
     var speedProfile: SpeedProfile? = null
+
+    /** The next change of the speed limit within [reach] metres, as a mark at its place on the route. */
+    fun upcomingLimit(along: Double, reach: Double = LIMIT_SIGN_REACH): MapMark.LimitChange? {
+        val (at, limit) = speedProfile?.nextChange(along, reach) ?: return null
+        return MapMark.LimitChange(pointAlong(at), limit)
+    }
+
+    private fun pointAlong(meters: Double): GeoPoint {
+        val i = cumulative.indexOfFirst { it >= meters }.let { if (it <= 0) return route.points[maxOf(it, 0)] else it }
+        val a = route.points[i - 1]
+        val b = route.points[i]
+        val span = cumulative[i] - cumulative[i - 1]
+        val f = if (span > 0) (meters - cumulative[i - 1]) / span else 0.0
+        return GeoPoint(a.lat + (b.lat - a.lat) * f, a.lon + (b.lon - a.lon) * f)
+    }
 
     /** Extra travel time from jams still ahead (live traffic); added to the arrival time. */
     var delayAhead: (alongMeters: Double) -> Int = { 0 }
@@ -205,6 +221,8 @@ class NavigationEngine(
     }
 
     companion object {
+        const val LIMIT_SIGN_REACH = 1_000.0
+
         const val OFF_ROUTE_METERS = 50.0
         const val OFF_ROUTE_FIXES = 3
         const val ARRIVED_METERS = 25.0

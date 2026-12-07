@@ -28,6 +28,7 @@ import com.ritmo.core.theme.ThemeRegistry
 import com.ritmo.core.theme.slots.MapMarkerParams
 import com.ritmo.core.theme.slots.MatrixBoardParams
 import com.ritmo.core.theme.slots.ReportTooltipParams
+import com.ritmo.core.theme.slots.SpeedSignParams
 import com.ritmo.trip.TripSummary
 import com.ritmo.ui.ChosenLocation
 import com.ritmo.ui.arrival.ArrivalActions
@@ -97,6 +98,7 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
                     t.slots.mapMarker(MapMarkerParams(jam), Modifier)
                 }
                 t.slots.mapMarker(MapMarkerParams(Hazard(ReportType.SPEED_CAMERA, "Flitser", 1_200)), Modifier)
+                t.slots.speedSign(SpeedSignParams(80, size = 30.dp), Modifier)
                 t.slots.matrixBoard(
                     MatrixBoardParams(
                         MatrixBoardInfo(

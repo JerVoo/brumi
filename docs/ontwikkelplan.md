@@ -269,7 +269,7 @@ Doel: de bestuurder ziet altijd de geldende limiet en de eigen snelheid, en ziet
 - [ ] Importjob op de server: RWS-limieten koppelen aan de OSM-wegen die Valhalla gebruikt (map matching van NWB-wegvakken op OSM), maandelijks verversen.
 - [x] Limieten meesturen met de route (per segment), zodat de app ook zonder netwerk de limiet onderweg kent.
 - [x] Huidige snelheid uit GPS tonen (`CurrentSpeed`-slot), rood of themawaarschuwing bij meer dan 2 km/u boven de limiet; optioneel geluidssignaal.
-- [ ] Komende limietwijziging als klein bord op de kaart, op de plek waar de wijziging ingaat, zonder tekst erbij.
+- [x] Komende limietwijziging als klein bord op de kaart, op de plek waar de wijziging ingaat, zonder tekst erbij.
 - [ ] Tijdsafhankelijke limieten correct toepassen op basis van de huidige tijd.
 - [x] Instelling: snelheidsmarge en waarschuwingsgeluid aan/uit.
 
@@ -549,3 +549,4 @@ Uitgaande van één ervaren Android-ontwikkelaar voltijds plus een backend-ontwi
 
 - Verkeerslaag ook op het startscherm zolang de verkeersknop aan staat (gebied rond de eigen positie, elke minuut ververst). Omleidingsadvies verdwijnt na 20 seconden zonder antwoord; de bestuurder blijft dan op de route.
 - Kaartmarkeringen op de echte kaart: meldingen, NDW-situaties en matrixportalen (verkleind `matrixBoard`-slot, voet op de weg) op hun eigen plek, tot 3 km vooruit; de dichtstbijzijnde krijgt een tooltip met lijntje naar het punt (nieuw slot `reportTooltip`). Flitsers en politie in Duitsland worden ook hier niet getoond. Screenshot `kaart-markeringen`; op de emulator gecontroleerd met een NDW-melding op de A10.
+- Komende limietwijziging (binnen 1 km) als klein bord van 30 dp op de kaart, op de plek waar de nieuwe limiet ingaat, met het `speedSign`-slot van het thema en zonder tekst.
