@@ -1,0 +1,57 @@
+package com.ritmo.core.data.road
+
+import com.ritmo.core.model.MatrixAspect
+import com.ritmo.core.model.ReportType
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class RitmoServerTest {
+    @Test
+    fun `parses traffic along the route`() {
+        val json =
+            """
+            {"events":[{"id":"R1","type":"werk","description":"Werk in uitvoering","alongMeters":1200.5,"lengthMeters":300,
+              "lat":52.09,"lon":5.12},{"id":"R2","type":"onbekend","description":"x","alongMeters":1,"lengthMeters":0,"lat":0,"lon":0}],
+             "matrixSigns":[{"alongMeters":800,"lat":52.1,"lon":5.1,"road":"A12","lanes":[
+               {"aspect":"speedlimit","speed":70,"flashing":true},{"aspect":"lane_closed_ahead_merge_left"},
+               {"aspect":"lane_closed"},{"aspect":"restriction_end"},{"aspect":"lane_open"}]}],
+             "jams":[{"startAlongMeters":2000,"endAlongMeters":4000,"speedKmh":20,"level":"file","delaySeconds":240}],
+             "delaySeconds":240,"updatedAt":1}
+            """.trimIndent()
+        val t = RitmoServer.parseTraffic(Json.parseToJsonElement(json))
+        assertEquals(1, t.events.size)
+        assertEquals(ReportType.ROADWORK, t.events[0].type)
+        assertEquals(
+            listOf(
+                MatrixAspect.SpeedLimit(70, flashing = true),
+                MatrixAspect.MoveLeft,
+                MatrixAspect.LaneClosed,
+                MatrixAspect.EndOfRestrictions,
+                MatrixAspect.Blank,
+            ),
+            t.portals[0].aspects,
+        )
+        assertEquals(true, t.jams[0].jam)
+        assertEquals(120, t.delayAhead(3000.0))
+    }
+
+    @Test
+    fun `parses a report and ignores unknown types`() {
+        val r =
+            RitmoServer.parseReport(
+                Json
+                    .parseToJsonElement(
+                        """{"id":"a","type":"flitser","subtype":"Vast","lat":52.0,"lon":5.0,"createdAt":0,"expiresAt":1,"source":"osm"}""",
+                    ).jsonObject,
+            )!!
+        assertEquals(ReportType.SPEED_CAMERA, r.type)
+        assertFalse(r.fromDriver)
+        assertNull(
+            RitmoServer.parseReport(Json.parseToJsonElement("""{"id":"b","type":"ufo","lat":1,"lon":1}""").jsonObject),
+        )
+    }
+}

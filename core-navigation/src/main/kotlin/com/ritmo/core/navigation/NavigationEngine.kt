@@ -63,6 +63,9 @@ class NavigationEngine(
     @Volatile
     var speedProfile: SpeedProfile? = null
 
+    /** Extra travel time from jams still ahead (live traffic); added to the arrival time. */
+    var delayAhead: (alongMeters: Double) -> Int = { 0 }
+
     /** Lane layouts placed on the route (distance along it); also arrive a moment after the route. */
     @Volatile
     private var laneSpots: List<Pair<Double, List<Lane>>> = emptyList()
@@ -111,7 +114,8 @@ class NavigationEngine(
         val toNext = max(0.0, maneuverAlong - along)
         val showThen = after != null && next.maneuver != Maneuver.ARRIVE && next.lengthMeters <= THEN_WITHIN_METERS
 
-        val remainingSeconds = if (total > 0) route.durationSeconds * remaining / total else 0.0
+        val delaySeconds = delayAhead(along)
+        val remainingSeconds = (if (total > 0) route.durationSeconds * remaining / total else 0.0) + delaySeconds
         val arrival = now().plusSeconds(remainingSeconds.toLong()).format(TIME)
         val state =
             NavigationUiState(
@@ -137,6 +141,7 @@ class NavigationEngine(
                         remainingMinutes = (remainingSeconds / 60).roundToInt(),
                         remainingMeters = remaining.roundToInt(),
                         arrivalTime = arrival,
+                        delayMinutes = (delaySeconds + 30) / 60,
                     ),
                 progress = if (total > 0) (along / total).toFloat() else 1f,
                 onMotorway = current?.onMotorway ?: false,

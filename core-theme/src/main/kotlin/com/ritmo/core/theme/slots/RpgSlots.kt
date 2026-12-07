@@ -233,25 +233,51 @@ private fun DialogBox(p: NavigationHudParams, modifier: Modifier) {
             else -> SlotText.thenLine(t, p.instruction) ?: Format.roadLine(p.instruction)
         }
     val undo = toast?.undoLabel
+    val secondary = toast?.secondaryLabel
     Box(
         modifier
             .themedSurface()
             .then(
-                if (undo !=
-                    null
-                ) {
+                if (undo != null && secondary == null) {
                     Modifier.clickable(role = Role.Button, onClick = p.actions.onUndoToast)
                 } else {
                     Modifier
                 },
             ).padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 18.dp),
     ) {
-        Text(
-            text + if (undo != null) "  ► ${undo.uppercase()}" else "",
-            style = t.typography.body.copy(fontSize = 20.sp, lineHeight = 29.sp),
-            color = t.colors.onPanel,
-            modifier = Modifier.padding(end = 14.dp),
-        )
+        if (secondary != null && undo != null) {
+            // A question: the answers as dialogue choices, like in the game.
+            Column(Modifier.padding(end = 14.dp)) {
+                Text(
+                    text,
+                    style = t.typography.body.copy(fontSize = 20.sp, lineHeight = 29.sp),
+                    color = t.colors.onPanel,
+                )
+                Row {
+                    val choices = listOf(undo to p.actions.onUndoToast, secondary to p.actions.onToastSecondary)
+                    choices.forEach { (label, onClick) ->
+                        Text(
+                            "► ${label.uppercase()}",
+                            style = t.typography.body.copy(fontSize = 20.sp, lineHeight = 29.sp),
+                            color = t.colors.accent,
+                            modifier =
+                                Modifier
+                                    .clickable(
+                                        role = Role.Button,
+                                        onClick = onClick,
+                                    ).padding(end = 18.dp, top = 6.dp),
+                        )
+                    }
+                }
+            }
+        } else {
+            Text(
+                text + if (undo != null) "  ► ${undo.uppercase()}" else "",
+                style = t.typography.body.copy(fontSize = 20.sp, lineHeight = 29.sp),
+                color = t.colors.onPanel,
+                modifier = Modifier.padding(end = 14.dp),
+            )
+        }
         Text("▼", style = t.typography.caption, color = t.colors.accent, modifier = Modifier.align(Alignment.BottomEnd))
     }
 }

@@ -62,12 +62,16 @@ android {
         debug {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
+            // The Ritmo server (reports, traffic). In the emulator 10.0.2.2 is the computer running `server/`.
+            buildConfigField("String", "RITMO_URL", "\"${secret("RITMO_SERVER_URL") ?: "http://10.0.2.2:8080"}\"")
         }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("release")
+            // Empty until our own server runs: reports and live traffic are then switched off.
+            buildConfigField("String", "RITMO_URL", "\"${secret("RITMO_SERVER_URL") ?: ""}\"")
         }
     }
 

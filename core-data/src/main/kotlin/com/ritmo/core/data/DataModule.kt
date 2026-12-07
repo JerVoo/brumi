@@ -10,6 +10,10 @@ import com.ritmo.core.data.history.RecentDestinationDao
 import com.ritmo.core.data.history.RitmoDatabase
 import com.ritmo.core.data.network.JsonHttp
 import com.ritmo.core.data.network.ServiceEndpoints
+import com.ritmo.core.data.road.RitmoReports
+import com.ritmo.core.data.road.RitmoTraffic
+import com.ritmo.core.data.road.RoadReports
+import com.ritmo.core.data.road.TrafficFeed
 import com.ritmo.core.data.routing.LaneSource
 import com.ritmo.core.data.routing.Router
 import com.ritmo.core.data.routing.SpeedLimits
@@ -19,6 +23,7 @@ import com.ritmo.core.data.routing.ValhallaSpeedLimits
 import com.ritmo.core.data.search.LinkResolver
 import com.ritmo.core.data.search.PhotonPlaceSearch
 import com.ritmo.core.data.search.PlaceSearch
+import com.ritmo.core.data.settings.SettingsRepository
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -78,4 +83,19 @@ object DataModule {
 
     @Provides
     fun recentDestinationDao(db: RitmoDatabase): RecentDestinationDao = db.recentDestinations()
+
+    @Provides
+    @Singleton
+    fun roadReports(
+        endpoints: ServiceEndpoints,
+        http: JsonHttp,
+        settings: SettingsRepository,
+    ): RoadReports = RitmoReports(endpoints.ritmoUrl, http, settings)
+
+    @Provides
+    @Singleton
+    fun trafficFeed(
+        endpoints: ServiceEndpoints,
+        http: JsonHttp,
+    ): TrafficFeed = RitmoTraffic(endpoints.ritmoUrl, http)
 }

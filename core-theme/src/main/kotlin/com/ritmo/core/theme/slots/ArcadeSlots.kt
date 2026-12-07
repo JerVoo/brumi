@@ -75,7 +75,7 @@ private fun ArcadeHud(p: NavigationHudParams, modifier: Modifier) {
         ) {
             p.toast?.let {
                 t.slots.toast(
-                    ToastParams(it, onUndo = p.actions.onUndoToast),
+                    ToastParams(it, onUndo = p.actions.onUndoToast, onSecondary = p.actions.onToastSecondary),
                     Modifier.widthIn(max = 360.dp),
                 )
             }

@@ -54,6 +54,8 @@ data class NavigationScreenState(
     val enforcementRestricted: Boolean = false,
     /** Open route overview (from tapping the arrival time), or null. */
     val overview: RouteOverview? = null,
+    /** Live traffic around the car as GeoJSON for the map layer. */
+    val trafficGeoJson: String? = null,
 )
 
 data class NavigationActions(
@@ -70,6 +72,7 @@ data class NavigationActions(
     val onAcceptReroute: () -> Unit = {},
     val onDismissReroute: () -> Unit = {},
     val onUndoToast: () -> Unit = {},
+    val onToastSecondary: () -> Unit = {},
     val onNextDemoStep: () -> Unit = {},
 )
 
@@ -164,6 +167,7 @@ fun NavigationScreen(state: NavigationScreenState, actions: NavigationActions) {
             placeholderRoute = true,
             showTraffic = state.showTraffic,
             hazard = hazard,
+            traffic = state.trafficGeoJson,
         )
         t.slots.navigationHud(
             NavigationHudParams(
@@ -189,6 +193,7 @@ fun NavigationScreen(state: NavigationScreenState, actions: NavigationActions) {
                         onAcceptReroute = actions.onAcceptReroute,
                         onDismissReroute = actions.onDismissReroute,
                         onUndoToast = actions.onUndoToast,
+                        onToastSecondary = actions.onToastSecondary,
                     ),
                 debugContent =
                     if (state.showDemoControls) {
