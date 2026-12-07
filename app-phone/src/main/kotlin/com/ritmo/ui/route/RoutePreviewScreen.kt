@@ -23,7 +23,8 @@ import androidx.lifecycle.viewModelScope
 import com.ritmo.core.data.history.HistoryRepository
 import com.ritmo.core.data.history.RecentDestination
 import com.ritmo.core.data.network.ServiceException
-import com.ritmo.core.data.routing.Router
+import com.ritmo.core.data.routing.RouteChoice
+import com.ritmo.core.data.routing.RoutePlanner
 import com.ritmo.core.data.settings.SettingsRepository
 import com.ritmo.core.data.settings.routeOptions
 import com.ritmo.core.map.MapAnchor
@@ -40,11 +41,13 @@ import com.ritmo.core.theme.slots.ActionButtonParams
 import com.ritmo.core.theme.slots.ButtonEmphasis
 import com.ritmo.trip.LocationSource
 import com.ritmo.trip.TripRepository
+import com.ritmo.ui.components.ListRow
 import com.ritmo.ui.components.isLandscape
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -55,16 +58,19 @@ data class RoutePreviewState(
     val destination: Place? = null,
     val start: GeoPoint = LocationSource.DEMO_START,
     val demoStart: Boolean = false,
-    val route: Route? = null,
+    val choices: List<RouteChoice> = emptyList(),
+    val selected: Int = 0,
     val loading: Boolean = true,
     val error: String? = null,
-)
+) {
+    val route: Route? get() = choices.getOrNull(selected)?.route
+}
 
 @HiltViewModel
 class RoutePreviewViewModel
     @Inject
     constructor(
-        private val router: Router,
+        private val planner: RoutePlanner,
         private val location: LocationSource,
         private val trip: TripRepository,
         private val history: HistoryRepository,
@@ -93,13 +99,19 @@ class RoutePreviewViewModel
                 _state.value =
                     try {
                         val options = settings.settings.first().routeOptions
-                        val route = router.route(start.point, destination, options)
-                        trip.route = route
-                        _state.value.copy(route = route, loading = false)
+                        val choices = planner.choices(start.point, destination, options)
+                        trip.route = choices.first().route
+                        _state.value.copy(choices = choices, selected = 0, loading = false)
                     } catch (e: ServiceException) {
                         _state.value.copy(loading = false, error = e.message)
                     }
             }
+        }
+
+        fun select(index: Int) {
+            val choice = _state.value.choices.getOrNull(index) ?: return
+            trip.route = choice.route
+            _state.update { it.copy(selected = index) }
         }
 
         /** Remembers the destination on this device (never on the server). */
@@ -134,6 +146,7 @@ fun RoutePreviewRoute(
         showSimulate = showSimulate,
         onBack = onBack,
         onRetry = viewModel::compute,
+        onSelect = viewModel::select,
         onStart = { simulate ->
             viewModel.started()
             onStart(simulate)
@@ -143,6 +156,13 @@ fun RoutePreviewRoute(
 
 private val TIME = DateTimeFormatter.ofPattern("HH:mm")
 
+/** "16 min · 4,0 km · aankomst 07:53" */
+private fun summary(route: Route): String {
+    val minutes = (route.durationSeconds / 60).roundToInt()
+    val arrival = LocalTime.now().plusSeconds(route.durationSeconds.toLong()).format(TIME)
+    return "${Format.minutes(minutes)} · ${Format.distance(route.lengthMeters.roundToInt())} · aankomst $arrival"
+}
+
 @Composable
 fun RoutePreviewScreen(
     state: RoutePreviewState,
@@ -150,6 +170,7 @@ fun RoutePreviewScreen(
     onBack: () -> Unit,
     onRetry: () -> Unit,
     onStart: (simulate: Boolean) -> Unit,
+    onSelect: (Int) -> Unit = {},
 ) {
     val t = RitmoTheme.current
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -190,19 +211,22 @@ fun RoutePreviewScreen(
                 when {
                     state.loading -> Text("Route berekenen…", style = t.typography.body, color = t.colors.onPanel)
                     state.error != null -> Text(state.error, style = t.typography.body, color = t.colors.onPanel)
-                    route != null -> {
-                        val minutes = (route.durationSeconds / 60).roundToInt()
-                        val arrival = LocalTime.now().plusSeconds(route.durationSeconds.toLong()).format(TIME)
+                    state.choices.size > 1 -> {
+                        state.choices.forEachIndexed { i, c ->
+                            ListRow(
+                                title = c.label,
+                                subtitle = summary(c.route),
+                                selected = i == state.selected,
+                                onClick = { onSelect(i) },
+                            )
+                        }
+                    }
+                    route != null ->
                         Text(
-                            t.typography.transform(
-                                "${Format.minutes(
-                                    minutes,
-                                )} · ${Format.distance(route.lengthMeters.roundToInt())} · aankomst $arrival",
-                            ),
+                            t.typography.transform(summary(route)),
                             style = t.typography.title,
                             color = t.colors.positiveText,
                         )
-                    }
                 }
                 if (state.demoStart) {
                     Text(
