@@ -9,4 +9,7 @@ android {
 
 dependencies {
     api(project(":core-theme"))
+    implementation(libs.maplibre.android)
+    implementation(libs.kotlinx.serialization.json)
+    implementation(libs.androidx.lifecycle.runtime.compose)
 }

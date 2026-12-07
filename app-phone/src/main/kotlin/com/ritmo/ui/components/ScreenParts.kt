@@ -64,7 +64,7 @@ fun ListRow(
     ) {
         iconKey?.let { ThemedIcon(it, ink, size = 22.dp) }
         Column(Modifier.weight(1f)) {
-            Text(title, style = t.typography.title, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, style = t.typography.title, color = ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
             subtitle?.let {
                 Text(
                     it,

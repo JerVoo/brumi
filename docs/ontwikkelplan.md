@@ -131,7 +131,7 @@ Doel: alles staat klaar om te bouwen, zonder dat er later op accounts of toestem
 **Taken**
 
 - [ ] Kiezen tussen persoonlijk en organisatieaccount voor Play Console en dat account registreren en verifiëren.
-- [ ] App-naam en package name vastleggen (bijv. `nl.<naam>.navigatie`); package name kan na publicatie niet meer wijzigen.
+- [x] App-naam en package name vastleggen (bijv. `nl.<naam>.navigatie`); package name kan na publicatie niet meer wijzigen.
 - [ ] Repository aanmaken met branch-strategie (main + feature branches, pull requests met review).
 - [ ] CI opzetten: build, lint (ktlint/detekt), unit tests en screenshottests bij elke pull request; ondertekende release-build bij een tag.
 - [ ] Upload-sleutel en Play App Signing instellen; sleutels in een kluis (bijv. 1Password of GitHub Secrets), nooit in de repository.
@@ -152,17 +152,17 @@ Doel: de skeletstructuur van de app en een thema-engine die elk later thema aank
 
 **Taken**
 
-- [ ] Multi-module Gradle-project opzetten volgens de moduleindeling hierboven; `minSdk` 26, `targetSdk` 36 (vereist voor nieuwe apps sinds 31 augustus 2026, [bron](https://developer.android.com/google/play/requirements/target-sdk?hl=en)).
-- [ ] Hilt, Room, DataStore, Kotlin Flow en navigatie tussen schermen (Compose Navigation) inrichten.
-- [ ] `ThemeSpec` uitwerken met de vier lagen (tokens, kaartstijl, assets, slots) en een `ThemeRegistry` die thema's per id levert.
-- [ ] Alle slots uit de lijst hierboven definiëren met een standaardimplementatie; schermen gebruiken alleen slots en tokens.
-- [ ] Vormensysteem bouwen dat naast ronde hoeken ook rechte, schuin afgesneden en getrapte (pixel) randen ondersteunt, plus rand, schaduw en gloed als tokens.
-- [ ] Klassiek licht, klassiek donker en klassiek nacht invullen volgens het ontwerpcanvas, inclusief iconenset voor alle meldingstypen (flitser, file, ongeluk, werk, politie, gevaar, traject, stilstaand voertuig, slecht wegdek, weg dicht, pech).
-- [ ] Intern testthema bouwen dat minimaal vier slots overschrijft (tooltip, voertuig, instructiekaart, knop) en een eigen textuur heeft.
-- [ ] Automatisch wisselen tussen dag en nacht (zonsopkomst/-ondergang of systeemmodus), handmatig te overschrijven.
-- [ ] Instellingenscherm met themakeuze en kleine voorbeeldweergave per thema, zoals in het prototype.
-- [ ] Screenshottests: elk scherm in elk thema, in staand en liggend formaat.
-- [ ] Toestemmingenflow voor locatie (precies, tijdens gebruik) en meldingen, met uitleg waarom.
+- [x] Multi-module Gradle-project opzetten volgens de moduleindeling hierboven; `minSdk` 26, `targetSdk` 36 (vereist voor nieuwe apps sinds 31 augustus 2026, [bron](https://developer.android.com/google/play/requirements/target-sdk?hl=en)).
+- [x] Hilt, Room, DataStore, Kotlin Flow en navigatie tussen schermen (Compose Navigation) inrichten.
+- [x] `ThemeSpec` uitwerken met de vier lagen (tokens, kaartstijl, assets, slots) en een `ThemeRegistry` die thema's per id levert.
+- [x] Alle slots uit de lijst hierboven definiëren met een standaardimplementatie; schermen gebruiken alleen slots en tokens.
+- [x] Vormensysteem bouwen dat naast ronde hoeken ook rechte, schuin afgesneden en getrapte (pixel) randen ondersteunt, plus rand, schaduw en gloed als tokens.
+- [x] Klassiek licht, klassiek donker en klassiek nacht invullen volgens het ontwerpcanvas, inclusief iconenset voor alle meldingstypen (flitser, file, ongeluk, werk, politie, gevaar, traject, stilstaand voertuig, slecht wegdek, weg dicht, pech).
+- [x] Intern testthema bouwen dat minimaal vier slots overschrijft (tooltip, voertuig, instructiekaart, knop) en een eigen textuur heeft.
+- [x] Automatisch wisselen tussen dag en nacht (zonsopkomst/-ondergang of systeemmodus), handmatig te overschrijven.
+- [x] Instellingenscherm met themakeuze en kleine voorbeeldweergave per thema, zoals in het prototype.
+- [x] Screenshottests: elk scherm in elk thema, in staand en liggend formaat.
+- [x] Toestemmingenflow voor locatie (precies, tijdens gebruik) en meldingen, met uitleg waarom.
 
 **Oplevering:** app met lege schermen (startscherm, navigatiescherm, menu) die in elk thema correct worden opgebouwd, inclusief het testthema.
 
@@ -175,14 +175,14 @@ Doel: het startscherm uit het prototype werkt: een vrij te bedienen kaart in het
 **Taken**
 
 - [ ] MapLibre Native integreren in `:core-map` met één `MapController` die zowel een Compose-weergave (telefoon) als een `Surface` (Android Auto, fase 9) kan bedienen.
-- [ ] Kaartstijl per thema maken (dag en nacht) op basis van het OpenMapTiles-schema: snelweg, hoofdweg en overige wegen duidelijk onderscheiden, zoals op het canvas.
+- [x] Kaartstijl per thema maken (dag en nacht) op basis van het OpenMapTiles-schema: snelweg, hoofdweg en overige wegen duidelijk onderscheiden, zoals op het canvas.
 - [ ] Tegelbron instelbaar maken (eerst OpenFreeMap, later eigen PMTiles) zonder appwijziging, via een configuratie-endpoint.
-- [ ] Eigen locatie tonen met het themavoertuig uit het slot `Vehicle`, inclusief richting (bearing).
-- [ ] Gebaren: slepen, knijpen, draaien, kantelen; knoppen voor in- en uitzoomen en terug naar eigen locatie.
-- [ ] Startscherm opbouwen: zoekbalk, snelkeuzes (Thuis, Werk, Tanken, Laden, Parkeren), recente bestemmingen, knoppen rechts (menu, verkeer aan/uit, zoom, locatie).
+- [x] Eigen locatie tonen met het themavoertuig uit het slot `Vehicle`, inclusief richting (bearing).
+- [x] Gebaren: slepen, knijpen, draaien, kantelen; knoppen voor in- en uitzoomen en terug naar eigen locatie.
+- [x] Startscherm opbouwen: zoekbalk, snelkeuzes (Thuis, Werk, Tanken, Laden, Parkeren), recente bestemmingen, knoppen rechts (menu, verkeer aan/uit, zoom, locatie).
 - [ ] Lang drukken op de kaart plaatst een speld met kaartje “Gekozen locatie” en de knoppen Wissen en Route.
 - [ ] Verkeerslaag aan/uit (vult zich in fase 7).
-- [ ] Bronvermelding OpenStreetMap op de kaart.
+- [x] Bronvermelding OpenStreetMap op de kaart.
 - [ ] Prestatiebudget vastleggen: kaart moet op het middenklassetoestel vloeiend (rond 60 fps) bewegen.
 
 **Oplevering:** startscherm met werkende kaart in alle klassieke thema's en het testthema.
@@ -196,7 +196,7 @@ Doel: een bestemming vinden gaat snel, met typen op de telefoon en met spraak in
 **Taken**
 
 - [ ] Photon op de server installeren met een index voor Nederland, België, Luxemburg en Duitsland (meertalig: Nederlands, Frans, Duits), met dagelijkse of wekelijkse update uit OSM.
-- [ ] Zoekscherm “Waarheen?”: zoeken terwijl je typt, resultaten gesorteerd op afstand tot de eigen locatie, afstand per resultaat.
+- [x] Zoekscherm “Waarheen?”: zoeken terwijl je typt, resultaten gesorteerd op afstand tot de eigen locatie, afstand per resultaat.
 - [ ] Categorieën: tanken, laden, parkeren (P+R), met resultaten langs de route zodra er genavigeerd wordt (nodig voor tussenstops in fase 5).
 - [ ] Thuis en Werk instellen en wijzigen.
 - [ ] Geschiedenis lokaal opslaan in Room (bestemming, tijdstip, afstand), tonen op het startscherm (laatste twee) en als volledige lijst met “wissen”.
@@ -218,7 +218,7 @@ Doel: van bestemming naar gekozen route, met een vergelijking van de opties zoal
 - [ ] Routes opvragen met alternatieven (minimaal 3): snelste, zonder snelweg, zuinigste. Per route: reistijd, afstand, aantal flitsers en werkvakken op de route (vult zich in fase 7 en 8).
 - [ ] Routekeuzescherm: kaart met alle routes in themakleuren, lijst met de opties, knop “Start navigatie”.
 - [ ] Routevoorkeuren in instellingen: tol vermijden, snelweg vermijden, veerboten vermijden.
-- [ ] Route-overzicht tijdens navigatie (tik op de reistijd): hele route op de kaart, resterende tijd en afstand, aankomsttijd.
+- [x] Route-overzicht tijdens navigatie (tik op de reistijd): hele route op de kaart, resterende tijd en afstand, aankomsttijd.
 - [ ] Tussenstop toevoegen: zoeken of categorie (tanken, laden, parkeren) langs de route; route opnieuw berekenen met de stop; stop verwijderen.
 - [ ] Fallback als de eigen server niet bereikbaar is: duidelijke melding, opnieuw proberen. Optioneel een betaalde Valhalla-provider als reserve.
 
@@ -233,8 +233,8 @@ Doel: de kern van de app. Turn-by-turn navigatie met de schermindeling uit het t
 **Taken: navigatie-engine**
 
 - [ ] Ferrostar integreren met de Valhalla-routes uit fase 4; locatie via de Fused Location Provider, met een foreground service zodat navigatie doorloopt als het scherm uit is.
-- [ ] Snappen aan de route, afwijking detecteren en automatisch herberekenen (met korte melding onderin).
-- [ ] Gesproken instructies via Android Text-to-Speech in het Nederlands; volume en dempen via de knop Geluid; audiofocus netjes afhandelen (muziek zachter tijdens een instructie).
+- [x] Snappen aan de route, afwijking detecteren en automatisch herberekenen (met korte melding onderin).
+- [x] Gesproken instructies via Android Text-to-Speech in het Nederlands; volume en dempen via de knop Geluid; audiofocus netjes afhandelen (muziek zachter tijdens een instructie).
 - [ ] Simulatiemodus voor ontwikkelaars: een route afspelen met instelbare snelheid, plus het afspelen van opgenomen GPS-sporen (nodig voor tests en voor de Android Auto-review).
 
 **Taken: scherm (volgens prototype)**
@@ -243,9 +243,9 @@ Doel: de kern van de app. Turn-by-turn navigatie met de schermindeling uit het t
 - [ ] Kaart en eigen voertuig schuiven omhoog als onderaan een groter blok verschijnt (grote instructie, rijstroken, omleidingsadvies), zodat de auto altijd zichtbaar blijft.
 - [ ] Ingeklapte instructie linksonder naast snelheid; grote instructie boven de reistijd als er een actie nodig is (afslag, afrit). Tikken op de compacte instructie klapt hem uit.
 - [ ] Rijstrookbegeleiding uit de `turn:lanes`-gegevens van Valhalla: alleen tonen als er een actie nodig is. Telefoon: naast de snelheid. Auto (fase 9): eigen blok onderin het midden.
-- [ ] Reistijdkaart: resterende minuten, afstand, aankomsttijd; tik opent het route-overzicht.
+- [x] Reistijdkaart: resterende minuten, afstand, aankomsttijd; tik opent het route-overzicht.
 - [ ] Knoppen rechts: Melden, Tussenstop, Geluid, Menu. Stoppen zit in het menu.
-- [ ] Korte meldingen (toasts) klein en onderin, zoals “Route naar Werk gestart”.
+- [x] Korte meldingen (toasts) klein en onderin, zoals “Route naar Werk gestart”.
 - [ ] Aankomstscherm: adres, aankomsttijd, afstand, rijtijd, aantal meldingen onderweg, parkeersuggestie in de buurt, beoordeling met sterren, knoppen Klaar en Waarheen nu? Beeld bovenaan volgens het besluit over straatbeelden (zie juridisch).
 - [ ] Navigatie stoppen en hervatten.
 
@@ -267,8 +267,8 @@ Doel: de bestuurder ziet altijd de geldende limiet en de eigen snelheid, en ziet
 **Taken**
 
 - [ ] Importjob op de server: RWS-limieten koppelen aan de OSM-wegen die Valhalla gebruikt (map matching van NWB-wegvakken op OSM), maandelijks verversen.
-- [ ] Limieten meesturen met de route (per segment), zodat de app ook zonder netwerk de limiet onderweg kent.
-- [ ] Huidige snelheid uit GPS tonen (`CurrentSpeed`-slot), rood of themawaarschuwing bij meer dan 2 km/u boven de limiet; optioneel geluidssignaal.
+- [x] Limieten meesturen met de route (per segment), zodat de app ook zonder netwerk de limiet onderweg kent.
+- [x] Huidige snelheid uit GPS tonen (`CurrentSpeed`-slot), rood of themawaarschuwing bij meer dan 2 km/u boven de limiet; optioneel geluidssignaal.
 - [ ] Komende limietwijziging als klein bord op de kaart, op de plek waar de wijziging ingaat, zonder tekst erbij.
 - [ ] Tijdsafhankelijke limieten correct toepassen op basis van de huidige tijd.
 - [ ] Instelling: snelheidsmarge en waarschuwingsgeluid aan/uit.
@@ -511,3 +511,23 @@ Uitgaande van één ervaren Android-ontwikkelaar voltijds plus een backend-ontwi
 * [Stiftung Warentest: Blitzer-Apps in Duitsland](https://www.test.de/Blitzer-App-Ist-die-Warnung-vor-Radarfallen-legal-4417419-0/)
 * [DATEX II-feed Verkeerscentrum Vlaanderen](https://www.vlaanderen.be/datavindplaats/catalogus/datex2-feed-verkeerscentrum-vlaanderen-full-version)
 * [Autobahn-API](https://freepublicapis.com/autobahn-api-de) · [Mobilithek-data via BayernInfo](https://bayerninfo.de/en/about-bayerninfo-1/data-offer/private-transport-data)
+
+## Afwijkingen van het plan (in overleg)
+
+- **Play Console** wordt voorlopig overgeslagen: de app is eerst voor persoonlijk gebruik en wordt als APK geïnstalleerd (sideload). Testen gebeurt op een emulator tot er een telefoon beschikbaar is.
+- **Thema's in v1:** op verzoek van de opdrachtgever zitten naast de klassieke thema's ook vroege versies van **Pixel RPG, Retro Arcade, Steampunk en Cyberpunk** in de app (wijkt af van werkwijze punt 3 in CLAUDE.md).
+- **Klassieke dag/nacht-varianten** volgen de ontwerpen: Klassiek licht gebruikt 's nachts het donkere palet, Klassiek donker is altijd donker, Klassiek nacht is altijd het oranje nachtpalet.
+- **Bouwomgeving:** JDK 21, `compileSdk` 37.1 (`targetSdk` blijft 36), aparte modules voor model, thema, kaart, navigatie en data.
+
+## Logboek
+
+- **2026-12-06** — Fase 0 en 1 gebouwd: projectstructuur met convention plugins, thema-engine met themapakketten (JSON), dag/nacht-varianten, contrasttests, screenshottests per thema (staand en liggend), onboarding, startscherm, navigatiescherm met demostappen (matrixborden, flitser + omleiding, afrit met rijstroken, afslaan in de stad), meldscherm en menu.
+- **2026-12-06** — Thema's opnieuw afgestemd op de ontwerpen in `ontwerpen/`: Klassiek licht, donker en nacht gecorrigeerd. Pixel RPG, Retro Arcade, Steampunk en Cyberpunk toegevoegd, met eigen lettertypes (OFL), kaartdecoratie en vervangen onderdelen (hele navigatie-indeling bij Pixel RPG en Retro Arcade). Elk scherm is in elk thema vergeleken met de ontwerprenders.
+- **2026-12-07** — Klassiek licht kreeg een eigen nachtvariant (nachtblauw), zodat het 's nachts niet meer gelijk is aan Klassiek donker; een test bewaakt dat zichtbare thema's onderling verschillen.
+- **2026-12-07** — Echte kaart, zoeken, routeren en navigeren zonder sleutels: MapLibre met OpenFreeMap-tegels en een kaartstijl die per thema (dag en nacht) uit het kaartpalet wordt gegenereerd; zoeken via Photon en routes via Valhalla (voorlopig de openbare servers, instelbaar via `local.properties`); eigen navigatiemotor (snappen aan de route, volgende instructie, aankomsttijd, afwijken en herberekenen, aankomst) met een ritsimulator voor de emulator. Nog open in deze fasen: `MapController` voor Android Auto, routealternatieven, gesproken instructies, Ferrostar.
+- **2026-12-07** — Repository gekoppeld aan GitHub (`JerVoo/navigation-app`), eerste pull request geopend. CI-workflow (GitHub Actions) bouwt en test elke pull request: ktlint, lint, unit tests, screenshottests per thema en de controle op thema-gebruik; de debug-APK komt als artefact mee. Ondertekende release-build bij een tag volgt zodra de upload-sleutel er is.
+- **2026-12-07** — Gesproken instructies in het Nederlands (Android Text-to-Speech, audiofocus met dempen van muziek, knop Geluid). Per afslag hooguit drie meldingen (vroeg, dichtbij, nu); korte opeenvolgende afslagen worden samengevoegd ("en daarna …"). Route-overzicht tijdens de rit via een tik op de reistijd: hele route op de kaart en de afslagen die nog komen. Vermijd-instellingen (snelweg, tol, veerboot) en de rijrichting gaan mee naar de routeplanner. Datums bij recente bestemmingen in het Nederlands ("vandaag 07:40"). Navigeren op GPS begint direct met de laatst bekende positie.
+- **2026-12-07** — Routekeuze in het routevoorbeeld: snelste route, een route zonder snelweg en (als de server die geeft) een alternatief, zonder dubbele routes. Recente bestemmingen komen nog maar één keer in de lijst.
+- **2026-12-07** — Navigatie loopt door met het scherm uit of een andere app ervoor: voorgronddienst (type locatie) met een stille melding die de volgende instructie en de aankomsttijd toont; tikken opent de app.
+- **2026-12-07** — Duitsland-regel (StVO § 23 lid 1c) in de app: op en binnen 5 km van de (vereenvoudigde) Duitse grens verdwijnen de tegels Flitser, Politie en Trajectcontrole uit het meldscherm en worden flitserwaarschuwingen niet getoond. Landbepaling op de GPS-positie bij elke update, dus ook direct na de grens. De marge betekent dat ook vlak aan de Nederlandse kant van de grens (bijv. Venlo, Kerkrade) geen flitsers worden getoond; bewust aan de veilige kant.
+- **2026-12-07** — Snelheidslimieten tijdens de rit: bij het starten haalt de app eenmalig de limiet per wegvak langs de hele route op (OSM `maxspeed` via Valhalla `trace_attributes`), zodat het bord onderweg ook zonder netwerk klopt. Huidige snelheid uit GPS, rood boven limiet plus marge. RWS-limieten, tijdsafhankelijke limieten en het bord voor een komende wijziging volgen met de eigen server (fase 6). Nog niet bij vrij rijden zonder route.

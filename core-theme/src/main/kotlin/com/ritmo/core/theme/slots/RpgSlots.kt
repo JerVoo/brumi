@@ -1,0 +1,318 @@
+package com.ritmo.core.theme.slots
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.ritmo.core.model.Format
+import com.ritmo.core.theme.RitmoTheme
+import com.ritmo.core.theme.components.SurfaceRole
+import com.ritmo.core.theme.components.themedSurface
+
+/** Slot styles of the Pixel RPG theme (ontwerpen/PixelRPG, LiggendRPG). */
+internal object RpgSlots {
+    val hud: Slot<NavigationHudParams> = { p, m -> RpgHud(p, m) }
+    val banner: Slot<InstructionParams> = { p, m -> TileBanner(p, m, TileBannerStyle.Pixel) }
+    val vehicle: Slot<VehicleParams> = { p, m -> PixelCar(p, m) }
+    val marker: Slot<MapMarkerParams> = { p, m -> PixelSign(p, m) }
+}
+
+/**
+ * Game screen: instruction box at the top, quest card ("RIT") with a progress bar, a command menu on the
+ * right and a dialogue box at the bottom that narrates warnings and the next step.
+ */
+@Composable
+private fun RpgHud(p: NavigationHudParams, modifier: Modifier) {
+    val t = RitmoTheme.current
+    if (p.landscape) {
+        Row(
+            modifier.fillMaxSize().safeDrawingPadding().padding(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Column(Modifier.width(340.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                t.slots.instructionBanner(InstructionParams(p.instruction), Modifier.fillMaxWidth())
+                QuestCard(p, Modifier.fillMaxWidth())
+                p.matrixBoard?.let { t.slots.matrixBoard(MatrixBoardParams(it), Modifier) }
+                p.debugContent?.invoke()
+                Spacer(Modifier.weight(1f))
+                DialogBox(p, Modifier.fillMaxWidth())
+            }
+            Box(Modifier.weight(1f).fillMaxHeight()) {
+                RpgBottomLeft(p, Modifier.align(Alignment.BottomStart))
+                CommandMenu(p, Modifier.align(Alignment.BottomEnd))
+            }
+        }
+        return
+    }
+    Box(modifier.fillMaxSize()) {
+        Column(
+            Modifier
+                .align(Alignment.TopStart)
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            t.slots.instructionBanner(InstructionParams(p.instruction), Modifier.fillMaxWidth())
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    p.matrixBoard?.let { t.slots.matrixBoard(MatrixBoardParams(it), Modifier) }
+                    p.debugContent?.invoke()
+                }
+                QuestCard(p, Modifier.width(196.dp))
+            }
+        }
+        Column(
+            Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(verticalAlignment = Alignment.Bottom) {
+                RpgBottomLeft(p, Modifier.weight(1f))
+                CommandMenu(p, Modifier)
+            }
+            DialogBox(p, Modifier.fillMaxWidth())
+        }
+    }
+}
+
+@Composable
+private fun RpgBottomLeft(p: NavigationHudParams, modifier: Modifier) {
+    val t = RitmoTheme.current
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        p.reroute?.let {
+            t.slots.rerouteAdvice(
+                RerouteAdviceParams(it, p.actions.onAcceptReroute, p.actions.onDismissReroute),
+                Modifier.widthIn(max = 260.dp),
+            )
+        }
+        if (p.lanes.isNotEmpty()) t.slots.laneGuidance(LaneGuidanceParams(p.lanes), Modifier)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            p.speed.limitKmh?.let { t.slots.speedSign(SpeedSignParams(it, size = 54.dp), Modifier) }
+            t.slots.currentSpeed(CurrentSpeedParams(p.speed), Modifier)
+        }
+    }
+}
+
+/** "RIT · Nv. 12 min", a hit-point style progress bar and "8,4 / 13,5 · 08:42". */
+@Composable
+private fun QuestCard(p: NavigationHudParams, modifier: Modifier) {
+    val t = RitmoTheme.current
+    val c = t.colors
+    val total =
+        if (p.progress in
+            0f..0.99f
+        ) {
+            p.eta.remainingMeters / (1f - p.progress)
+        } else {
+            p.eta.remainingMeters.toFloat()
+        }
+    Column(
+        modifier
+            .themedSurface(SurfaceRole.PanelAlt, shape = t.shapes.controlShape, withEffect = false)
+            .clickableIf(p.actions.onEta)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Row {
+            Text(
+                "RIT",
+                style = t.typography.label.copy(fontSize = 16.sp),
+                color = c.onPanel,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                "Nv. ${SlotText.minutes(t, p.eta.remainingMinutes)}",
+                style = t.typography.label.copy(fontSize = 16.sp),
+                color = c.onPanel,
+            )
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("KM", style = t.typography.label.copy(fontSize = 13.sp), color = t.variant.extra("xp", c.accent))
+            Box(
+                Modifier
+                    .weight(1f)
+                    .height(10.dp)
+                    .clip(t.shapes.badgeShape)
+                    .background(t.variant.extra("barTrack", c.panel))
+                    .border(2.dp, c.border, t.shapes.badgeShape),
+            ) {
+                Box(Modifier.fillMaxHeight().fillMaxWidth(p.progress.coerceIn(0f, 1f)).background(c.positive))
+            }
+        }
+        Text(
+            "${Format.distance(
+                p.eta.remainingMeters,
+            ).removeSuffix(
+                " km",
+            )} / ${(total / 1000f).let { "%.1f".format(it).replace('.', ',') }} · ${p.eta.arrivalTime}",
+            style = t.typography.caption.copy(fontSize = 14.sp),
+            color = c.onPanel,
+            modifier = Modifier.align(Alignment.End),
+        )
+    }
+}
+
+/** Command menu: "► MELDEN", "GELUID", "MENU", "STOP". */
+@Composable
+private fun CommandMenu(p: NavigationHudParams, modifier: Modifier) {
+    val t = RitmoTheme.current
+    val items =
+        listOf(
+            t.spec.word("report", "Melden") to p.actions.onReport,
+            (if (p.spokenInstructions) "Geluid uit" else "Geluid aan") to p.actions.onToggleSound,
+            "Menu" to p.actions.onMenu,
+            t.spec.word("stop", "Stop") to p.actions.onStop,
+        )
+    Column(modifier.themedSurface().padding(6.dp)) {
+        items.forEachIndexed { index, (label, action) ->
+            Text(
+                (if (index == 0) "► " else "   ") + label.uppercase(),
+                style = t.typography.title.copy(fontSize = 17.sp),
+                color = t.colors.onPanel,
+                modifier =
+                    Modifier
+                        .heightIn(min = 40.dp)
+                        .clickable(role = Role.Button, onClick = action)
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+            )
+        }
+    }
+}
+
+/** Dialogue box: toast, then hazard ("Een wilde FLITSER verschijnt..."), then the next step. */
+@Composable
+private fun DialogBox(p: NavigationHudParams, modifier: Modifier) {
+    val t = RitmoTheme.current
+    val toast = p.toast
+    val text =
+        when {
+            toast != null -> toast.text
+            p.hazard != null ->
+                SlotText.hazard(
+                    t,
+                    p.hazard,
+                    p.speed.limitKmh,
+                    p.speed.currentKmh,
+                    if (p.speed.limitKmh != null) "hazardDialog" else "hazard",
+                )
+            else -> SlotText.thenLine(t, p.instruction) ?: Format.roadLine(p.instruction)
+        }
+    val undo = toast?.undoLabel
+    Box(
+        modifier
+            .themedSurface()
+            .then(
+                if (undo !=
+                    null
+                ) {
+                    Modifier.clickable(role = Role.Button, onClick = p.actions.onUndoToast)
+                } else {
+                    Modifier
+                },
+            ).padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 18.dp),
+    ) {
+        Text(
+            text + if (undo != null) "  ► ${undo.uppercase()}" else "",
+            style = t.typography.body.copy(fontSize = 20.sp, lineHeight = 29.sp),
+            color = t.colors.onPanel,
+            modifier = Modifier.padding(end = 14.dp),
+        )
+        Text("▼", style = t.typography.caption, color = t.colors.accent, modifier = Modifier.align(Alignment.BottomEnd))
+    }
+}
+
+/** Top view of a small red car, drawn in pixels. */
+@Composable
+private fun PixelCar(p: VehicleParams, modifier: Modifier) {
+    val map = RitmoTheme.map
+    val glass = RitmoTheme.current.variant.extra("glass", map.onShield)
+    Canvas(modifier.size(p.size * 0.6f).semantics { contentDescription = "Jouw positie" }) {
+        drawPixels(
+            listOf(
+                "..BBBBBB..",
+                ".BBBBBBBB.",
+                ".BGGGGGGB.",
+                "DBGGGGGGBD",
+                "DBBBBBBBBD",
+                ".BBBBBBBB.",
+                ".BBBBBBBB.",
+                "DBBBBBBBBD",
+                "DBGGGGGGBD",
+                ".BBBBBBBB.",
+                "..BBBBBB..",
+            ),
+            mapOf('B' to map.vehicle, 'D' to map.vehicleInner, 'G' to glass),
+        )
+    }
+}
+
+/** A white sign with a red "!" next to the road. */
+@Composable
+private fun PixelSign(p: MapMarkerParams, modifier: Modifier) {
+    val t = RitmoTheme.current
+    Canvas(modifier.size(width = 26.dp, height = 30.dp).semantics { contentDescription = p.hazard.label }) {
+        drawPixels(
+            listOf(
+                "DDDDDDDDDDD",
+                "DWWWWWWWWWD",
+                "DWWWWRWWWWD",
+                "DWWWWRWWWWD",
+                "DWWWWRWWWWD",
+                "DWWWWRWWWWD",
+                "DWWWWWWWWWD",
+                "DWWWWRWWWWD",
+                "DWWWWWWWWWD",
+                "DDDDDDDDDDD",
+            ),
+            mapOf('D' to t.map.vehicleInner, 'W' to t.colors.panel, 'R' to t.map.hazard),
+        )
+    }
+}
+
+/** Draws character rows as square pixels; '.' is transparent. */
+internal fun DrawScope.drawPixels(rows: List<String>, palette: Map<Char, Color>) {
+    val cols = rows.maxOf { it.length }
+    val cell = minOf(size.width / cols, size.height / rows.size)
+    val ox = (size.width - cell * cols) / 2
+    val oy = (size.height - cell * rows.size) / 2
+    rows.forEachIndexed { y, row ->
+        row.forEachIndexed { x, ch ->
+            palette[ch]?.let { drawRect(it, Offset(ox + x * cell, oy + y * cell), Size(cell + 0.5f, cell + 0.5f)) }
+        }
+    }
+}

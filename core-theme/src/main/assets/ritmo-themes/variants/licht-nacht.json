@@ -1,0 +1,95 @@
+{
+  "id": "licht-nacht",
+  "dark": true,
+  "colors": {
+    "background": "#0F1726",
+    "panel": "#16213A",
+    "panelAlt": "#1D2A47",
+    "onPanel": "#EEF3FB",
+    "border": "#2B3C5E",
+    "accent": "#2F6FD6",
+    "onAccent": "#FFFFFF",
+    "danger": "#C9302C",
+    "onDanger": "#FFFFFF",
+    "positive": "#63D99A",
+    "positiveText": "#63D99A",
+    "warning": "#3A2614",
+    "onWarning": "#FFC58F",
+    "scrim": "#99000000",
+    "onPanelMuted": "#A9B8D2",
+    "accentDeep": "#1F55B0",
+    "onAccentMuted": "#E2ECFF",
+    "control": "#16213A",
+    "controlBorder": "#2B3C5E",
+    "warningBorder": "#7A4A1E",
+    "reportIcon": "#FF8A3D",
+    "locateIcon": "#6FAAFF"
+  },
+  "map": {
+    "land": "#0F1726",
+    "field": "#122036",
+    "park": "#143127",
+    "water": "#0A2A4A",
+    "block": "#17233B",
+    "minorRoad": "#26365A",
+    "majorRoad": "#7A6630",
+    "motorway": "#8A5A2B",
+    "motorwayEdge": "#5A3A1E",
+    "laneMarking": "#D9B38C",
+    "median": "#1E3326",
+    "route": "#5AA2FF",
+    "routeAlternative": "#2F5E99",
+    "busy": "#E0A040",
+    "jam": "#FF5A52",
+    "vehicle": "#EEF3FB",
+    "vehicleInner": "#2F6FD6",
+    "label": "#B8C6DE",
+    "tree": "#2A4A33",
+    "gantry": "#9AA3AE",
+    "hazard": "#FF8A3D",
+    "shield": "#C8102E",
+    "onShield": "#FFFFFF"
+  },
+  "reportColors": {
+    "flitser": "#D7261E",
+    "file": "#E8590C",
+    "ongeluk": "#7B2CBF",
+    "werk": "#FF7A00",
+    "politie": "#1A4FB5",
+    "gevaar": "#F2B705",
+    "traject": "#1A6DE0",
+    "stil": "#0E7C86",
+    "wegdek": "#8B5A2B",
+    "dicht": "#C8102E",
+    "pech": "#5A6B7B"
+  },
+  "badge": {
+    "shape": "circle",
+    "fill": "@report",
+    "stroke": "#22272E",
+    "strokeWidth": 2.5,
+    "glyph": "@contrast",
+    "glyphScale": 0.6
+  },
+  "reportTile": {
+    "background": "@report",
+    "content": "@contrast",
+    "border": "@report"
+  },
+  "speedSign": {
+    "fill": "#F4F4F4",
+    "ring": "#D7261E",
+    "text": "#1B1F24"
+  },
+  "matrix": {
+    "background": "#0B0B0C",
+    "cell": "#000000",
+    "red": "#E5322B",
+    "white": "#F2F2F2",
+    "frame": "#0B0B0C"
+  },
+  "mapStyle": "map-styles/klassiek-donker.json",
+  "extras": {
+    "parkLabel": "#86C9A0"
+  }
+}

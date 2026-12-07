@@ -1,0 +1,43 @@
+{
+  "id": "retro-arcade",
+  "name": "Retro Arcade",
+  "group": "Games en speels",
+  "day": "arcade",
+  "night": "arcade",
+  "fonts": {
+    "display": "courier-prime",
+    "body": "silkscreen",
+    "number": "vt323",
+    "accent": "vt323",
+    "displayWeight": 700
+  },
+  "shapes": {
+    "panel": {
+      "type": "straight"
+    },
+    "control": {
+      "type": "straight"
+    },
+    "badge": {
+      "type": "straight"
+    }
+  },
+  "borderWidth": 2,
+  "effect": {
+    "type": "none"
+  },
+  "texture": {
+    "type": "scanlines",
+    "color": "#22000000",
+    "size": 4
+  },
+  "icons": [
+    "pixel"
+  ],
+  "slots": {
+    "navigationHud": "arcade",
+    "vehicle": "arcade",
+    "mapMarker": "arcade"
+  },
+  "mapDecor": "arcade"
+}

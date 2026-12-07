@@ -1,0 +1,49 @@
+{
+  "id": "pixel-rpg",
+  "name": "Pixel RPG",
+  "group": "Games en speels",
+  "day": "rpg-dag",
+  "night": "rpg-nacht",
+  "fonts": {
+    "display": "pixelify",
+    "body": "pixelify",
+    "displayWeight": 700
+  },
+  "shapes": {
+    "panel": {
+      "type": "rounded",
+      "size": 10
+    },
+    "control": {
+      "type": "rounded",
+      "size": 8
+    },
+    "badge": {
+      "type": "straight"
+    },
+    "chip": {
+      "type": "rounded",
+      "size": 8
+    }
+  },
+  "borderWidth": 4,
+  "effect": {
+    "type": "inset",
+    "color": "#A8B8D8",
+    "size": 3
+  },
+  "icons": [
+    "pixel"
+  ],
+  "slots": {
+    "navigationHud": "rpg",
+    "instructionBanner": "rpg",
+    "currentSpeed": "rpg",
+    "vehicle": "rpg",
+    "mapMarker": "rpg"
+  },
+  "mapDecor": "pixel",
+  "words": {
+    "hazardDialog": "Een wilde {LABEL} verschijnt over {distance}! Houd je aan de {limit}."
+  }
+}
