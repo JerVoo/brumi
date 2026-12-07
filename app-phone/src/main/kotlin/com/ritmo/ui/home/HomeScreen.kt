@@ -48,8 +48,10 @@ import com.ritmo.ui.components.SectionTitle
 import com.ritmo.ui.components.isLandscape
 import kotlinx.coroutines.delay
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlin.math.ln
 
 /** State of the start screen (free map). */
@@ -260,7 +262,21 @@ private fun QuickPickChip(label: String, iconKey: String, onClick: () -> Unit) {
     }
 }
 
-private val TIME = DateTimeFormatter.ofPattern("d MMM HH:mm").withZone(ZoneId.systemDefault())
+private val TIME = DateTimeFormatter.ofPattern("HH:mm")
+private val DATE = DateTimeFormatter.ofPattern("d MMM", Locale.forLanguageTag("nl-NL"))
+
+/** "vandaag 07:14", "gisteren 18:02" or "3 dec": the app speaks Dutch whatever the phone language. */
+internal fun visitedLabel(
+    epochMillis: Long,
+    today: LocalDate = LocalDate.now(),
+): String {
+    val at = Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault())
+    return when (at.toLocalDate()) {
+        today -> "vandaag ${TIME.format(at)}"
+        today.minusDays(1) -> "gisteren ${TIME.format(at)}"
+        else -> DATE.format(at).trimEnd('.')
+    }
+}
 
 @Composable
 private fun RecentSheet(recent: List<RecentDestination>, actions: HomeActions) {
@@ -280,7 +296,7 @@ private fun RecentSheet(recent: List<RecentDestination>, actions: HomeActions) {
             recent.take(2).forEach { r ->
                 ListRow(
                     title = r.name,
-                    subtitle = "${r.address} · ${TIME.format(Instant.ofEpochMilli(r.visitedAtEpochMillis))}",
+                    subtitle = "${r.address} · ${visitedLabel(r.visitedAtEpochMillis)}",
                     trailing = Format.distance(r.distanceMeters),
                     iconKey = "clock",
                     onClick = { actions.onRecent(r) },

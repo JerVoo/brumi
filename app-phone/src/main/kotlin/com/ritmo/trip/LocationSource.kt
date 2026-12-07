@@ -55,7 +55,10 @@ class LocationSource
             }
         }
 
-        /** Position updates about once a second. Ends at once without permission. */
+        /**
+         * Position updates about once a second, starting with the last known position so a car that stands
+         * still still gets its first instruction. Ends at once without permission.
+         */
         @SuppressLint("MissingPermission")
         fun fixes(): Flow<LocationFix> =
             callbackFlow {
@@ -71,6 +74,7 @@ class LocationSource
                             LocationFix(point, l.speed.toDouble(), if (l.hasBearing()) l.bearing.toDouble() else null),
                         )
                     }
+                lastKnown()?.let { trySend(LocationFix(it, speedMps = 0.0)) }
                 manager
                     .getProviders(true)
                     .filter {

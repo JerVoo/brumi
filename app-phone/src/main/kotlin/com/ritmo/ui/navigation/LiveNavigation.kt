@@ -14,7 +14,10 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import com.ritmo.core.data.network.ServiceException
 import com.ritmo.core.data.routing.Router
+import com.ritmo.core.data.settings.SettingsRepository
+import com.ritmo.core.data.settings.routeOptions
 import com.ritmo.core.map.MapCamera
+import com.ritmo.core.map.overviewCamera
 import com.ritmo.core.model.GeoPoint
 import com.ritmo.core.model.ReportType
 import com.ritmo.core.model.Route
@@ -23,15 +26,23 @@ import com.ritmo.core.navigation.LocationFix
 import com.ritmo.core.navigation.NavigationEngine
 import com.ritmo.core.navigation.NavigationUpdate
 import com.ritmo.core.navigation.RouteSimulator
+import com.ritmo.core.navigation.UpcomingManeuver
+import com.ritmo.core.navigation.VoiceGuide
 import com.ritmo.trip.LocationSource
 import com.ritmo.trip.TripRepository
+import com.ritmo.trip.VoiceSpeaker
 import com.ritmo.ui.LiveNavigationDest
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -41,6 +52,8 @@ data class LiveNavigationState(
     val update: NavigationUpdate? = null,
     val toast: ToastMessage? = null,
     val arrived: Boolean = false,
+    /** Maneuvers still ahead, refreshed with each position. */
+    val ahead: List<UpcomingManeuver> = emptyList(),
     val error: String? = null,
 )
 
@@ -56,7 +69,14 @@ class LiveNavigationViewModel
         private val trip: TripRepository,
         private val router: Router,
         private val location: LocationSource,
+        private val speaker: VoiceSpeaker,
+        private val settings: SettingsRepository,
     ) : ViewModel() {
+        private val spoken =
+            settings.settings
+                .map { it.spokenInstructions }
+                .onEach { if (!it) speaker.stop() }
+                .stateIn(viewModelScope, SharingStarted.Eagerly, true)
         private val simulate = savedState.toRoute<LiveNavigationDest>().simulate
         private val _state = MutableStateFlow(LiveNavigationState(route = trip.route))
         val state: StateFlow<LiveNavigationState> = _state
@@ -72,12 +92,14 @@ class LiveNavigationViewModel
         private fun follow(route: Route, simulatedFrom: Double) {
             job?.cancel()
             val engine = NavigationEngine(route)
+            val voice = VoiceGuide(route)
             _state.update { it.copy(route = route) }
             job =
                 viewModelScope.launch {
                     fixes(route, simulatedFrom).collect { fix ->
                         val u = engine.update(fix)
-                        _state.update { it.copy(update = u) }
+                        _state.update { it.copy(update = u, ahead = engine.upcoming(u.distanceAlongMeters)) }
+                        voice.next(u)?.let { if (spoken.value) speaker.speak(it) }
                         if (u.arrived) {
                             _state.update {
                                 it.copy(
@@ -87,7 +109,7 @@ class LiveNavigationViewModel
                             }
                             job?.cancel()
                         } else if (u.offRoute) {
-                            reroute(fix.point)
+                            reroute(fix.point, fix.bearing)
                         }
                     }
                 }
@@ -96,7 +118,10 @@ class LiveNavigationViewModel
         private fun fixes(route: Route, from: Double): Flow<LocationFix> =
             if (simulate) RouteSimulator(route, speedUp = SIMULATION_SPEED_UP).fixes(from) else location.fixes()
 
-        private fun reroute(from: GeoPoint) {
+        private fun reroute(
+            from: GeoPoint,
+            heading: Double?,
+        ) {
             val now = System.currentTimeMillis()
             val destination = trip.destination ?: return
             if (rerouting || now - lastReroute < 10_000) return
@@ -104,7 +129,8 @@ class LiveNavigationViewModel
             lastReroute = now
             viewModelScope.launch {
                 try {
-                    val route = router.route(from, destination)
+                    val options = settings.settings.first().routeOptions
+                    val route = router.route(from, destination, options, heading)
                     trip.route = route
                     _state.update { it.copy(toast = ToastMessage("Nieuwe route berekend")) }
                     follow(route, simulatedFrom = 0.0)
@@ -118,11 +144,18 @@ class LiveNavigationViewModel
 
         fun toast(message: ToastMessage?) = _state.update { it.copy(toast = message) }
 
+        override fun onCleared() {
+            speaker.stop()
+        }
+
         companion object {
             /** The simulated car drives twice as fast as real time, so a demo trip does not take too long. */
             const val SIMULATION_SPEED_UP = 2.0
         }
     }
+
+/** The overview sheet covers the lower half, so the whole route has to fit in the top part. */
+private const val OVERVIEW_ZOOM_OUT = 0.8
 
 @Composable
 fun LiveNavigationRoute(
@@ -136,6 +169,7 @@ fun LiveNavigationRoute(
     val live by viewModel.state.collectAsStateWithLifecycle()
     var follow by rememberSaveable { mutableStateOf(true) }
     var reportOpen by rememberSaveable { mutableStateOf(false) }
+    var overviewOpen by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(live.toast) {
         if (live.toast != null) {
             delay(3_500)
@@ -159,14 +193,35 @@ fun LiveNavigationRoute(
                 reportOpen = reportOpen,
                 toast = live.toast,
                 camera =
-                    MapCamera(
-                        target = update.snapped,
-                        zoom = if (nav.onMotorway) 15.5 else 16.8,
-                        bearing = update.bearing,
-                        tilt = 45.0,
-                        follow = follow,
-                    ),
+                    live.route?.takeIf { overviewOpen }?.let { r ->
+                        overviewCamera(r.points).let {
+                            it.copy(
+                                zoom =
+                                    it.zoom - OVERVIEW_ZOOM_OUT,
+                            )
+                        }
+                    }
+                        ?: MapCamera(
+                            target = update.snapped,
+                            zoom = if (nav.onMotorway) 15.5 else 16.8,
+                            bearing = update.bearing,
+                            tilt = 45.0,
+                            follow = follow,
+                        ),
                 routePoints = live.route?.points.orEmpty(),
+                overview =
+                    if (overviewOpen) {
+                        RouteOverview.of(
+                            live.route
+                                ?.destination
+                                ?.name
+                                .orEmpty(),
+                            nav.eta,
+                            live.ahead,
+                        )
+                    } else {
+                        null
+                    },
             ),
         actions =
             NavigationActions(
@@ -185,6 +240,8 @@ fun LiveNavigationRoute(
                     )
                 },
                 onLocate = { follow = true },
+                onEta = { overviewOpen = true },
+                onCloseOverview = { overviewOpen = false },
                 onMapMoved = { follow = false },
                 onOpenMenu = onOpenMenu,
                 onStop = onStop,
