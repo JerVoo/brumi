@@ -14,6 +14,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import com.ritmo.core.data.network.ServiceException
 import com.ritmo.core.data.routing.Router
+import com.ritmo.core.data.routing.SpeedLimits
 import com.ritmo.core.data.settings.SettingsRepository
 import com.ritmo.core.data.settings.routeOptions
 import com.ritmo.core.map.MapCamera
@@ -73,6 +74,7 @@ class LiveNavigationViewModel
         savedState: SavedStateHandle,
         private val trip: TripRepository,
         private val router: Router,
+        private val speedLimits: SpeedLimits,
         private val location: LocationSource,
         private val speaker: VoiceSpeaker,
         private val foreground: TripForeground,
@@ -99,6 +101,15 @@ class LiveNavigationViewModel
             job?.cancel()
             val engine = NavigationEngine(route)
             val voice = VoiceGuide(route)
+            viewModelScope.launch {
+                // Without limits the trip simply shows no speed sign.
+                engine.speedProfile =
+                    try {
+                        speedLimits.along(route)
+                    } catch (_: ServiceException) {
+                        null
+                    }
+            }
             _state.update { it.copy(route = route) }
             job =
                 viewModelScope.launch {

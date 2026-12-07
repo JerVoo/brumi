@@ -7,6 +7,7 @@ import com.ritmo.core.model.Maneuver
 import com.ritmo.core.model.Route
 import com.ritmo.core.model.RouteManeuver
 import com.ritmo.core.model.SpeedInfo
+import com.ritmo.core.model.SpeedProfile
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import kotlin.math.cos
@@ -56,6 +57,10 @@ class NavigationEngine(
     private var segment = 0
     private var offRouteCount = 0
 
+    /** Speed limits along the route; arrives a moment after the route itself, until then no sign is shown. */
+    @Volatile
+    var speedProfile: SpeedProfile? = null
+
     fun update(fix: LocationFix): NavigationUpdate {
         val snap = snap(fix.point)
         segment = snap.segment
@@ -86,7 +91,11 @@ class NavigationEngine(
                         exitNumber = next.exitNumber,
                     ),
                 lanes = emptyList(),
-                speed = SpeedInfo(limitKmh = null, currentKmh = (fix.speedMps * 3.6).roundToInt()),
+                speed =
+                    SpeedInfo(
+                        limitKmh = speedProfile?.limitAt(along),
+                        currentKmh = (fix.speedMps * 3.6).roundToInt(),
+                    ),
                 eta =
                     EtaInfo(
                         remainingMinutes = (remainingSeconds / 60).roundToInt(),
