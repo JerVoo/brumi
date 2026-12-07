@@ -290,7 +290,7 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
                             null
                         },
             ),
-            NavigationActions(),
+            NavigationActions(onAddStop = {}),
         )
     }
 

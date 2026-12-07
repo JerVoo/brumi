@@ -49,6 +49,8 @@ data class MapControlsParams(
     val onToggleSound: () -> Unit,
     val onLocate: () -> Unit,
     val onMenu: () -> Unit,
+    /** Add a stop on the way; null hides the button. */
+    val onAddStop: (() -> Unit)? = null,
 )
 
 data class SpeedSignParams(val limitKmh: Int, val size: Dp = 58.dp)
@@ -104,6 +106,7 @@ data class NavigationHudActions(
     val onMenu: () -> Unit = {},
     val onStop: () -> Unit = {},
     val onEta: () -> Unit = {},
+    val onAddStop: (() -> Unit)? = null,
     val onAcceptReroute: () -> Unit = {},
     val onDismissReroute: () -> Unit = {},
     val onUndoToast: () -> Unit = {},

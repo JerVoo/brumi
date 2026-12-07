@@ -186,6 +186,7 @@ internal fun NavigationHudParams.controlsParams() =
         onToggleSound = actions.onToggleSound,
         onLocate = actions.onLocate,
         onMenu = actions.onMenu,
+        onAddStop = actions.onAddStop,
     )
 
 internal fun NavigationHudParams.tripParams(docked: Boolean) =
@@ -403,7 +404,7 @@ internal fun EtaTexts(p: TripPanelParams, modifier: Modifier, uppercase: Boolean
     }
 }
 
-/** Column of square map buttons: report, sound, re-centre, menu. */
+/** Column of square map buttons: report, stop on the way, sound, re-centre, menu. */
 @Composable
 private fun DefaultMapControls(p: MapControlsParams, modifier: Modifier) {
     val t = RitmoTheme.current
@@ -418,6 +419,12 @@ private fun DefaultMapControls(p: MapControlsParams, modifier: Modifier) {
             ),
             Modifier,
         )
+        p.onAddStop?.let {
+            t.slots.actionButton(
+                ActionButtonParams(null, "pin_add", it, contentDescription = "Tussenstop toevoegen"),
+                Modifier,
+            )
+        }
         t.slots.actionButton(
             ActionButtonParams(
                 null,

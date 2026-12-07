@@ -244,7 +244,7 @@ Doel: de kern van de app. Turn-by-turn navigatie met de schermindeling uit het t
 - [ ] Ingeklapte instructie linksonder naast snelheid; grote instructie boven de reistijd als er een actie nodig is (afslag, afrit). Tikken op de compacte instructie klapt hem uit.
 - [x] Rijstrookbegeleiding uit de `turn:lanes`-gegevens van Valhalla: alleen tonen als er een actie nodig is. Telefoon: naast de snelheid. Auto (fase 9): eigen blok onderin het midden.
 - [x] Reistijdkaart: resterende minuten, afstand, aankomsttijd; tik opent het route-overzicht.
-- [ ] Knoppen rechts: Melden, Tussenstop, Geluid, Menu. Stoppen zit in het menu.
+- [x] Knoppen rechts: Melden, Tussenstop, Geluid, Menu. Stoppen zit in het menu.
 - [x] Korte meldingen (toasts) klein en onderin, zoals “Route naar Werk gestart”.
 - [x] Aankomstscherm: adres, aankomsttijd, afstand, rijtijd, aantal meldingen onderweg, parkeersuggestie in de buurt, beoordeling met sterren, knoppen Klaar en Waarheen nu? Beeld bovenaan volgens het besluit over straatbeelden (zie juridisch).
 - [x] Navigatie stoppen en hervatten.
@@ -558,3 +558,4 @@ Uitgaande van één ervaren Android-ontwikkelaar voltijds plus een backend-ontwi
   - Getest met de Car App testing library (Robolectric, 6 tests: startscherm, navigatie, rijstroken, meldraster Duitsland, zoeken, stoppen elders). **Nog niet getest in de Desktop Head Unit**: de DHU staat klaar in de SDK, maar Android Auto op de emulator is een stub; daarvoor moet op de emulator met een Google-account de echte Android Auto uit de Play Store komen (of een echte telefoon). Echte auto's volgen na de interne test.
 - Tegelbron, lettertypen, routering en zoeken instelbaar via `/v1/config` van de Ritmo-server: de app haalt de adressen op de achtergrond op en gebruikt ze vanaf de volgende start (alleen https; zonder server blijven de ingebouwde adressen). De server geeft nu `tilesUrl` en `glyphsUrl` in plaats van een stijl-URL, omdat de app de kaartstijl per thema zelf bouwt (`TILES_URL`, `GLYPHS_URL`).
 - Routekeuze toont per alternatief het aantal flitsers (niet waar ze niet getoond mogen worden) en werkvakken, zodra de Ritmo-server antwoordt. Afwijking: de alternatieven zijn snelste, kortste en zonder snelweg; "zuinigste" kan Valhalla niet zonder eigen kostenmodel.
+- Knop Tussenstop (pin met plus) in de kaartknoppen rechts tijdens navigatie; opent zoeken in tussenstopmodus. Thema's met eigen knoppen (stijlslots) houden de tussenstop in het menu. Afwijking: de Stop-knop blijft ook op de reistijdkaart staan, zoals in de ontwerpen.
