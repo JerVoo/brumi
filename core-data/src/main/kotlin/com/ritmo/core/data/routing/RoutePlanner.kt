@@ -16,8 +16,9 @@ data class RouteChoice(
 )
 
 /**
- * Plans the choices for the route preview: the fastest route, the router's alternatives and, when the
- * driver does not already avoid them, a route without motorways. At most [MAX_CHOICES], no near-duplicates.
+ * Plans the choices for the route preview: the fastest route, a route without motorways (when the driver
+ * does not already avoid them), the shortest route (least distance, usually the most economical) and the
+ * router's alternatives. At most [MAX_CHOICES], no near-duplicates.
  */
 class RoutePlanner
     @Inject
@@ -43,7 +44,15 @@ class RoutePlanner
                             }
                         }
                     }
-                combine(main.await(), noMotorway?.await())
+                val shortest =
+                    async {
+                        try {
+                            router.route(from, to, options.copy(shortest = true))
+                        } catch (_: ServiceException) {
+                            null
+                        }
+                    }
+                combine(main.await(), noMotorway?.await(), shortest.await())
             }
 
         companion object {
@@ -55,12 +64,16 @@ class RoutePlanner
             fun combine(
                 routes: List<Route>,
                 noMotorway: Route?,
+                shortest: Route? = null,
             ): List<RouteChoice> {
                 val result = mutableListOf(RouteChoice("Snelste", routes.first()))
 
                 fun isNew(r: Route) =
                     result.none { abs(it.route.lengthMeters - r.lengthMeters) <= it.route.lengthMeters * SAME_ROUTE }
                 if (noMotorway != null && isNew(noMotorway)) result += RouteChoice("Zonder snelweg", noMotorway)
+                if (shortest != null && isNew(shortest) && result.size < MAX_CHOICES) {
+                    result += RouteChoice("Kortste", shortest)
+                }
                 routes.drop(1).filter(::isNew).forEach {
                     if (result.size <
                         MAX_CHOICES

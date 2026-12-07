@@ -14,6 +14,9 @@ enum class Maneuver(val iconKey: String) {
     EXIT_RIGHT("exit_right"),
     ROUNDABOUT("roundabout"),
     ARRIVE("arrive"),
+
+    /** Reaching a stop on the way. */
+    WAYPOINT("flag"),
 }
 
 /** One instruction for the instruction banner. [thenManeuver] and [thenRoad] describe the action after it. */

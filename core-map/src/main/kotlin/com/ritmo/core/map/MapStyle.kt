@@ -21,6 +21,7 @@ data class MapSource(val tilesUrl: String, val glyphsUrl: String)
  */
 object MapStyle {
     const val ROUTE_SOURCE = "ritmo-route"
+    const val ALTERNATIVES_SOURCE = "ritmo-alternatives"
 
     fun build(m: MapPalette, source: MapSource, labelFont: String = "Noto Sans Regular"): String =
         buildJsonObject {
@@ -31,6 +32,16 @@ object MapStyle {
                 putJsonObject("omt") {
                     put("type", "vector")
                     put("url", source.tilesUrl)
+                }
+                putJsonObject(ALTERNATIVES_SOURCE) {
+                    put("type", "geojson")
+                    put(
+                        "data",
+                        buildJsonObject {
+                            put("type", "FeatureCollection")
+                            put("features", JsonArray(emptyList()))
+                        },
+                    )
                 }
                 putJsonObject(ROUTE_SOURCE) {
                     put("type", "geojson")
@@ -83,6 +94,20 @@ object MapStyle {
                             "line-width" to zoomed(13 to 0.6, 18 to 2.5),
                             "line-dasharray" to JsonArray(listOf(JsonPrimitive(3), JsonPrimitive(3))),
                             "line-opacity" to JsonPrimitive(0.8),
+                        ),
+                ),
+            )
+            add(
+                layer(
+                    "alternative-route",
+                    "line",
+                    null,
+                    source = ALTERNATIVES_SOURCE,
+                    layout = mapOf("line-cap" to JsonPrimitive("round"), "line-join" to JsonPrimitive("round")),
+                    paint =
+                        mapOf(
+                            "line-color" to c(m.routeAlternative),
+                            "line-width" to zoomed(8 to 3.0, 18 to 12.0),
                         ),
                 ),
             )
@@ -226,6 +251,12 @@ object MapStyle {
             },
         )
     }
+
+    /** GeoJSON with one line per route, for the alternatives in the route preview. */
+    fun linesGeoJson(lines: List<List<com.ritmo.core.model.GeoPoint>>): String =
+        lines.filter { it.size >= 2 }.joinToString(",", """{"type":"FeatureCollection","features":[""", "]}") {
+            routeGeoJson(it)
+        }
 
     /** GeoJSON for the route line. */
     fun routeGeoJson(points: List<com.ritmo.core.model.GeoPoint>): String =

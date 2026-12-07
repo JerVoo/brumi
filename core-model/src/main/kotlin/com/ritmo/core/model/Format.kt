@@ -31,6 +31,7 @@ object Format {
             Maneuver.EXIT_LEFT, Maneuver.EXIT_RIGHT -> "afrit"
             Maneuver.ROUNDABOUT -> "rotonde"
             Maneuver.ARRIVE -> "bestemming"
+            Maneuver.WAYPOINT -> "tussenstop"
         }
 
     /** Main line under the distance: "Afrit 16 · Houten" or "Stationsweg". */
