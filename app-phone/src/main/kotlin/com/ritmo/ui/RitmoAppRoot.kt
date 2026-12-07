@@ -158,6 +158,7 @@ fun RitmoAppRoot(themes: ThemeRegistry, appViewModel: AppViewModel = hiltViewMod
                     onOpenMenu = { nav.navigate(MenuDest(navigating = true)) },
                     onStop = { nav.popBackStack(HomeDest, inclusive = false) },
                     onArrived = { nav.navigate(ArrivalDest) { popUpTo(HomeDest) } },
+                    onAddStop = { nav.navigate(SearchDest(stop = true)) },
                 )
             }
             composable<ArrivalDest> {

@@ -644,6 +644,7 @@ fun LiveNavigationRoute(
     onOpenMenu: () -> Unit,
     onStop: () -> Unit,
     onArrived: () -> Unit,
+    onAddStop: () -> Unit,
     viewModel: LiveNavigationViewModel = hiltViewModel(),
 ) {
     val live by viewModel.state.collectAsStateWithLifecycle()
@@ -747,6 +748,7 @@ fun LiveNavigationRoute(
                 },
                 onLocate = { follow = true },
                 onEta = { overviewOpen = true },
+                onAddStop = onAddStop,
                 onCloseOverview = { overviewOpen = false },
                 onMapMoved = { follow = false },
                 onOpenMenu = onOpenMenu,
