@@ -297,20 +297,20 @@ Doel: files, werkzaamheden, incidenten en matrixborden staan op de kaart en op d
 
 **Taken: server**
 
-- [ ] Importservice die de NDW-feeds ophaalt (elke minuut voor matrixborden en actueel beeld), DATEX II parseert en de locaties koppelt aan de OSM-wegen.
-- [ ] Filedetectie: segmenten met snelheid ver onder de vrije snelheid markeren als druk of file, met lengte en vertraging.
+- [x] Importservice die de NDW-feeds ophaalt (elke minuut voor matrixborden en actueel beeld), DATEX II parseert en de locaties koppelt aan de OSM-wegen.
+- [x] Filedetectie: segmenten met snelheid ver onder de vrije snelheid markeren als druk of file, met lengte en vertraging.
 - [ ] Verkeersdata serveren als compacte vector-tegels (voor de kaartlaag) en als lijst langs een route (voor waarschuwingen en vertraging).
 - [ ] Verkeer meewegen in Valhalla (live snelheden) zodat reistijden en alternatieven kloppen.
 
 **Taken: app**
 
 - [ ] Verkeerslaag op de kaart: druk en file in themakleuren, ook op het startscherm als de verkeersknop aan staat.
-- [ ] Waarschuwingen bovenaan over de volle breedte, met thema-icoon en korte tekst (werkvak, schoolzone, file).
+- [x] Waarschuwingen bovenaan over de volle breedte, met thema-icoon en korte tekst (werkvak, schoolzone, file).
 - [ ] Matrixborden: bovenaan als digitale LED-weergave (rood kruis, pijlen, limieten) met advies eronder, en op de kaart op de plek van de portaal boven de weg.
 - [ ] Tooltips op de kaart voor naderende situaties (slot `ReportTooltip`), met lijntje naar het punt op de weg.
-- [ ] Omleidingsadvies: als een alternatief minstens een instelbare drempel sneller is (bijv. 4 minuten), vervangt het advies de reistijdkaart op de telefoon (onderin het midden op Android Auto) met Blijven of Kies route; zonder reactie verdwijnt het na een time-out.
+- [x] Omleidingsadvies: als een alternatief minstens een instelbare drempel sneller is (bijv. 4 minuten), vervangt het advies de reistijdkaart op de telefoon (onderin het midden op Android Auto) met Blijven of Kies route; zonder reactie verdwijnt het na een time-out.
 - [ ] Trajectcontrole: balk met gemiddelde snelheid, maximum en resterende afstand zolang je in het traject rijdt.
-- [ ] Vertraging meerekenen in de aankomsttijd en die tijdens de rit bijwerken.
+- [x] Vertraging meerekenen in de aankomsttijd en die tijdens de rit bijwerken.
 
 **Oplevering:** live verkeer op kaart en route, matrixborden, trajectcontrole en omleidingsadvies.
 
@@ -327,22 +327,22 @@ Doel: gebruikers kunnen tijdens het rijden met één tik iets melden, en iederee
 
 **Taken: backend**
 
-- [ ] Datamodel in PostGIS: melding (type, subtype, locatie, rijrichting, tijd, bevestigingen, verlopen), flitspaal (type, richting, limiet, bron).
-- [ ] API: meldingen in een gebied of langs een route opvragen; melding plaatsen; bevestigen (“staat er nog”) of ontkrachten (“niet meer gezien”); intrekken binnen een korte tijd.
-- [ ] Levensduur per type (bijv. mobiele flitser 2 uur, pech 1 uur, werkvak tot einddatum) en automatisch verlopen; vaker bevestigd betekent langer zichtbaar.
-- [ ] Misbruikbescherming: anonieme apparaat-id met rate limiting, betrouwbaarheidsscore per apparaat, geen accounts nodig in v1.
-- [ ] Realtime bijwerken naar de app (server-sent events of polling elke 30–60 seconden tijdens navigatie).
-- [ ] Beheerpagina (eenvoudig) om meldingen en flitspalen te bekijken en te corrigeren.
+- [x] Datamodel in PostGIS: melding (type, subtype, locatie, rijrichting, tijd, bevestigingen, verlopen), flitspaal (type, richting, limiet, bron).
+- [x] API: meldingen in een gebied of langs een route opvragen; melding plaatsen; bevestigen (“staat er nog”) of ontkrachten (“niet meer gezien”); intrekken binnen een korte tijd.
+- [x] Levensduur per type (bijv. mobiele flitser 2 uur, pech 1 uur, werkvak tot einddatum) en automatisch verlopen; vaker bevestigd betekent langer zichtbaar.
+- [x] Misbruikbescherming: anonieme apparaat-id met rate limiting, betrouwbaarheidsscore per apparaat, geen accounts nodig in v1.
+- [x] Realtime bijwerken naar de app (server-sent events of polling elke 30–60 seconden tijdens navigatie).
+- [x] Beheerpagina (eenvoudig) om meldingen en flitspalen te bekijken en te corrigeren.
 - [ ] Monitoring en logging (bijv. Grafana en Prometheus of Uptime Kuma) voor alle services; dagelijkse back-up van de database.
 
 **Taken: app**
 
-- [ ] Meldscherm met grote gekleurde tegels in de iconen van het thema, één tik is genoeg: flitser, file, politie, ongeluk, gevaar, werk, stilstaand voertuig, slecht wegdek, weg dicht, pech.
+- [x] Meldscherm met grote gekleurde tegels in de iconen van het thema, één tik is genoeg: flitser, file, politie, ongeluk, gevaar, werk, stilstaand voertuig, slecht wegdek, weg dicht, pech.
 - [ ] Na de tik direct verzonden; daarna optioneel een subtype kiezen (bijv. flitser: mobiel, vast, trajectcontrole) met aftelbalk; scherm sluit vanzelf na 6 seconden, of na 10 seconden zonder interactie.
-- [ ] Melding ongedaan maken via de korte melding onderin.
-- [ ] Waarschuwingen tijdens de rit: tooltip op de kaart, bovenbalk bij nadering, geluid volgens instelling. In Duitsland worden flitsers en politiecontroles niet getoond en kunnen ze niet gemeld worden (landbepaling op de GPS-positie, ook direct na een grensovergang).
-- [ ] Vragen aan de bestuurder bij een melding op de route (“Staat de flitser er nog?”) met twee grote knoppen, alleen als het veilig kan (niet vlak voor een afslag).
-- [ ] Aantal meldingen onderweg tonen op het aankomstscherm.
+- [x] Melding ongedaan maken via de korte melding onderin.
+- [x] Waarschuwingen tijdens de rit: tooltip op de kaart, bovenbalk bij nadering, geluid volgens instelling. In Duitsland worden flitsers en politiecontroles niet getoond en kunnen ze niet gemeld worden (landbepaling op de GPS-positie, ook direct na een grensovergang).
+- [x] Vragen aan de bestuurder bij een melding op de route (“Staat de flitser er nog?”) met twee grote knoppen, alleen als het veilig kan (niet vlak voor een afslag).
+- [x] Aantal meldingen onderweg tonen op het aankomstscherm.
 
 **Oplevering:** werkende meldingenketen van tik tot zichtbaar bij andere gebruikers.
 
@@ -534,3 +534,12 @@ Uitgaande van één ervaren Android-ontwikkelaar voltijds plus een backend-ontwi
 - **2026-12-07** — Zoeken en plaatsen af (fase 3, behalve de eigen Photon-server): Thuis en Werk instellen en wijzigen (snelkeuze of menu), categorieën Tanken, Laden en Parkeren in de buurt, volledige geschiedenis met verwijderen per bestemming en alles wissen, spraakinvoer via de Android-spraakherkenning, lang drukken op de kaart voor een speld met adres (omgekeerd geocoderen) en de knoppen Wissen en Route. Adressen van andere apps komen binnen via `geo:`, `google.navigation:`, Google Maps-links (ook korte links) en gedeelde tekst. Menu: tol en veerboten vermijden, snelheidsmarge en waarschuwingsgeluid.
 - **2026-12-07** — Navigatie (fase 5): rijstrookpijlen uit de `turn:lanes`-gegevens van Valhalla, alleen vlak voor een afslag waar je moet kiezen; kaart zoomt in vlak voor een afslag en schuift omhoog als er onderin een groter blok staat; aankomstscherm met aankomsttijd, afstand, rijtijd, meldingen onderweg, parkeren in de buurt, sterren en de knoppen Klaar en Waarheen nu?; een gestopte rit kan vanaf het startscherm worden hervat; simulatie met instelbare snelheid en het afspelen van opgenomen GPS-sporen (GPX) voor ontwikkelaars. Beoordelingen blijven op het toestel. Afwijking: de instructie blijft bovenaan zoals in de ontwerpen (niet ingeklapt linksonder).
 - **2026-12-07** — Routes (fase 4): derde keuze "Kortste" (kleinste afstand, meestal ook het zuinigst; Valhalla kent geen echte zuinigste route), alle routes tegelijk op de kaart in de themakleuren. Tussenstop toevoegen tijdens de rit via het menu: zoeken, of tanken, laden en parkeren langs de route vooruit; de route wordt direct opnieuw berekend; stop verwijderen kan ook. Bij een onbereikbare server een duidelijke melding met Opnieuw. Afwijkingen: de knop Tussenstop zit in het menu in plaats van als losse knop rechts (zo blijven de themaknoppen ongewijzigd); flitsers en werkvakken per route volgen met fase 7 en 8.
+
+**2026-12-07 (vervolg) — backend en live verkeer, meldingen**
+- Nieuwe map `server/`: Ktor-server (aparte Gradle-build) met PostgreSQL/PostGIS (Flyway-migratie), Dockerfile en docker-compose. 37 tests, waarvan 12 tegen echte PostGIS via Testcontainers; CI heeft een eigen serverjob.
+- Meldingen-API: plaatsen, bevestigen/ontkennen, intrekken binnen 5 min, per gebied en langs een route. Levensduur per type, bevestiging verlengt, wegstemmen haalt weg. Rate limit 10/uur en vertrouwensscore per toestel; toestel-id alleen als HMAC-hash, verdwijnt een dag na het verlopen. Duitsland: handhaving geweigerd en nooit verstuurd.
+- NDW-import elke minuut (actueel beeld: ~720 situaties; matrixborden: 18.293 borden met positie uit het shapebestand; snelheden van ~4.900 meetpunten) en dagelijks de tabellen. Files uit meetlussen (onder 70 km/u druk, onder 35 km/u file) met vertraging. Beheerpagina op `/admin`.
+- App: client voor de server (debug: `http://10.0.2.2:8080`; release alleen met `RITMO_SERVER_URL`, anders staan melden en verkeer uit). `RoadAhead` bepaalt per positie waarschuwing, matrixbord met advies, vraag "nog aanwezig?" en vertraging; de vertraging zit in de aankomsttijd. Verkeerslaag tijdens navigatie in themakleuren. Omleidingsadvies als een alternatief met eigen live vertraging minstens 3 minuten scheelt. Melding wordt direct verstuurd, ongedaan maken trekt hem in op de server. De vraag komt niet binnen 500 m voor een afslag.
+- Op de emulator getest met de lokale server: waarschuwing "Flitser · Mobiel over 1,8 km", vraag na passeren, "Staat er nog" komt aan (bevestigingen 1), melden en ongedaan maken in de database gecontroleerd.
+- Afwijking: verkeer gaat als GeoJSON en lijst langs de route, nog niet als vectortegels; NDW-locaties zijn WGS84-lijnen en worden direct op de route geprojecteerd in plaats van eerst aan OSM-wegen gekoppeld. Valhalla rekent nog niet met live snelheden; het omleidingsadvies telt daarom per alternatief de live vertraging op.
+

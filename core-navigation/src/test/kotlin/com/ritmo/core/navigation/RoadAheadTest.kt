@@ -1,0 +1,81 @@
+package com.ritmo.core.navigation
+
+import com.ritmo.core.model.GeoPoint
+import com.ritmo.core.model.JamStretch
+import com.ritmo.core.model.MatrixAspect
+import com.ritmo.core.model.MatrixPortal
+import com.ritmo.core.model.ReportType
+import com.ritmo.core.model.RoadReport
+import com.ritmo.core.model.RouteReport
+import com.ritmo.core.model.TrafficAlong
+import com.ritmo.core.model.TrafficEvent
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class RoadAheadTest {
+    private val nl = GeoPoint(52.09, 5.12)
+    private val de = GeoPoint(51.22, 6.77)
+
+    private fun report(id: String, type: ReportType, along: Double, at: GeoPoint = nl, source: String = "user") =
+        RouteReport(RoadReport(id, type, null, at, 90.0, source = source), along)
+
+    private val ahead =
+        RoadAhead { it.lon > 6.0 }.apply {
+            reports =
+                listOf(
+                    report("cam", ReportType.SPEED_CAMERA, 1_500.0),
+                    report("de-cam", ReportType.SPEED_CAMERA, 900.0, at = de),
+                    report("jam", ReportType.TRAFFIC_JAM, 3_000.0),
+                )
+            traffic =
+                TrafficAlong(
+                    events = listOf(TrafficEvent("w", ReportType.ROADWORK, "Werk in uitvoering", 2_600.0, 400.0, nl)),
+                    portals =
+                        listOf(
+                            MatrixPortal(
+                                2_200.0,
+                                nl,
+                                "A12",
+                                listOf(MatrixAspect.SpeedLimit(70), MatrixAspect.MoveLeft, MatrixAspect.LaneClosed),
+                            ),
+                        ),
+                    jams = listOf(JamStretch(5_000.0, 7_000.0, 20, jam = true, delaySeconds = 300)),
+                )
+        }
+
+    @Test
+    fun `nearest hazard within reach, never enforcement in germany`() {
+        val s = ahead.at(0.0, onMotorway = true, askConfirmation = true)
+        assertEquals("cam", s.hazardId)
+        assertEquals(1_500, s.hazard!!.distanceMeters)
+        assertNull(ahead.at(0.0, onMotorway = false, askConfirmation = true).hazard)
+        assertEquals("w", ahead.at(1_600.0, onMotorway = true, askConfirmation = true).hazardId)
+    }
+
+    @Test
+    fun `matrix board shown before the gantry with advice`() {
+        assertNull(ahead.at(500.0, true, true).matrixBoard)
+        val board = ahead.at(1_100.0, true, true).matrixBoard!!
+        assertEquals(3, board.aspects.size)
+        assertEquals("Rechterrijstrook dicht · voeg links in · max 70", board.advice)
+        assertNull(ahead.at(2_300.0, true, true).matrixBoard)
+    }
+
+    @Test
+    fun `asks about a passed driver report once`() {
+        assertEquals("cam", ahead.at(1_600.0, true, true).question?.id)
+        assertNull(ahead.at(1_600.0, true, askConfirmation = false).question)
+        ahead.answered += "cam"
+        assertNull(ahead.at(1_600.0, true, true).question)
+        ahead.own += "jam"
+        assertNull(ahead.at(3_100.0, true, true).question)
+    }
+
+    @Test
+    fun `delay counts only the jam still ahead`() {
+        assertEquals(5, ahead.at(0.0, true, true).delayMinutes)
+        assertEquals(3, ahead.at(5_800.0, true, true).delayMinutes)
+        assertEquals(0, ahead.at(7_100.0, true, true).delayMinutes)
+    }
+}

@@ -78,4 +78,8 @@ data class RerouteOffer(val savedMinutes: Int, val reason: String, val viaRoad: 
 /** A situation ahead on the map: shown as a tooltip pointing at the road. */
 data class Hazard(val type: ReportType, val label: String, val distanceMeters: Int)
 
-data class ToastMessage(val text: String, val undoLabel: String? = null)
+/**
+ * A short message at the bottom of the screen. [undoLabel] is its main action ("Ongedaan maken",
+ * "Staat er nog"); [secondaryLabel] an optional second one ("Weg").
+ */
+data class ToastMessage(val text: String, val undoLabel: String? = null, val secondaryLabel: String? = null)

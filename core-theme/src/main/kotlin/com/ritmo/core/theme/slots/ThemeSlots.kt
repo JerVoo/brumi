@@ -57,7 +57,11 @@ data class MatrixBoardParams(val board: MatrixBoardInfo)
 
 data class RerouteAdviceParams(val offer: RerouteOffer, val onAccept: () -> Unit, val onDismiss: () -> Unit)
 
-data class ToastParams(val message: ToastMessage, val onUndo: (() -> Unit)? = null)
+data class ToastParams(
+    val message: ToastMessage,
+    val onUndo: (() -> Unit)? = null,
+    val onSecondary: (() -> Unit)? = null,
+)
 
 enum class ButtonEmphasis { Primary, Secondary, Danger }
 
@@ -96,6 +100,7 @@ data class NavigationHudActions(
     val onAcceptReroute: () -> Unit = {},
     val onDismissReroute: () -> Unit = {},
     val onUndoToast: () -> Unit = {},
+    val onToastSecondary: () -> Unit = {},
 )
 
 /**

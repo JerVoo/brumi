@@ -152,7 +152,12 @@ internal fun ColumnScope.HudWarnings(p: NavigationHudParams) {
 internal fun HudBottomItems(p: NavigationHudParams, modifier: Modifier) {
     val t = RitmoTheme.current
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        p.toast?.let { t.slots.toast(ToastParams(it, onUndo = p.actions.onUndoToast), Modifier.widthIn(max = 420.dp)) }
+        p.toast?.let {
+            t.slots.toast(
+                ToastParams(it, onUndo = p.actions.onUndoToast, onSecondary = p.actions.onToastSecondary),
+                Modifier.widthIn(max = 420.dp),
+            )
+        }
         p.reroute?.let {
             t.slots.rerouteAdvice(
                 RerouteAdviceParams(it, p.actions.onAcceptReroute, p.actions.onDismissReroute),
@@ -534,6 +539,20 @@ private fun DefaultToast(p: ToastParams, modifier: Modifier) {
             color = t.colors.onPanel,
             modifier = Modifier.weight(1f, fill = false),
         )
+        val secondary = p.message.secondaryLabel
+        if (secondary != null && p.onSecondary != null) {
+            Text(
+                t.typography.transform(secondary),
+                style = t.typography.label.copy(textDecoration = TextDecoration.Underline),
+                color = t.colors.onPanel,
+                modifier =
+                    Modifier
+                        .clickable(
+                            role = Role.Button,
+                            onClick = p.onSecondary,
+                        ).padding(start = 12.dp, top = 12.dp, bottom = 12.dp),
+            )
+        }
         val undo = p.message.undoLabel
         if (undo != null && p.onUndo != null) {
             Text(

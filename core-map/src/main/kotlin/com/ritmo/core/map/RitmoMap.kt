@@ -81,6 +81,8 @@ fun ThemedMap(
     pin: GeoPoint? = null,
     /** Other routes to choose from, drawn under the route in the theme's alternative colour. */
     alternatives: List<List<GeoPoint>> = emptyList(),
+    /** Live traffic as GeoJSON (lines and points with a "level"), drawn when [showTraffic] is on. */
+    traffic: String? = null,
 ) {
     val source = LocalMapSource.current
     if (source == null || camera == null) {
@@ -99,7 +101,19 @@ fun ThemedMap(
             if (pin != null) PinMarker(Modifier.align(Alignment.Center))
         }
     } else {
-        RitmoMap(modifier, source, camera, route, anchor, showVehicle, onUserMovedMap, onLongPress, pin, alternatives)
+        RitmoMap(
+            modifier,
+            source,
+            camera,
+            route,
+            anchor,
+            showVehicle,
+            onUserMovedMap,
+            onLongPress,
+            pin,
+            alternatives,
+            traffic.takeIf { showTraffic },
+        )
     }
 }
 
@@ -126,6 +140,7 @@ private fun RitmoMap(
     onLongPress: ((GeoPoint) -> Unit)?,
     pin: GeoPoint?,
     alternatives: List<List<GeoPoint>>,
+    traffic: String?,
 ) {
     val theme = RitmoTheme.current
     val context = LocalContext.current
@@ -191,6 +206,11 @@ private fun RitmoMap(
         )
     }
 
+    LaunchedEffect(style, traffic) {
+        style?.getSourceAs<GeoJsonSource>(MapStyle.TRAFFIC_SOURCE)?.setGeoJson(
+            traffic ?: MapStyle.linesGeoJson(emptyList()),
+        )
+    }
     LaunchedEffect(style, alternatives) {
         style?.getSourceAs<GeoJsonSource>(MapStyle.ALTERNATIVES_SOURCE)?.setGeoJson(MapStyle.linesGeoJson(alternatives))
     }

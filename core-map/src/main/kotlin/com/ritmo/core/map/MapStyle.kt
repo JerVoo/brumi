@@ -22,6 +22,7 @@ data class MapSource(val tilesUrl: String, val glyphsUrl: String)
 object MapStyle {
     const val ROUTE_SOURCE = "ritmo-route"
     const val ALTERNATIVES_SOURCE = "ritmo-alternatives"
+    const val TRAFFIC_SOURCE = "ritmo-traffic"
 
     fun build(m: MapPalette, source: MapSource, labelFont: String = "Noto Sans Regular"): String =
         buildJsonObject {
@@ -34,6 +35,16 @@ object MapStyle {
                     put("url", source.tilesUrl)
                 }
                 putJsonObject(ALTERNATIVES_SOURCE) {
+                    put("type", "geojson")
+                    put(
+                        "data",
+                        buildJsonObject {
+                            put("type", "FeatureCollection")
+                            put("features", JsonArray(emptyList()))
+                        },
+                    )
+                }
+                putJsonObject(TRAFFIC_SOURCE) {
                     put("type", "geojson")
                     put(
                         "data",
@@ -129,6 +140,62 @@ object MapStyle {
                     source = ROUTE_SOURCE,
                     layout = mapOf("line-cap" to JsonPrimitive("round"), "line-join" to JsonPrimitive("round")),
                     paint = mapOf("line-color" to c(m.route), "line-width" to zoomed(8 to 4.0, 18 to 16.0)),
+                ),
+            )
+            // Live traffic on top of the route: jams and busy stretches in the theme's colours, closures and
+            // roadworks dashed in the hazard colour.
+            val level =
+                buildJsonArray {
+                    add(JsonPrimitive("get"))
+                    add(JsonPrimitive("level"))
+                }
+            val byLevel =
+                buildJsonArray {
+                    add(JsonPrimitive("match"))
+                    add(level)
+                    add(JsonPrimitive("file"))
+                    add(c(m.jam))
+                    add(JsonPrimitive("druk"))
+                    add(c(m.busy))
+                    add(c(m.hazard))
+                }
+
+            fun geometry(type: String) =
+                buildJsonArray {
+                    add(JsonPrimitive("=="))
+                    add(JsonPrimitive("\$type"))
+                    add(JsonPrimitive(type))
+                }
+            add(
+                layer(
+                    "traffic-lines",
+                    "line",
+                    null,
+                    source = TRAFFIC_SOURCE,
+                    filter = geometry("LineString"),
+                    layout = mapOf("line-cap" to JsonPrimitive("butt"), "line-join" to JsonPrimitive("round")),
+                    paint =
+                        mapOf(
+                            "line-color" to byLevel,
+                            "line-width" to zoomed(8 to 2.5, 18 to 9.0),
+                            "line-dasharray" to JsonArray(listOf(JsonPrimitive(2), JsonPrimitive(1))),
+                        ),
+                ),
+            )
+            add(
+                layer(
+                    "traffic-points",
+                    "circle",
+                    null,
+                    source = TRAFFIC_SOURCE,
+                    filter = geometry("Point"),
+                    paint =
+                        mapOf(
+                            "circle-color" to byLevel,
+                            "circle-radius" to zoomed(8 to 2.5, 18 to 9.0),
+                            "circle-stroke-color" to c(m.land),
+                            "circle-stroke-width" to JsonPrimitive(1),
+                        ),
                 ),
             )
             add(

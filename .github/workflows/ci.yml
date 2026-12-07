@@ -48,3 +48,28 @@ jobs:
           name: ritmo-debug-apk
           path: app-phone/build/outputs/apk/debug/*.apk
           retention-days: 14
+
+  server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      # Includes the PostGIS tests (Testcontainers; Docker is available on the runner).
+      - name: Server tests and distribution
+        run: ./gradlew --stacktrace -p server test installDist
+
+      - name: Upload server test reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: server-reports
+          path: server/build/reports/
+          retention-days: 7

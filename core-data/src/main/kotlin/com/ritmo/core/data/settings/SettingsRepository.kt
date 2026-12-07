@@ -11,7 +11,9 @@ import com.ritmo.core.model.DayNightMode
 import com.ritmo.core.model.GeoPoint
 import com.ritmo.core.model.Place
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -68,6 +70,17 @@ class SettingsRepository
                 )
             }
 
+        /**
+         * A random id for this installation, only sent to the Ritmo server with reports and votes (for rate limits
+         * and the trust score). It says nothing about the person and is reset by clearing the app data.
+         */
+        suspend fun deviceId(): String {
+            store.data.first()[DEVICE_ID]?.let { return it }
+            val id = UUID.randomUUID().toString()
+            store.edit { if (it[DEVICE_ID] == null) it[DEVICE_ID] = id }
+            return store.data.first()[DEVICE_ID] ?: id
+        }
+
         suspend fun setTheme(id: String) {
             store.edit { it[THEME_ID] = id }
         }
@@ -122,6 +135,7 @@ class SettingsRepository
         }
 
         private companion object {
+            val DEVICE_ID = stringPreferencesKey("device_id")
             val HOME = stringPreferencesKey("home")
             val WORK = stringPreferencesKey("work")
             val SPEED_MARGIN = intPreferencesKey("speed_margin_kmh")

@@ -1,3 +1,3 @@
 # :data-reports
 
-Placeholder module. User reports and speed cameras arrive in phase 8 (see docs/ontwikkelplan.md).
+Leeg. De clients voor meldingen en verkeer staan in `core-data` (`com.ritmo.core.data.road`), de server in `server/`.
