@@ -1,14 +1,41 @@
 package com.ritmo.screenshots
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.ritmo.core.data.history.RecentDestination
+import com.ritmo.core.data.search.PlaceCategory
 import com.ritmo.core.model.DayNightMode
+import com.ritmo.core.model.GeoPoint
+import com.ritmo.core.model.Hazard
+import com.ritmo.core.model.MatrixAspect
+import com.ritmo.core.model.MatrixBoardInfo
+import com.ritmo.core.model.Place
+import com.ritmo.core.model.ReportType
 import com.ritmo.core.model.ToastMessage
 import com.ritmo.core.navigation.DemoNavigation
 import com.ritmo.core.theme.RitmoTheme
 import com.ritmo.core.theme.ThemeRegistry
+import com.ritmo.core.theme.slots.MapMarkerParams
+import com.ritmo.core.theme.slots.MatrixBoardParams
+import com.ritmo.core.theme.slots.ReportTooltipParams
+import com.ritmo.core.theme.slots.SpeedSignParams
+import com.ritmo.trip.TripSummary
+import com.ritmo.ui.ChosenLocation
+import com.ritmo.ui.arrival.ArrivalActions
+import com.ritmo.ui.arrival.ArrivalScreen
+import com.ritmo.ui.arrival.ArrivalState
+import com.ritmo.ui.history.HistoryActions
+import com.ritmo.ui.history.HistoryScreen
 import com.ritmo.ui.home.HomeActions
 import com.ritmo.ui.home.HomeScreen
 import com.ritmo.ui.home.HomeUiState
@@ -19,8 +46,12 @@ import com.ritmo.ui.navigation.NavigationActions
 import com.ritmo.ui.navigation.NavigationScreen
 import com.ritmo.ui.navigation.NavigationScreenState
 import com.ritmo.ui.navigation.OverviewRow
+import com.ritmo.ui.navigation.ReportDone
 import com.ritmo.ui.navigation.RouteOverview
 import com.ritmo.ui.onboarding.OnboardingScreen
+import com.ritmo.ui.search.SearchMode
+import com.ritmo.ui.search.SearchScreen
+import com.ritmo.ui.search.SearchUiState
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
@@ -51,6 +82,35 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
         }
     }
 
+    /** What the map draws at a place: the nearest report with its tooltip, another report and a gantry. */
+    @Test
+    fun mapMarks() =
+        shoot("kaart-markeringen") {
+            val t = RitmoTheme.current
+            val jam = Hazard(ReportType.STOPPED_VEHICLE, "Stilstaand voertuig", 450)
+            Column(
+                Modifier.fillMaxSize().background(t.map.land).padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(24.dp),
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    t.slots.reportTooltip(ReportTooltipParams(jam), Modifier)
+                    t.slots.mapMarker(MapMarkerParams(jam), Modifier)
+                }
+                t.slots.mapMarker(MapMarkerParams(Hazard(ReportType.SPEED_CAMERA, "Flitser", 1_200)), Modifier)
+                t.slots.speedSign(SpeedSignParams(80, size = 30.dp), Modifier)
+                t.slots.matrixBoard(
+                    MatrixBoardParams(
+                        MatrixBoardInfo(
+                            listOf(MatrixAspect.SpeedLimit(70), MatrixAspect.MoveLeft, MatrixAspect.LaneClosed),
+                            null,
+                        ),
+                    ),
+                    Modifier.scale(0.55f),
+                )
+            }
+        }
+
     @Test
     fun onboarding() = shoot("onboarding") { OnboardingScreen(onAllow = {}, onLater = {}) }
 
@@ -70,10 +130,101 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
         }
 
     @Test
+    fun homeChosenLocation() =
+        shoot("start-gekozen-locatie") {
+            val point = GeoPoint(52.0907, 5.1214)
+            HomeScreen(
+                HomeUiState(
+                    recent = SAMPLE_RECENT,
+                    showTraffic = false,
+                    chosen = ChosenLocation(point, Place("Domplein 9", "3512 JC Utrecht, Nederland", point)),
+                ),
+                HomeActions(),
+            )
+        }
+
+    @Test
+    fun homeResume() =
+        shoot("start-hervatten") {
+            HomeScreen(
+                HomeUiState(
+                    recent = SAMPLE_RECENT,
+                    showTraffic = false,
+                    resume = Place("Werk", "Stationsweg 12, Houten", GeoPoint(52.03, 5.17)),
+                ),
+                HomeActions(),
+            )
+        }
+
+    @Test
+    fun arrival() =
+        shoot("aankomst") {
+            ArrivalScreen(
+                ArrivalState(
+                    summary =
+                        TripSummary(
+                            destination = Place("Werk", "Stationsweg 12, 3991 AB Houten", GeoPoint(52.03, 5.17)),
+                            arrivalTime = "08:42",
+                            drivenMeters = 21_400,
+                            drivingMinutes = 19,
+                            reportsMade = 2,
+                        ),
+                    parking =
+                        listOf(
+                            Place("P+R Houten", "Stationsplein, Houten", GeoPoint(52.032, 5.168)),
+                            Place("Parkeergarage Het Rond", "Het Rond, Houten", GeoPoint(52.028, 5.17)),
+                        ),
+                    rating = 4,
+                ),
+                ArrivalActions(),
+            )
+        }
+
+    @Test
+    fun history() =
+        shoot("geschiedenis") {
+            HistoryScreen(SAMPLE_RECENT, HistoryActions())
+        }
+
+    @Test
+    fun searchCategory() =
+        shoot("zoeken-tanken") {
+            val origin = GeoPoint(52.09, 5.12)
+            SearchScreen(
+                query = "",
+                state =
+                    SearchUiState(
+                        results =
+                            listOf(
+                                Place("Esso", "Briljantlaan 15, 3523 CD Utrecht", GeoPoint(52.075, 5.13)),
+                                Place("Shell Waterlinieweg", "Waterlinieweg, Utrecht", GeoPoint(52.087, 5.15)),
+                                Place("Tango", "Europalaan 2, Utrecht", GeoPoint(52.07, 5.11)),
+                            ),
+                        origin = origin,
+                    ),
+                onQuery = {},
+                onBack = {},
+                onPick = {},
+                mode = SearchMode(category = PlaceCategory.FUEL),
+            )
+        }
+
+    @Test
     fun navigationCity() = shoot("navigatie-stad") { Navigation(4) }
 
     @Test
     fun navigationMatrix() = shoot("navigatie-matrixbord") { Navigation(1) }
+
+    @Test
+    fun reportDone() =
+        shoot("melden-subtype") { Navigation(0, reportDone = ReportDone(ReportType.SPEED_CAMERA, "x", "Mobiel")) }
+
+    @Test
+    fun navigationSection() = shoot("navigatie-trajectcontrole") { Navigation(5) }
+
+    @Test
+    fun navigationQuestion() =
+        shoot("navigatie-vraag") { Navigation(4, toast = ToastMessage("Flitser nog aanwezig?", "Staat er nog", "Weg")) }
 
     @Test
     fun navigationHazardReroute() = shoot("navigatie-flitser-omleiding") { Navigation(2) }
@@ -103,6 +254,7 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
                     avoidMotorways = false,
                     askReportConfirmation = true,
                     navigating = true,
+                    home = Place("Thuis", "Biltstraat 120, Utrecht", GeoPoint(52.093, 5.135)),
                 ),
                 MenuActions(),
             )
@@ -114,6 +266,8 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
         reportOpen: Boolean = false,
         overview: RouteOverview? = null,
         germany: Boolean = false,
+        toast: ToastMessage? = null,
+        reportDone: ReportDone? = null,
     ) {
         NavigationScreen(
             NavigationScreenState(
@@ -123,7 +277,18 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
                 reportOpen = reportOpen,
                 overview = overview,
                 enforcementRestricted = germany,
-                toast = if (step == 0 && !reportOpen) ToastMessage("Route naar Werk gestart") else null,
+                reportDone = reportDone,
+                autoClose = false,
+                toast =
+                    toast
+                        ?: if (step == 0 &&
+                            !reportOpen &&
+                            reportDone == null
+                        ) {
+                            ToastMessage("Route naar Werk gestart")
+                        } else {
+                            null
+                        },
             ),
             NavigationActions(),
         )

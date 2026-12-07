@@ -28,6 +28,7 @@ import com.ritmo.core.map.MapCamera
 import com.ritmo.core.map.PlaceholderScene
 import com.ritmo.core.map.ThemedMap
 import com.ritmo.core.model.GeoPoint
+import com.ritmo.core.model.MapMark
 import com.ritmo.core.model.ReportType
 import com.ritmo.core.model.ToastMessage
 import com.ritmo.core.navigation.DemoNavigation
@@ -54,6 +55,14 @@ data class NavigationScreenState(
     val enforcementRestricted: Boolean = false,
     /** Open route overview (from tapping the arrival time), or null. */
     val overview: RouteOverview? = null,
+    /** Live traffic around the car as GeoJSON for the map layer. */
+    val trafficGeoJson: String? = null,
+    /** Just reported: the sheet shows subtypes, undo and a countdown. */
+    val reportDone: ReportDone? = null,
+    /** Reports and gantries ahead, drawn on the map at their place. */
+    val mapMarks: List<MapMark> = emptyList(),
+    /** The report sheet closes by itself; off in screenshot tests. */
+    val autoClose: Boolean = true,
 )
 
 data class NavigationActions(
@@ -70,6 +79,8 @@ data class NavigationActions(
     val onAcceptReroute: () -> Unit = {},
     val onDismissReroute: () -> Unit = {},
     val onUndoToast: () -> Unit = {},
+    val onToastSecondary: () -> Unit = {},
+    val reportDone: ReportDoneActions = ReportDoneActions(),
     val onNextDemoStep: () -> Unit = {},
 )
 
@@ -154,6 +165,8 @@ fun NavigationScreen(state: NavigationScreenState, actions: NavigationActions) {
                 when {
                     state.overview != null -> MapAnchor(0.5f, 0.3f)
                     landscape -> MapAnchor(0.66f, 0.8f)
+                    // A bigger block at the bottom (lanes, reroute advice, a message): move the car up so it stays visible.
+                    nav.lanes.isNotEmpty() || nav.reroute != null || state.toast != null -> MapAnchor(0.5f, 0.6f)
                     else -> MapAnchor()
                 },
             showVehicle = state.overview == null,
@@ -162,6 +175,8 @@ fun NavigationScreen(state: NavigationScreenState, actions: NavigationActions) {
             placeholderRoute = true,
             showTraffic = state.showTraffic,
             hazard = hazard,
+            traffic = state.trafficGeoJson,
+            marks = state.mapMarks,
         )
         t.slots.navigationHud(
             NavigationHudParams(
@@ -172,6 +187,7 @@ fun NavigationScreen(state: NavigationScreenState, actions: NavigationActions) {
                 progress = nav.progress,
                 lanes = nav.lanes,
                 matrixBoard = nav.matrixBoard,
+                sectionCheck = nav.sectionCheck,
                 reroute = nav.reroute,
                 toast = state.toast,
                 spokenInstructions = state.spokenInstructions,
@@ -187,6 +203,7 @@ fun NavigationScreen(state: NavigationScreenState, actions: NavigationActions) {
                         onAcceptReroute = actions.onAcceptReroute,
                         onDismissReroute = actions.onDismissReroute,
                         onUndoToast = actions.onUndoToast,
+                        onToastSecondary = actions.onToastSecondary,
                     ),
                 debugContent =
                     if (state.showDemoControls) {
@@ -198,12 +215,15 @@ fun NavigationScreen(state: NavigationScreenState, actions: NavigationActions) {
             Modifier.fillMaxSize(),
         )
 
-        if (state.reportOpen) {
+        if (state.reportOpen || state.reportDone != null) {
             Box(Modifier.fillMaxSize().background(t.colors.scrim).clickable(onClick = actions.onCloseReport))
             ReportSheet(
                 types = ReportType.reportable.filterNot { state.enforcementRestricted && it.isEnforcement },
                 onReport = actions.onReportType,
                 onClose = actions.onCloseReport,
+                done = state.reportDone,
+                doneActions = actions.reportDone,
+                autoClose = state.autoClose,
                 modifier =
                     Modifier
                         .align(Alignment.BottomCenter)

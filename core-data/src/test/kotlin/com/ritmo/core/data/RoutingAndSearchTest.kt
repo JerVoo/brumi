@@ -31,6 +31,37 @@ class RoutingAndSearchTest {
     fun stop() = server.close()
 
     @Test
+    fun `lanes are read from the osrm output`() {
+        val json =
+            kotlinx.serialization.json.Json.parseToJsonElement(
+                """
+                {"routes":[{"legs":[{"steps":[{"intersections":[
+                  {"location":[5.11,52.08]},
+                  {"location":[5.12,52.09],"lanes":[
+                    {"indications":["left"],"valid":false,"active":false},
+                    {"indications":["straight","right"],"valid_indication":"right","valid":true,"active":true}]}
+                ]}]}]}]}
+                """,
+            )
+        val points =
+            com.ritmo.core.data.routing.ValhallaLanes
+                .parse(json as kotlinx.serialization.json.JsonObject)
+        assertEquals(1, points.size)
+        assertEquals(GeoPoint(52.09, 5.12), points[0].point)
+        assertEquals(
+            listOf(
+                com.ritmo.core.model
+                    .Lane(listOf(com.ritmo.core.model.LaneDirection.LEFT), false),
+                com.ritmo.core.model.Lane(
+                    listOf(com.ritmo.core.model.LaneDirection.THROUGH, com.ritmo.core.model.LaneDirection.RIGHT),
+                    true,
+                ),
+            ),
+            points[0].lanes,
+        )
+    }
+
+    @Test
     fun `polyline with precision 6 decodes`() {
         // Encoded with precision 6: (38.5, -120.2), (40.7, -120.95), (43.252, -126.453)
         val points = Polyline.decode("_izlhA~rlgdF_{geC~ywl@_kwzCn`{nI", precision = 6)

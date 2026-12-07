@@ -10,6 +10,7 @@ import com.ritmo.core.model.MatrixAspect
 import com.ritmo.core.model.MatrixBoardInfo
 import com.ritmo.core.model.ReportType
 import com.ritmo.core.model.RerouteOffer
+import com.ritmo.core.model.SectionCheck
 import com.ritmo.core.model.SpeedInfo
 
 /**
@@ -27,6 +28,7 @@ data class NavigationUiState(
     /** Share of the trip already driven, 0 to 1. */
     val progress: Float = 0f,
     val matrixBoard: MatrixBoardInfo? = null,
+    val sectionCheck: SectionCheck? = null,
     val hazardAhead: Hazard? = null,
     val reroute: RerouteOffer? = null,
     /** True on motorways; the placeholder map uses it to pick its scene. */
@@ -148,6 +150,31 @@ object DemoNavigation {
                 progress = 0.62f,
                 hazardAhead = Hazard(ReportType.SPEED_CAMERA, "Flitser", 400),
                 demoLabel = "Afslaan in de stad (ontwerp)",
+            ),
+            NavigationUiState(
+                destinationName = "Werk",
+                instruction =
+                    Instruction(
+                        Maneuver.STRAIGHT,
+                        2_600,
+                        "A12",
+                        towards = "Utrecht",
+                        thenManeuver = Maneuver.EXIT_RIGHT,
+                        thenRoad = "Afrit 16 · Houten",
+                    ),
+                lanes = emptyList(),
+                speed = SpeedInfo(limitKmh = 70, currentKmh = 69),
+                eta = eta.copy(remainingMinutes = 12, remainingMeters = 12_000),
+                progress = 0.5f,
+                sectionCheck =
+                    SectionCheck(
+                        lengthMeters = 4_200,
+                        limitKmh = 70,
+                        averageKmh = 68,
+                        remainingMeters = 2_500,
+                    ),
+                onMotorway = true,
+                demoLabel = "Trajectcontrole",
             ),
         )
 }

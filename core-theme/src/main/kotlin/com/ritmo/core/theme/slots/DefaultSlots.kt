@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -38,10 +39,13 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ritmo.core.model.Format
@@ -58,6 +62,7 @@ object DefaultSlots {
     val navigationHud: Slot<NavigationHudParams> = { p, m -> DefaultNavigationHud(p, m) }
     val instructionBanner: Slot<InstructionParams> = { p, m -> DefaultInstructionBanner(p, m) }
     val hazardNotice: Slot<HazardNoticeParams> = { p, m -> DefaultHazardNotice(p, m) }
+    val sectionCheck: Slot<SectionCheckParams> = { p, m -> DefaultSectionCheck(p, m) }
     val tripPanel: Slot<TripPanelParams> = { p, m -> DefaultTripPanel(p, m) }
     val mapControls: Slot<MapControlsParams> = { p, m -> DefaultMapControls(p, m) }
     val speedSign: Slot<SpeedSignParams> = { p, m -> DefaultSpeedSign(p, m) }
@@ -70,6 +75,7 @@ object DefaultSlots {
     val reportTile: Slot<ReportTileParams> = { p, m -> DefaultReportTile(p, m) }
     val vehicle: Slot<VehicleParams> = { p, m -> DefaultVehicle(p, m) }
     val mapMarker: Slot<MapMarkerParams> = { p, m -> DefaultMapMarker(p, m) }
+    val reportTooltip: Slot<ReportTooltipParams> = { p, m -> DefaultReportTooltip(p, m) }
 }
 
 /** Makes a component clickable only when an action is given. */
@@ -142,6 +148,7 @@ private fun LandscapeHud(p: NavigationHudParams, modifier: Modifier) {
 @Composable
 internal fun ColumnScope.HudWarnings(p: NavigationHudParams) {
     val t = RitmoTheme.current
+    p.sectionCheck?.let { t.slots.sectionCheck(SectionCheckParams(it), Modifier.fillMaxWidth()) }
     p.hazard?.let { t.slots.hazardNotice(HazardNoticeParams(it, p.speed), Modifier) }
     p.matrixBoard?.let { t.slots.matrixBoard(MatrixBoardParams(it), Modifier.align(Alignment.CenterHorizontally)) }
     p.debugContent?.invoke()
@@ -152,7 +159,12 @@ internal fun ColumnScope.HudWarnings(p: NavigationHudParams) {
 internal fun HudBottomItems(p: NavigationHudParams, modifier: Modifier) {
     val t = RitmoTheme.current
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        p.toast?.let { t.slots.toast(ToastParams(it, onUndo = p.actions.onUndoToast), Modifier.widthIn(max = 420.dp)) }
+        p.toast?.let {
+            t.slots.toast(
+                ToastParams(it, onUndo = p.actions.onUndoToast, onSecondary = p.actions.onToastSecondary),
+                Modifier.widthIn(max = 420.dp),
+            )
+        }
         p.reroute?.let {
             t.slots.rerouteAdvice(
                 RerouteAdviceParams(it, p.actions.onAcceptReroute, p.actions.onDismissReroute),
@@ -249,6 +261,81 @@ private fun DefaultHazardNotice(p: HazardNoticeParams, modifier: Modifier) {
             style = t.typography.label.copy(fontSize = 14.sp),
             color = t.colors.onWarning,
         )
+    }
+}
+
+/** A chip with icon, label and distance, and a line down to the point on the road. */
+@Composable
+private fun DefaultReportTooltip(p: ReportTooltipParams, modifier: Modifier) {
+    val t = RitmoTheme.current
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(
+            Modifier
+                .themedSurface(SurfaceRole.Warning, shape = t.shapes.chipShape, withEffect = false)
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            ThemedIcon(p.hazard.type.key, t.colors.onWarning, size = 16.dp)
+            Text(
+                t.typography.transform("${p.hazard.label} · ${Format.distance(p.hazard.distanceMeters)}"),
+                style = t.typography.label.copy(fontSize = 13.sp),
+                color = t.colors.onWarning,
+                maxLines = 1,
+            )
+        }
+        Box(Modifier.width(2.dp).height(TOOLTIP_STEM).background(t.map.hazard))
+    }
+}
+
+private val TOOLTIP_STEM = 34.dp
+
+/**
+ * Average speed check, as in the prototype: icon, "Trajectcontrole · 4,2 km", the running average against the
+ * maximum and the distance left, with a progress bar. Over the limit the average turns to the danger colour.
+ */
+@Composable
+private fun DefaultSectionCheck(p: SectionCheckParams, modifier: Modifier) {
+    val t = RitmoTheme.current
+    val c = p.check
+    Column(
+        modifier.themedSurface().padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            ThemedIcon("traject", t.colors.onPanel, size = 24.dp)
+            Column {
+                Text(
+                    t.typography.transform(SlotText.sectionTitle(c)),
+                    style = t.typography.label,
+                    color = t.colors.onPanel,
+                )
+                // One text with coloured parts, so wide theme fonts simply wrap.
+                Text(
+                    buildAnnotatedString {
+                        c.averageKmh?.let {
+                            withStyle(
+                                SpanStyle(
+                                    color = if (c.tooFast) t.colors.danger else t.colors.onPanel,
+                                    fontWeight = t.typography.label.fontWeight,
+                                ),
+                            ) { append(t.typography.transform("Gemiddeld $it km/u")) }
+                        }
+                        append(t.typography.transform(SlotText.sectionRest(c)))
+                    },
+                    style = t.typography.caption,
+                    color = t.colors.onPanelMuted,
+                )
+            }
+        }
+        Box(Modifier.fillMaxWidth().height(6.dp).background(t.colors.border, t.shapes.chipShape)) {
+            Box(
+                Modifier
+                    .fillMaxWidth(c.progress)
+                    .height(6.dp)
+                    .background(if (c.tooFast) t.colors.danger else t.colors.accent, t.shapes.chipShape),
+            )
+        }
     }
 }
 
@@ -534,6 +621,20 @@ private fun DefaultToast(p: ToastParams, modifier: Modifier) {
             color = t.colors.onPanel,
             modifier = Modifier.weight(1f, fill = false),
         )
+        val secondary = p.message.secondaryLabel
+        if (secondary != null && p.onSecondary != null) {
+            Text(
+                t.typography.transform(secondary),
+                style = t.typography.label.copy(textDecoration = TextDecoration.Underline),
+                color = t.colors.onPanel,
+                modifier =
+                    Modifier
+                        .clickable(
+                            role = Role.Button,
+                            onClick = p.onSecondary,
+                        ).padding(start = 12.dp, top = 12.dp, bottom = 12.dp),
+            )
+        }
         val undo = p.message.undoLabel
         if (undo != null && p.onUndo != null) {
             Text(

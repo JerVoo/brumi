@@ -22,4 +22,17 @@ class SpeedProfile(
         }
         return limits[lo]
     }
+
+    /** The first change to another known limit after [meters] and no further than [within]: where, and to what. */
+    fun nextChange(meters: Double, within: Double): Pair<Double, Int>? {
+        val now = limitAt(meters)
+        for (i in startsMeters.indices) {
+            val at = startsMeters[i]
+            if (at <= meters) continue
+            if (at > meters + within) return null
+            val limit = limits[i] ?: continue
+            if (limit != now) return at to limit
+        }
+        return null
+    }
 }

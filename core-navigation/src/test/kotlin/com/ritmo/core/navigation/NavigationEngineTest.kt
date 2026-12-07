@@ -1,6 +1,9 @@
 package com.ritmo.core.navigation
 
 import com.ritmo.core.model.GeoPoint
+import com.ritmo.core.model.Lane
+import com.ritmo.core.model.LaneDirection
+import com.ritmo.core.model.LanePoint
 import com.ritmo.core.model.Maneuver
 import com.ritmo.core.model.Place
 import com.ritmo.core.model.Route
@@ -90,6 +93,37 @@ class NavigationEngineTest {
             assertTrue(fixes.last().point.distanceTo(end) < 1.0)
             assertTrue(NavigationEngine(route).update(fixes.last()).arrived)
         }
+
+    @Test
+    fun `lanes appear only shortly before a turn with a choice`() {
+        val lanes =
+            listOf(
+                Lane(listOf(LaneDirection.THROUGH), recommended = false),
+                Lane(listOf(LaneDirection.RIGHT), recommended = true),
+            )
+        engine.setLanes(listOf(LanePoint(GeoPoint(corner.lat - 30 / 111_195.0, 5.0), lanes)))
+        assertTrue(
+            engine
+                .update(LocationFix(start, 13.9))
+                .state.lanes
+                .isEmpty(),
+        )
+        val near = GeoPoint(corner.lat - 300 / 111_195.0, 5.0)
+        assertEquals(lanes, engine.update(LocationFix(near, 13.9)).state.lanes)
+    }
+
+    @Test
+    fun `lanes without a choice are not shown`() {
+        val all = listOf(Lane(listOf(LaneDirection.RIGHT), true), Lane(listOf(LaneDirection.RIGHT), true))
+        engine.setLanes(listOf(LanePoint(corner, all)))
+        val near = GeoPoint(corner.lat - 200 / 111_195.0, 5.0)
+        assertTrue(
+            engine
+                .update(LocationFix(near, 13.9))
+                .state.lanes
+                .isEmpty(),
+        )
+    }
 
     @Test
     fun `distances are rounded like spoken guidance`() {

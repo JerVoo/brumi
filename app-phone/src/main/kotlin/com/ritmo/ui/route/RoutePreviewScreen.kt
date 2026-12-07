@@ -40,6 +40,7 @@ import com.ritmo.core.theme.components.themedSurface
 import com.ritmo.core.theme.slots.ActionButtonParams
 import com.ritmo.core.theme.slots.ButtonEmphasis
 import com.ritmo.trip.LocationSource
+import com.ritmo.trip.TripMode
 import com.ritmo.trip.TripRepository
 import com.ritmo.ui.components.ListRow
 import com.ritmo.ui.components.isLandscape
@@ -62,6 +63,8 @@ data class RoutePreviewState(
     val selected: Int = 0,
     val loading: Boolean = true,
     val error: String? = null,
+    /** A recorded GPS track is loaded (developer setting). */
+    val canReplay: Boolean = false,
 ) {
     val route: Route? get() = choices.getOrNull(selected)?.route
 }
@@ -94,11 +97,23 @@ class RoutePreviewViewModel
                             )
                     }
             val start = location.startPoint()
-            _state.value = RoutePreviewState(destination, start.point, start.isDemo, loading = true)
+            _state.value =
+                RoutePreviewState(
+                    destination,
+                    start.point,
+                    start.isDemo,
+                    loading = true,
+                    canReplay =
+                        trip.replayTrack != null,
+                )
             viewModelScope.launch {
                 _state.value =
                     try {
-                        val options = settings.settings.first().routeOptions
+                        val options =
+                            settings.settings
+                                .first()
+                                .routeOptions
+                                .copy(via = trip.stops.value)
                         val choices = planner.choices(start.point, destination, options)
                         trip.route = choices.first().route
                         _state.value.copy(choices = choices, selected = 0, loading = false)
@@ -137,7 +152,7 @@ class RoutePreviewViewModel
 fun RoutePreviewRoute(
     showSimulate: Boolean,
     onBack: () -> Unit,
-    onStart: (simulate: Boolean) -> Unit,
+    onStart: (TripMode) -> Unit,
     viewModel: RoutePreviewViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -147,9 +162,9 @@ fun RoutePreviewRoute(
         onBack = onBack,
         onRetry = viewModel::compute,
         onSelect = viewModel::select,
-        onStart = { simulate ->
+        onStart = { mode ->
             viewModel.started()
-            onStart(simulate)
+            onStart(mode)
         },
     )
 }
@@ -169,7 +184,7 @@ fun RoutePreviewScreen(
     showSimulate: Boolean,
     onBack: () -> Unit,
     onRetry: () -> Unit,
-    onStart: (simulate: Boolean) -> Unit,
+    onStart: (TripMode) -> Unit,
     onSelect: (Int) -> Unit = {},
 ) {
     val t = RitmoTheme.current
@@ -177,12 +192,20 @@ fun RoutePreviewScreen(
         val landscape = isLandscape
         val route = state.route
         val camera =
-            route?.let { overviewCamera(it.points) }
+            route?.let {
+                overviewCamera(state.choices.flatMap { c -> c.route.points }).let { c ->
+                    c.copy(
+                        zoom =
+                            c.zoom - 0.4,
+                    )
+                }
+            }
                 ?: MapCamera(state.destination?.point ?: state.start, zoom = 13.0)
         ThemedMap(
             Modifier.fillMaxSize(),
             camera = camera,
             route = route?.points.orEmpty(),
+            alternatives = state.choices.filterIndexed { i, _ -> i != state.selected }.map { it.route.points },
             anchor = if (landscape) MapAnchor(0.68f, 0.5f) else MapAnchor(0.5f, 0.36f),
             showVehicle = false,
             placeholderRoute = true,
@@ -247,12 +270,21 @@ fun RoutePreviewScreen(
                     } else if (route != null) {
                         t.slots.actionButton(
                             ActionButtonParams("Start", null, {
-                                onStart(false)
+                                onStart(TripMode.GPS)
                             }, ButtonEmphasis.Primary, prominent = true),
                             Modifier,
                         )
                         if (showSimulate) {
-                            t.slots.actionButton(ActionButtonParams("Simuleer rit", null, { onStart(true) }), Modifier)
+                            t.slots.actionButton(
+                                ActionButtonParams("Simuleer rit", null, { onStart(TripMode.SIMULATE) }),
+                                Modifier,
+                            )
+                            if (state.canReplay) {
+                                t.slots.actionButton(
+                                    ActionButtonParams("Spoor", null, { onStart(TripMode.REPLAY) }),
+                                    Modifier,
+                                )
+                            }
                         }
                     }
                 }

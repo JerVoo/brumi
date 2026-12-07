@@ -47,6 +47,9 @@ interface RecentDestinationDao {
 
     @Query("DELETE FROM recent_destination")
     suspend fun clear()
+
+    @Query("DELETE FROM recent_destination WHERE id = :id")
+    suspend fun delete(id: Long)
 }
 
 @Database(entities = [RecentDestination::class], version = 1, exportSchema = true)
@@ -65,4 +68,6 @@ class HistoryRepository
         }
 
         suspend fun clear() = dao.clear()
+
+        suspend fun delete(id: Long) = dao.delete(id)
     }

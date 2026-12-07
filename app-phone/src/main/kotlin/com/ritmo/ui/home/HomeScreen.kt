@@ -29,7 +29,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.ritmo.core.data.history.RecentDestination
+import com.ritmo.core.data.search.PlaceCategory
 import com.ritmo.core.data.settings.AppSettings
+import com.ritmo.core.data.settings.SavedPlace
 import com.ritmo.core.map.MapAnchor
 import com.ritmo.core.map.MapCamera
 import com.ritmo.core.map.PlaceholderScene
@@ -42,7 +44,9 @@ import com.ritmo.core.theme.RitmoTheme
 import com.ritmo.core.theme.components.ThemedIcon
 import com.ritmo.core.theme.components.themedSurface
 import com.ritmo.core.theme.slots.ActionButtonParams
+import com.ritmo.core.theme.slots.ButtonEmphasis
 import com.ritmo.core.theme.slots.ToastParams
+import com.ritmo.ui.ChosenLocation
 import com.ritmo.ui.components.ListRow
 import com.ritmo.ui.components.SectionTitle
 import com.ritmo.ui.components.isLandscape
@@ -62,6 +66,12 @@ data class HomeUiState(
     val toast: ToastMessage? = null,
     /** Real map camera; null shows the placeholder map. */
     val camera: MapCamera? = null,
+    /** Live traffic layer around the position. */
+    val trafficGeoJson: String? = null,
+    /** A point chosen with a long press. */
+    val chosen: ChosenLocation? = null,
+    /** A trip that was stopped before arriving. */
+    val resume: Place? = null,
 )
 
 /** Actions on the start screen. */
@@ -76,6 +86,11 @@ data class HomeActions(
     val onRecent: (RecentDestination) -> Unit = {},
     val onShowHistory: () -> Unit = {},
     val onMapMoved: () -> Unit = {},
+    val onLongPress: (GeoPoint) -> Unit = {},
+    val onClearChosen: () -> Unit = {},
+    val onRouteToChosen: (Place) -> Unit = {},
+    val onResume: (Place) -> Unit = {},
+    val onDismissResume: () -> Unit = {},
 )
 
 @Composable
@@ -87,7 +102,15 @@ fun HomeRoute(
     onOpenMenu: () -> Unit,
     onSearch: () -> Unit,
     onPlace: (Place) -> Unit,
-    onStartNavigation: (String) -> Unit,
+    onSavedPlace: (SavedPlace) -> Unit,
+    onCategory: (PlaceCategory) -> Unit,
+    onShowHistory: () -> Unit,
+    chosen: ChosenLocation?,
+    onChoose: (GeoPoint?) -> Unit,
+    message: String? = null,
+    resume: Place? = null,
+    onDismissResume: () -> Unit = {},
+    traffic: String? = null,
 ) {
     var zoom by rememberSaveable { mutableFloatStateOf(1f) }
     var follow by rememberSaveable { mutableStateOf(true) }
@@ -98,7 +121,7 @@ fun HomeRoute(
             toast = null
         }
     }
-    val comingSoon = { what: String -> toast = ToastMessage("$what komt in een volgende fase") }
+    LaunchedEffect(message) { if (message != null) toast = ToastMessage(message) }
     HomeScreen(
         state =
             HomeUiState(
@@ -107,6 +130,9 @@ fun HomeRoute(
                 zoom = zoom,
                 toast = toast,
                 camera = position?.let { MapCamera(it, zoom = 15.0 + ln(zoom.toDouble()) / ln(2.0), follow = follow) },
+                chosen = chosen,
+                resume = resume,
+                trafficGeoJson = traffic,
             ),
         actions =
             HomeActions(
@@ -124,11 +150,28 @@ fun HomeRoute(
                 },
                 onMapMoved = { follow = false },
                 onQuickPick = { pick ->
-                    // Phase 1: Thuis and Werk start the demo route; search arrives in phase 3.
-                    if (pick == "Thuis" || pick == "Werk") onStartNavigation(pick) else comingSoon(pick)
+                    SavedPlace.entries.firstOrNull { it.label == pick }?.let { which ->
+                        val saved = if (which == SavedPlace.HOME) settings.home else settings.work
+                        if (saved != null) onPlace(saved) else onSavedPlace(which)
+                    }
+                    PlaceCategory.entries.firstOrNull { it.label == pick }?.let(onCategory)
                 },
                 onRecent = { onPlace(Place(it.name, it.address, GeoPoint(it.latitude, it.longitude))) },
-                onShowHistory = { comingSoon("Geschiedenis") },
+                onShowHistory = onShowHistory,
+                onLongPress = {
+                    follow = false
+                    onChoose(it)
+                },
+                onClearChosen = { onChoose(null) },
+                onRouteToChosen = {
+                    onChoose(null)
+                    onPlace(it)
+                },
+                onResume = {
+                    onDismissResume()
+                    onPlace(it)
+                },
+                onDismissResume = onDismissResume,
             ),
     )
 }
@@ -155,6 +198,9 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions) {
             placeholderScene = PlaceholderScene.City,
             showTraffic = state.showTraffic,
             zoom = state.zoom,
+            onLongPress = actions.onLongPress,
+            pin = state.chosen?.point,
+            traffic = state.trafficGeoJson,
         )
 
         Box(Modifier.fillMaxSize().safeDrawingPadding().padding(12.dp)) {
@@ -221,7 +267,13 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions) {
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 state.toast?.let { t.slots.toast(ToastParams(it), Modifier.fillMaxWidth()) }
-                RecentSheet(state.recent, actions)
+                val chosen = state.chosen
+                val resume = state.resume
+                when {
+                    chosen != null -> ChosenSheet(chosen, actions)
+                    resume != null -> ResumeSheet(resume, actions)
+                    else -> RecentSheet(state.recent, actions)
+                }
                 Text("© OpenStreetMap-bijdragers · OpenFreeMap", style = t.typography.caption, color = t.map.label)
             }
         }
@@ -275,6 +327,51 @@ internal fun visitedLabel(
         today -> "vandaag ${TIME.format(at)}"
         today.minusDays(1) -> "gisteren ${TIME.format(at)}"
         else -> DATE.format(at).trimEnd('.')
+    }
+}
+
+@Composable
+private fun ChosenSheet(chosen: ChosenLocation, actions: HomeActions) {
+    val t = RitmoTheme.current
+    Column(Modifier.fillMaxWidth().themedSurface().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionTitle("Gekozen locatie")
+        val place = chosen.place
+        ListRow(
+            title = place?.name ?: "Adres zoeken…",
+            subtitle = place?.detail?.ifBlank { null },
+            iconKey = "pin",
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            t.slots.actionButton(
+                ActionButtonParams("Wissen", "close", actions.onClearChosen),
+                Modifier.weight(1f),
+            )
+            t.slots.actionButton(
+                ActionButtonParams(
+                    "Route",
+                    "route",
+                    { place?.let(actions.onRouteToChosen) },
+                    ButtonEmphasis.Primary,
+                ),
+                Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun ResumeSheet(place: Place, actions: HomeActions) {
+    val t = RitmoTheme.current
+    Column(Modifier.fillMaxWidth().themedSurface().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionTitle("Rit hervatten?")
+        ListRow(title = place.name, subtitle = place.detail.ifBlank { null }, iconKey = "flag")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            t.slots.actionButton(ActionButtonParams("Nee", "close", actions.onDismissResume), Modifier.weight(1f))
+            t.slots.actionButton(
+                ActionButtonParams("Hervatten", "route", { actions.onResume(place) }, ButtonEmphasis.Primary),
+                Modifier.weight(1f),
+            )
+        }
     }
 }
 
