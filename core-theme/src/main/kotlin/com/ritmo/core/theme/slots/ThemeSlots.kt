@@ -13,6 +13,7 @@ import com.ritmo.core.model.Lane
 import com.ritmo.core.model.MatrixBoardInfo
 import com.ritmo.core.model.ReportType
 import com.ritmo.core.model.RerouteOffer
+import com.ritmo.core.model.SectionCheck
 import com.ritmo.core.model.SpeedInfo
 import com.ritmo.core.model.ToastMessage
 
@@ -23,6 +24,9 @@ data class InstructionParams(val instruction: Instruction, val onClick: (() -> U
 
 /** Warning about something ahead, shown under the instruction ("Flitser over 400 m"). */
 data class HazardNoticeParams(val hazard: Hazard, val speed: SpeedInfo)
+
+/** The bar while driving through an average speed check. */
+data class SectionCheckParams(val check: SectionCheck)
 
 /**
  * Trip summary: remaining time, distance, arrival and the stop action.
@@ -57,7 +61,11 @@ data class MatrixBoardParams(val board: MatrixBoardInfo)
 
 data class RerouteAdviceParams(val offer: RerouteOffer, val onAccept: () -> Unit, val onDismiss: () -> Unit)
 
-data class ToastParams(val message: ToastMessage, val onUndo: (() -> Unit)? = null)
+data class ToastParams(
+    val message: ToastMessage,
+    val onUndo: (() -> Unit)? = null,
+    val onSecondary: (() -> Unit)? = null,
+)
 
 enum class ButtonEmphasis { Primary, Secondary, Danger }
 
@@ -85,6 +93,9 @@ data class VehicleParams(val bearing: Float = 0f, val size: Dp = 52.dp)
 /** A hazard drawn on the road on the map. */
 data class MapMarkerParams(val hazard: Hazard)
 
+/** The label above the nearest hazard on the map; its bottom edge is the point on the road. */
+data class ReportTooltipParams(val hazard: Hazard)
+
 /** Callbacks of the navigation screen. The screen decides what they do; the HUD only places the controls. */
 data class NavigationHudActions(
     val onReport: () -> Unit = {},
@@ -96,6 +107,7 @@ data class NavigationHudActions(
     val onAcceptReroute: () -> Unit = {},
     val onDismissReroute: () -> Unit = {},
     val onUndoToast: () -> Unit = {},
+    val onToastSecondary: () -> Unit = {},
 )
 
 /**
@@ -117,6 +129,7 @@ data class NavigationHudParams(
     val actions: NavigationHudActions,
     /** Extra content for debug builds (demo step control), placed under the instruction. */
     val debugContent: (@Composable () -> Unit)? = null,
+    val sectionCheck: SectionCheck? = null,
 )
 
 /** All replaceable components, each with a default implementation. */
@@ -131,12 +144,14 @@ data class ThemeSlots(
     val currentSpeed: Slot<CurrentSpeedParams> = DefaultSlots.currentSpeed,
     val laneGuidance: Slot<LaneGuidanceParams> = DefaultSlots.laneGuidance,
     val matrixBoard: Slot<MatrixBoardParams> = DefaultSlots.matrixBoard,
+    val sectionCheck: Slot<SectionCheckParams> = DefaultSlots.sectionCheck,
     val rerouteAdvice: Slot<RerouteAdviceParams> = DefaultSlots.rerouteAdvice,
     val toast: Slot<ToastParams> = DefaultSlots.toast,
     val actionButton: Slot<ActionButtonParams> = DefaultSlots.actionButton,
     val reportTile: Slot<ReportTileParams> = DefaultSlots.reportTile,
     val vehicle: Slot<VehicleParams> = DefaultSlots.vehicle,
     val mapMarker: Slot<MapMarkerParams> = DefaultSlots.mapMarker,
+    val reportTooltip: Slot<ReportTooltipParams> = DefaultSlots.reportTooltip,
 ) {
     companion object {
         /** Slot names as used in theme packages (`"slots": { "vehicle": "pixel" }`). */
@@ -151,12 +166,14 @@ data class ThemeSlots(
                 "currentSpeed",
                 "laneGuidance",
                 "matrixBoard",
+                "sectionCheck",
                 "rerouteAdvice",
                 "toast",
                 "actionButton",
                 "reportTile",
                 "vehicle",
                 "mapMarker",
+                "reportTooltip",
             )
     }
 }

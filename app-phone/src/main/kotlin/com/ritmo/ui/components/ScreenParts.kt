@@ -25,6 +25,7 @@ import com.ritmo.core.theme.RitmoTheme
 import com.ritmo.core.theme.components.SurfaceRole
 import com.ritmo.core.theme.components.ThemedIcon
 import com.ritmo.core.theme.components.themedSurface
+import com.ritmo.core.theme.slots.ActionButtonParams
 
 /** True when the screen is wider than high. Layouts move panels to the side in landscape. */
 val BoxWithConstraintsScope.isLandscape: Boolean get() = maxWidth > maxHeight
@@ -46,6 +47,10 @@ fun ListRow(
     iconKey: String? = null,
     selected: Boolean = false,
     onClick: (() -> Unit)? = null,
+    /** A small icon button at the end of the row, e.g. remove. */
+    actionIcon: String? = null,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
 ) {
     val t = RitmoTheme.current
     val role = if (selected) SurfaceRole.Accent else SurfaceRole.PanelAlt
@@ -76,6 +81,42 @@ fun ListRow(
             }
         }
         trailing?.let { Text(it, style = t.typography.label, color = ink) }
+        if (actionIcon != null && onAction != null) {
+            ThemedIcon(
+                actionIcon,
+                ink,
+                size = 22.dp,
+                contentDescription = actionLabel,
+                modifier = Modifier.clickable(role = Role.Button, onClick = onAction).padding(6.dp),
+            )
+        }
+    }
+}
+
+/** A number setting with minus and plus, e.g. the speed margin. */
+@Composable
+fun StepperRow(
+    title: String,
+    value: String,
+    onMinus: () -> Unit,
+    onPlus: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val t = RitmoTheme.current
+    Row(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .heightIn(min = 52.dp)
+                .themedSurface(SurfaceRole.PanelAlt, shape = t.shapes.controlShape, withEffect = false)
+                .padding(horizontal = 12.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(title, style = t.typography.title, color = t.colors.onPanel, modifier = Modifier.weight(1f))
+        t.slots.actionButton(ActionButtonParams("−", null, onMinus, contentDescription = "$title lager"), Modifier)
+        Text(value, style = t.typography.label, color = t.colors.onPanel)
+        t.slots.actionButton(ActionButtonParams("+", null, onPlus, contentDescription = "$title hoger"), Modifier)
     }
 }
 

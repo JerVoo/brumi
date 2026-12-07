@@ -14,6 +14,9 @@ enum class Maneuver(val iconKey: String) {
     EXIT_RIGHT("exit_right"),
     ROUNDABOUT("roundabout"),
     ARRIVE("arrive"),
+
+    /** Reaching a stop on the way. */
+    WAYPOINT("flag"),
 }
 
 /** One instruction for the instruction banner. [thenManeuver] and [thenRoad] describe the action after it. */
@@ -37,6 +40,9 @@ enum class LaneDirection(val iconKey: String) {
 }
 
 data class Lane(val directions: List<LaneDirection>, val recommended: Boolean)
+
+/** The lane layout at one junction on the route. */
+data class LanePoint(val point: GeoPoint, val lanes: List<Lane>)
 
 data class EtaInfo(
     val remainingMinutes: Int,
@@ -65,6 +71,25 @@ sealed interface MatrixAspect {
     data class SpeedLimit(val kmh: Int, val flashing: Boolean = false) : MatrixAspect
 }
 
+/** Driving through an average speed check: shown as a bar for as long as the section lasts. */
+data class SectionCheck(
+    val lengthMeters: Int,
+    val limitKmh: Int?,
+    /** Average so far; null in the first seconds. */
+    val averageKmh: Int?,
+    val remainingMeters: Int,
+) {
+    val progress: Float get() =
+        if (lengthMeters <=
+            0
+        ) {
+            1f
+        } else {
+            (1f - remainingMeters.toFloat() / lengthMeters).coerceIn(0f, 1f)
+        }
+    val tooFast: Boolean get() = averageKmh != null && limitKmh != null && averageKmh > limitKmh
+}
+
 data class MatrixBoardInfo(val aspects: List<MatrixAspect>, val advice: String?)
 
 data class RerouteOffer(val savedMinutes: Int, val reason: String, val viaRoad: String)
@@ -72,4 +97,21 @@ data class RerouteOffer(val savedMinutes: Int, val reason: String, val viaRoad: 
 /** A situation ahead on the map: shown as a tooltip pointing at the road. */
 data class Hazard(val type: ReportType, val label: String, val distanceMeters: Int)
 
-data class ToastMessage(val text: String, val undoLabel: String? = null)
+/** Something drawn on the map at its own place: a report or incident, or a gantry of matrix signs. */
+sealed interface MapMark {
+    val point: GeoPoint
+
+    /** [focus]: the nearest one ahead, which gets the tooltip. */
+    data class Report(override val point: GeoPoint, val hazard: Hazard, val focus: Boolean = false) : MapMark
+
+    data class Gantry(override val point: GeoPoint, val board: MatrixBoardInfo) : MapMark
+
+    /** Where the speed limit changes ahead: a small sign, no text. */
+    data class LimitChange(override val point: GeoPoint, val limitKmh: Int) : MapMark
+}
+
+/**
+ * A short message at the bottom of the screen. [undoLabel] is its main action ("Ongedaan maken",
+ * "Staat er nog"); [secondaryLabel] an optional second one ("Weg").
+ */
+data class ToastMessage(val text: String, val undoLabel: String? = null, val secondaryLabel: String? = null)

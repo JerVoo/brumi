@@ -13,8 +13,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import com.ritmo.core.data.network.ServiceException
+import com.ritmo.core.data.road.RoadReports
+import com.ritmo.core.data.road.TrafficFeed
+import com.ritmo.core.data.routing.LaneSource
 import com.ritmo.core.data.routing.Router
 import com.ritmo.core.data.routing.SpeedLimits
+import com.ritmo.core.data.settings.AppSettings
 import com.ritmo.core.data.settings.SettingsRepository
 import com.ritmo.core.data.settings.routeOptions
 import com.ritmo.core.map.MapCamera
@@ -23,19 +27,28 @@ import com.ritmo.core.model.Format
 import com.ritmo.core.model.GeoPoint
 import com.ritmo.core.model.Germany
 import com.ritmo.core.model.Maneuver
+import com.ritmo.core.model.MapMark
 import com.ritmo.core.model.ReportType
+import com.ritmo.core.model.RerouteOffer
+import com.ritmo.core.model.RoadReport
 import com.ritmo.core.model.Route
 import com.ritmo.core.model.ToastMessage
+import com.ritmo.core.model.TrafficAlong
+import com.ritmo.core.navigation.AheadState
 import com.ritmo.core.navigation.LocationFix
 import com.ritmo.core.navigation.NavigationEngine
 import com.ritmo.core.navigation.NavigationUpdate
+import com.ritmo.core.navigation.RoadAhead
 import com.ritmo.core.navigation.RouteSimulator
+import com.ritmo.core.navigation.TrackReplay
 import com.ritmo.core.navigation.UpcomingManeuver
 import com.ritmo.core.navigation.VoiceGuide
 import com.ritmo.trip.LocationSource
 import com.ritmo.trip.TripForeground
+import com.ritmo.trip.TripMode
 import com.ritmo.trip.TripNotice
 import com.ritmo.trip.TripRepository
+import com.ritmo.trip.TripSummary
 import com.ritmo.trip.VoiceSpeaker
 import com.ritmo.ui.LiveNavigationDest
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -45,13 +58,13 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
 import javax.inject.Inject
+import kotlin.math.roundToInt
 
 data class LiveNavigationState(
     val route: Route? = null,
@@ -61,7 +74,18 @@ data class LiveNavigationState(
     /** Maneuvers still ahead, refreshed with each position. */
     val ahead: List<UpcomingManeuver> = emptyList(),
     val error: String? = null,
+    /** A faster route around a jam, offered to the driver. */
+    val reroute: RerouteOffer? = null,
+    /** Traffic layer around the car. */
+    val trafficGeoJson: String? = null,
+    /** Just reported: the panel with subtypes, undo and a countdown. */
+    val reportDone: ReportDone? = null,
+    /** Reports and gantries ahead, for the map. */
+    val mapMarks: List<MapMark> = emptyList(),
 )
+
+/** A report that was just sent; [id] is null while it is on its way. */
+data class ReportDone(val type: ReportType, val id: String?, val subtype: String?)
 
 /**
  * Real turn-by-turn navigation: follows the planned route with GPS fixes (or the simulator),
@@ -75,84 +99,286 @@ class LiveNavigationViewModel
         private val trip: TripRepository,
         private val router: Router,
         private val speedLimits: SpeedLimits,
+        private val laneSource: LaneSource,
         private val location: LocationSource,
         private val speaker: VoiceSpeaker,
         private val foreground: TripForeground,
         private val settings: SettingsRepository,
+        private val reports: RoadReports,
+        private val trafficFeed: TrafficFeed,
     ) : ViewModel() {
-        private val spoken =
-            settings.settings
-                .map { it.spokenInstructions }
-                .onEach { if (!it) speaker.stop() }
-                .stateIn(viewModelScope, SharingStarted.Eagerly, true)
-        private val simulate = savedState.toRoute<LiveNavigationDest>().simulate
+        private val current =
+            settings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
+        private val mode =
+            TripMode.entries.firstOrNull { it.name == savedState.toRoute<LiveNavigationDest>().mode } ?: TripMode.GPS
         private val _state = MutableStateFlow(LiveNavigationState(route = trip.route))
         val state: StateFlow<LiveNavigationState> = _state
-        private var job: Job? = null
+        private var fixJob: Job? = null
+        private var engine: NavigationEngine? = null
+        private var voice: VoiceGuide? = null
         private var rerouting = false
         private var lastReroute = 0L
+        private var wasOverLimit = false
+
+        // Reports, incidents and matrix signs along the route.
+        private val ahead = RoadAhead(Germany::enforcementRestricted)
+        private var roadJob: Job? = null
+        private var lastHazardId: String? = null
+        private var pendingQuestion: RoadReport? = null
+        private var lastReportId: String? = null
+        private var alternative: Route? = null
+        private var lastAdviceCheck = 0L
+
+        // Trip statistics for the arrival screen.
+        private val startedAt = System.currentTimeMillis()
+        private var drivenMeters = 0.0
+        private var lastPoint: GeoPoint? = null
+        private var lastBearing: Double? = null
+        private var passedStops = 0
 
         init {
-            trip.route?.let { follow(it, simulatedFrom = 0.0) }
-                ?: run { _state.value = LiveNavigationState(error = "Geen route") }
+            trip.reportsMade = 0
+            trip.markUnfinished(null)
+            viewModelScope.launch {
+                settings.settings.collect { if (!it.spokenInstructions) speaker.stop() }
+            }
+            viewModelScope.launch {
+                trip.stopsEdited.collect { lastPoint?.let { p -> reroute(p, lastBearing, force = true) } }
+            }
+            val route = trip.route
+            if (route == null) {
+                _state.value = LiveNavigationState(error = "Geen route")
+            } else {
+                follow(route)
+                // GPS and a recorded track keep running across reroutes; the simulator drives the route itself.
+                if (mode != TripMode.SIMULATE) collect(if (mode == TripMode.REPLAY) replay() else location.fixes())
+            }
         }
 
-        private fun follow(route: Route, simulatedFrom: Double) {
-            job?.cancel()
-            val engine = NavigationEngine(route)
-            val voice = VoiceGuide(route)
+        private fun follow(route: Route) {
+            passedStops = 0
+            val e = NavigationEngine(route)
+            engine = e
+            voice = VoiceGuide(route)
             viewModelScope.launch {
-                // Without limits the trip simply shows no speed sign.
-                engine.speedProfile =
+                // Without limits or lanes the trip simply shows no sign or lane arrows.
+                e.speedProfile =
                     try {
                         speedLimits.along(route)
                     } catch (_: ServiceException) {
                         null
                     }
             }
-            _state.update { it.copy(route = route) }
-            job =
+            viewModelScope.launch {
+                try {
+                    e.setLanes(laneSource.along(route))
+                } catch (_: ServiceException) {
+                    // No lanes.
+                }
+            }
+            e.delayAhead = { along -> ahead.traffic.delayAhead(along) }
+            refreshRoad(route)
+            _state.update { it.copy(route = route, reroute = null) }
+            alternative = null
+            if (mode == TripMode.SIMULATE) {
+                collect(RouteSimulator(route, speedUp = current.value.simulationSpeed.toDouble()).fixes())
+            }
+        }
+
+        /** Reports and traffic along the route, every minute while driving. Without a server: nothing. */
+        private fun refreshRoad(route: Route) {
+            roadJob?.cancel()
+            ahead.reports = emptyList()
+            ahead.traffic = TrafficAlong()
+            if (!reports.available && !trafficFeed.available) return
+            roadJob =
                 viewModelScope.launch {
-                    fixes(route, simulatedFrom).collect { fix ->
-                        val u = engine.update(fix)
-                        _state.update { it.copy(update = u, ahead = engine.upcoming(u.distanceAlongMeters)) }
-                        voice.next(u)?.let { if (spoken.value) speaker.speak(it) }
-                        foreground.show(notice(u, route))
-                        if (u.arrived) {
-                            _state.update {
-                                it.copy(
-                                    arrived = true,
-                                    toast = ToastMessage("Je bent aangekomen bij ${route.destination.name}"),
-                                )
-                            }
-                            foreground.stop()
-                            job?.cancel()
-                        } else if (u.offRoute) {
-                            reroute(fix.point, fix.bearing)
+                    while (true) {
+                        try {
+                            ahead.reports = reports.along(route)
+                        } catch (_: ServiceException) {
+                            // Keep the last known reports.
                         }
+                        lastPoint?.let { trafficArea(it) }
+                        try {
+                            ahead.traffic = trafficFeed.along(route)
+                            adviseReroute(route)
+                        } catch (_: ServiceException) {
+                            // Keep the last known traffic.
+                        }
+                        delay(ROAD_REFRESH_MS)
                     }
                 }
         }
 
-        private fun fixes(route: Route, from: Double): Flow<LocationFix> =
-            if (simulate) RouteSimulator(route, speedUp = SIMULATION_SPEED_UP).fixes(from) else location.fixes()
+        private suspend fun trafficArea(p: GeoPoint) {
+            if (!trafficFeed.available) return
+            try {
+                val geo = trafficFeed.area(p.lon - AREA_LON, p.lat - AREA_LAT, p.lon + AREA_LON, p.lat + AREA_LAT)
+                _state.update { it.copy(trafficGeoJson = geo) }
+            } catch (_: ServiceException) {
+                // Keep the last layer.
+            }
+        }
+
+        /**
+         * With a real delay ahead, look for a route around it: the alternatives from the router, each with its own
+         * live delay. Offered when it saves at least [MIN_SAVING_MINUTES].
+         */
+        private suspend fun adviseReroute(route: Route) {
+            val from = lastPoint ?: return
+            val along = _state.value.update?.distanceAlongMeters ?: return
+            val delay = ahead.traffic.delayAhead(along)
+            val now = System.currentTimeMillis()
+            if (delay < MIN_DELAY_FOR_ADVICE_S ||
+                _state.value.reroute != null ||
+                now - lastAdviceCheck < ADVICE_INTERVAL_MS
+            ) {
+                return
+            }
+            val destination = trip.destination ?: return
+            lastAdviceCheck = now
+            val remaining = route.durationSeconds * (1 - along / route.lengthMeters.coerceAtLeast(1.0))
+            val options = current.value.routeOptions.copy(via = trip.stops.value)
+            val candidates =
+                try {
+                    router.routes(from, destination, options, lastBearing, alternates = 2)
+                } catch (_: ServiceException) {
+                    return
+                }
+            val best =
+                candidates
+                    .mapNotNull { alt ->
+                        val altDelay =
+                            try {
+                                trafficFeed.along(alt).delayAhead(0.0)
+                            } catch (_: ServiceException) {
+                                return@mapNotNull null
+                            }
+                        alt to alt.durationSeconds + altDelay
+                    }.minByOrNull { it.second } ?: return
+            val savedMinutes = ((remaining + delay - best.second) / 60).roundToInt()
+            if (savedMinutes < MIN_SAVING_MINUTES) return
+            val currentRoads = route.maneuvers.map { it.road }.toSet()
+            val via =
+                best.first.maneuvers
+                    .map { it.road }
+                    .firstOrNull { it.isNotBlank() && it !in currentRoads } ?: "een andere route"
+            alternative = best.first
+            val offer = RerouteOffer(savedMinutes, "File op je route (+${(delay + 30) / 60} min)", via)
+            _state.update { it.copy(reroute = offer) }
+            // No answer: the advice goes away, the driver stays on the route.
+            viewModelScope.launch {
+                delay(ADVICE_TIMEOUT_MS)
+                if (_state.value.reroute == offer) dismissReroute()
+            }
+        }
+
+        fun acceptReroute() {
+            val alt = alternative ?: return
+            trip.route = alt
+            follow(alt)
+            toast(ToastMessage("Snellere route gekozen"))
+        }
+
+        fun dismissReroute() {
+            alternative = null
+            lastAdviceCheck = System.currentTimeMillis() + ADVICE_INTERVAL_MS
+            _state.update { it.copy(reroute = null) }
+        }
+
+        private fun replay(): Flow<LocationFix> =
+            TrackReplay(trip.replayTrack.orEmpty(), speedUp = current.value.simulationSpeed.toDouble()).fixes()
+
+        private fun collect(fixes: Flow<LocationFix>) {
+            fixJob?.cancel()
+            fixJob = viewModelScope.launch { fixes.collect(::onFix) }
+        }
+
+        private fun onFix(fix: LocationFix) {
+            val e = engine ?: return
+            val route = e.route
+            if (lastPoint == null) viewModelScope.launch { trafficArea(fix.point) }
+            lastPoint?.let { drivenMeters += it.distanceTo(fix.point) }
+            lastPoint = fix.point
+            trip.lastPosition = fix.point
+            lastBearing = fix.bearing
+            val raw = e.update(fix)
+            // A stop on the way that is now behind us is done.
+            val behind = route.maneuvers.take(raw.maneuverIndex).count { it.maneuver == Maneuver.WAYPOINT }
+            while (passedStops < behind) {
+                passedStops++
+                trip.stopReached()
+                _state.update { it.copy(toast = ToastMessage("Tussenstop bereikt")) }
+            }
+            val s = current.value
+            val road = ahead.at(raw.distanceAlongMeters, raw.state.onMotorway, s.askReportConfirmation)
+            val u =
+                raw.copy(
+                    state =
+                        raw.state.copy(
+                            speed = raw.state.speed.copy(marginKmh = s.speedMarginKmh),
+                            hazardAhead = road.hazard,
+                            matrixBoard = road.matrixBoard,
+                            sectionCheck = road.sectionCheck,
+                        ),
+                )
+            // No question just before a turn: the driver needs their attention there.
+            val turnNear =
+                raw.state.instruction.maneuver != Maneuver.STRAIGHT &&
+                    raw.distanceToManeuverMeters < QUIET_BEFORE_TURN_M
+            announce(road, s.spokenInstructions, askNow = !turnNear)
+            _state.update {
+                it.copy(
+                    update = u,
+                    ahead = e.upcoming(u.distanceAlongMeters),
+                    mapMarks =
+                        road.marks + listOfNotNull(e.upcomingLimit(u.distanceAlongMeters)),
+                )
+            }
+            voice?.next(u)?.let { if (s.spokenInstructions) speaker.speak(it) }
+            val over = u.state.speed.isOverLimit
+            if (over && !wasOverLimit && s.speedWarningSound) speaker.beep()
+            wasOverLimit = over
+            foreground.show(notice(u, route))
+            if (u.arrived) {
+                arrive(route, u)
+            } else if (u.offRoute) {
+                reroute(fix.point, fix.bearing)
+            }
+        }
+
+        private fun arrive(route: Route, u: NavigationUpdate) {
+            fixJob?.cancel()
+            foreground.stop()
+            trip.lastSummary =
+                TripSummary(
+                    destination = route.destination,
+                    arrivalTime = LocalTime.now().format(TIME),
+                    drivenMeters = drivenMeters.roundToInt().coerceAtLeast(u.distanceAlongMeters.roundToInt()),
+                    drivingMinutes = ((System.currentTimeMillis() - startedAt) / 60_000).toInt(),
+                    reportsMade = trip.reportsMade,
+                )
+            _state.update { it.copy(arrived = true) }
+        }
 
         private fun reroute(
             from: GeoPoint,
             heading: Double?,
+            force: Boolean = false,
         ) {
             val now = System.currentTimeMillis()
             val destination = trip.destination ?: return
-            if (rerouting || now - lastReroute < 10_000) return
+            if (rerouting || (!force && now - lastReroute < 10_000)) return
             rerouting = true
             lastReroute = now
             viewModelScope.launch {
                 try {
-                    val options = settings.settings.first().routeOptions
+                    val options = current.value.routeOptions.copy(via = trip.stops.value)
                     val route = router.route(from, destination, options, heading)
                     trip.route = route
                     _state.update { it.copy(toast = ToastMessage("Nieuwe route berekend")) }
-                    follow(route, simulatedFrom = 0.0)
+                    follow(route)
                 } catch (e: ServiceException) {
                     _state.update { it.copy(toast = ToastMessage("Nieuwe route lukt niet: ${e.message}")) }
                 } finally {
@@ -161,11 +387,138 @@ class LiveNavigationViewModel
             }
         }
 
-        fun toast(message: ToastMessage?) = _state.update { it.copy(toast = message) }
+        /** Speaks a new hazard once and asks about reports just passed. */
+        private fun announce(road: AheadState, spoken: Boolean, askNow: Boolean) {
+            val hazard = road.hazard
+            if (road.hazardId != null && road.hazardId != lastHazardId && hazard != null && spoken) {
+                speaker.speak(
+                    "Let op: ${hazard.label.substringBefore(
+                        " · ",
+                    ).lowercase()} over ${Format.distance(hazard.distanceMeters)}",
+                )
+            }
+            lastHazardId = road.hazardId
+            val q = road.question
+            if (q != null && askNow && pendingQuestion == null && _state.value.toast == null) {
+                pendingQuestion = q
+                ahead.answered += q.id
+                _state.update { it.copy(toast = ToastMessage("${q.type.label} nog aanwezig?", "Staat er nog", "Weg")) }
+            }
+        }
+
+        fun reported(type: ReportType) {
+            val at = lastPoint
+            if (!reports.available || at == null) {
+                toast(ToastMessage("Melden lukt nu niet: geen verbinding met de Ritmo-server"))
+                return
+            }
+            // Sent straight away; the subtype can follow in the panel that opens now.
+            _state.update { it.copy(reportDone = ReportDone(type, null, type.subtypes.firstOrNull())) }
+            viewModelScope.launch {
+                try {
+                    val r = reports.report(type, null, at, lastBearing)
+                    ahead.own += r.id
+                    lastReportId = r.id
+                    trip.reportsMade++
+                    _state.update { s ->
+                        s.copy(reportDone = s.reportDone?.takeIf { it.type == type }?.copy(id = r.id))
+                    }
+                    _state.value.route?.let(::refreshRoad)
+                } catch (e: ServiceException) {
+                    _state.update { it.copy(reportDone = null) }
+                    toast(ToastMessage("Melden lukt niet: ${e.message}"))
+                }
+            }
+        }
+
+        fun chooseSubtype(subtype: String) {
+            _state.update { s -> s.copy(reportDone = s.reportDone?.copy(subtype = subtype)) }
+        }
+
+        /** "Klaar" or the countdown ran out: send the chosen subtype and thank the driver. */
+        fun finishReport() {
+            val done = _state.value.reportDone ?: return
+            _state.update { it.copy(reportDone = null) }
+            val sub = done.subtype
+            toast(
+                ToastMessage(
+                    if (sub !=
+                        null
+                    ) {
+                        "${done.type.label} (${sub.lowercase()}) gemeld. Bedankt!"
+                    } else {
+                        "${done.type.label} gemeld. Bedankt!"
+                    },
+                    undoLabel = "Ongedaan maken",
+                ),
+            )
+            val id = done.id ?: return
+            if (sub == null) return
+            viewModelScope.launch {
+                try {
+                    reports.setSubtype(id, sub)
+                } catch (_: ServiceException) {
+                    // The report itself is there; the subtype is a detail.
+                }
+            }
+        }
+
+        /** "Ongedaan" in the panel. */
+        fun undoFromPanel() {
+            _state.update { it.copy(reportDone = null) }
+            withdrawLast()
+        }
+
+        /** The main button of the message: answer the question ("Staat er nog") or take a report back. */
+        fun toastPrimary() {
+            val q = pendingQuestion
+            if (q != null) return answer(q, stillThere = true)
+            withdrawLast()
+        }
+
+        private fun withdrawLast() {
+            val id = lastReportId ?: return
+            lastReportId = null
+            viewModelScope.launch {
+                try {
+                    reports.withdraw(id)
+                    trip.reportsMade = (trip.reportsMade - 1).coerceAtLeast(0)
+                    toast(ToastMessage("Melding ingetrokken"))
+                    _state.value.route?.let(::refreshRoad)
+                } catch (e: ServiceException) {
+                    toast(ToastMessage("Intrekken lukt niet: ${e.message}"))
+                }
+            }
+        }
+
+        fun toastSecondary() {
+            pendingQuestion?.let { answer(it, stillThere = false) }
+        }
+
+        private fun answer(q: RoadReport, stillThere: Boolean) {
+            pendingQuestion = null
+            toast(ToastMessage(if (stillThere) "Bedankt, melding bevestigd" else "Bedankt, we laten het anderen weten"))
+            viewModelScope.launch {
+                try {
+                    reports.confirm(q.id, stillThere)
+                } catch (_: ServiceException) {
+                    // A lost vote is not worth bothering the driver with.
+                }
+            }
+        }
+
+        fun toast(message: ToastMessage?) {
+            // An unanswered question disappears with its message: no vote.
+            if (message == null) pendingQuestion = null
+            _state.update { it.copy(toast = message) }
+        }
 
         override fun onCleared() {
             speaker.stop()
             foreground.stop()
+            // Stopped before arriving: offer to resume from the start screen.
+            if (!_state.value.arrived) trip.markUnfinished(trip.destination)
+            trip.clearStops(notify = false)
         }
 
         /** "300 m · Sla rechtsaf de Domstraat op", with the arrival below. */
@@ -175,9 +528,7 @@ class LiveNavigationViewModel
         ): TripNotice {
             val action =
                 route.maneuvers.getOrNull(u.maneuverIndex)?.let {
-                    if (it.maneuver ==
-                        Maneuver.ARRIVE
-                    ) {
+                    if (it.maneuver == Maneuver.ARRIVE) {
                         "Bestemming"
                     } else {
                         VoiceGuide.action(it).replaceFirstChar { c -> c.uppercase() }
@@ -192,11 +543,29 @@ class LiveNavigationViewModel
             )
         }
 
-        companion object {
-            /** The simulated car drives twice as fast as real time, so a demo trip does not take too long. */
-            const val SIMULATION_SPEED_UP = 2.0
+        private companion object {
+            val TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+            const val ROAD_REFRESH_MS = 60_000L
+            const val QUIET_BEFORE_TURN_M = 500.0
+            const val AREA_LAT = 0.25
+            const val AREA_LON = 0.4
+            const val MIN_DELAY_FOR_ADVICE_S = 300
+            const val MIN_SAVING_MINUTES = 3
+            const val ADVICE_INTERVAL_MS = 5 * 60_000L
+            const val ADVICE_TIMEOUT_MS = 20_000L
         }
     }
+
+/**
+ * Wide view on the motorway, closer in town, and zoomed in on the junction just before a turn so the
+ * lanes and the exit are easy to see.
+ */
+internal fun followZoom(onMotorway: Boolean, toManeuver: Double, maneuver: Maneuver): Double {
+    val base = if (onMotorway) 15.3 else 16.6
+    val turnAhead = maneuver != Maneuver.STRAIGHT && maneuver != Maneuver.ARRIVE
+    val near = if (onMotorway) 800.0 else 250.0
+    return if (turnAhead && toManeuver < near) base + 0.8 else base
+}
 
 /** The overview sheet covers the lower half, so the whole route has to fit in the top part. */
 private const val OVERVIEW_ZOOM_OUT = 0.8
@@ -208,6 +577,7 @@ fun LiveNavigationRoute(
     onToggleSound: () -> Unit,
     onOpenMenu: () -> Unit,
     onStop: () -> Unit,
+    onArrived: () -> Unit,
     viewModel: LiveNavigationViewModel = hiltViewModel(),
 ) {
     val live by viewModel.state.collectAsStateWithLifecycle()
@@ -216,18 +586,21 @@ fun LiveNavigationRoute(
     var overviewOpen by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(live.toast) {
         if (live.toast != null) {
-            delay(3_500)
+            // A question needs time to read and answer while driving.
+            val t = live.toast
+            delay(
+                when {
+                    t?.secondaryLabel != null -> 10_000
+                    t?.undoLabel != null -> 6_000
+                    else -> 3_500
+                },
+            )
             viewModel.toast(null)
         }
     }
-    LaunchedEffect(live.arrived) {
-        if (live.arrived) {
-            delay(6_000)
-            onStop()
-        }
-    }
+    LaunchedEffect(live.arrived) { if (live.arrived) onArrived() }
     val update = live.update ?: return LoadingNavigation(live.error, onStop)
-    val nav = update.state
+    val nav = update.state.copy(reroute = live.reroute)
     NavigationScreen(
         state =
             NavigationScreenState(
@@ -247,13 +620,21 @@ fun LiveNavigationRoute(
                     }
                         ?: MapCamera(
                             target = update.snapped,
-                            zoom = if (nav.onMotorway) 15.5 else 16.8,
+                            zoom =
+                                followZoom(
+                                    nav.onMotorway,
+                                    update.distanceToManeuverMeters,
+                                    nav.instruction.maneuver,
+                                ),
                             bearing = update.bearing,
                             tilt = 45.0,
                             follow = follow,
                         ),
                 routePoints = live.route?.points.orEmpty(),
                 enforcementRestricted = Germany.enforcementRestricted(update.snapped),
+                trafficGeoJson = live.trafficGeoJson,
+                reportDone = live.reportDone,
+                mapMarks = live.mapMarks,
                 overview =
                     if (overviewOpen) {
                         RouteOverview.of(
@@ -273,7 +654,7 @@ fun LiveNavigationRoute(
                 onReport = { reportOpen = true },
                 onReportType = { type: ReportType ->
                     reportOpen = false
-                    viewModel.toast(ToastMessage("${type.label} gemeld. Bedankt!", undoLabel = "Ongedaan maken"))
+                    viewModel.reported(type)
                 },
                 onCloseReport = { reportOpen = false },
                 onToggleSound = {
@@ -290,7 +671,16 @@ fun LiveNavigationRoute(
                 onMapMoved = { follow = false },
                 onOpenMenu = onOpenMenu,
                 onStop = onStop,
-                onUndoToast = { viewModel.toast(ToastMessage("Melding ingetrokken")) },
+                onUndoToast = viewModel::toastPrimary,
+                onToastSecondary = viewModel::toastSecondary,
+                reportDone =
+                    ReportDoneActions(
+                        onSubtype = viewModel::chooseSubtype,
+                        onUndo = viewModel::undoFromPanel,
+                        onDone = viewModel::finishReport,
+                    ),
+                onAcceptReroute = viewModel::acceptReroute,
+                onDismissReroute = viewModel::dismissReroute,
             ),
     )
 }

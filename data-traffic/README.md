@@ -1,3 +1,3 @@
 # :data-traffic
 
-Placeholder module. Live traffic (NDW and others) arrives in phase 7 (see docs/ontwikkelplan.md).
+Leeg. De clients voor meldingen en verkeer staan in `core-data` (`com.ritmo.core.data.road`), de server in `server/`.

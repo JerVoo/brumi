@@ -7,7 +7,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.NavHost
@@ -15,15 +17,21 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.ritmo.BuildConfig
+import com.ritmo.core.model.GeoPoint
+import com.ritmo.core.model.Place
 import com.ritmo.core.theme.RitmoTheme
 import com.ritmo.core.theme.ThemeRegistry
+import com.ritmo.ui.arrival.ArrivalRoute
 import com.ritmo.ui.daynight.rememberIsNight
+import com.ritmo.ui.history.HistoryActions
+import com.ritmo.ui.history.HistoryScreen
 import com.ritmo.ui.home.HomeRoute
 import com.ritmo.ui.menu.MenuRoute
 import com.ritmo.ui.navigation.LiveNavigationRoute
 import com.ritmo.ui.navigation.NavigationRoute
 import com.ritmo.ui.onboarding.OnboardingRoute
 import com.ritmo.ui.route.RoutePreviewRoute
+import com.ritmo.ui.search.SearchOutcome
 import com.ritmo.ui.search.SearchRoute
 import kotlinx.serialization.Serializable
 
@@ -35,11 +43,17 @@ import kotlinx.serialization.Serializable
 
 @Serializable data class MenuDest(val navigating: Boolean)
 
-@Serializable data object SearchDest
+/** [category] and [saveAs] hold enum names: a category search, or choosing Thuis or Werk. */
+@Serializable data class SearchDest(val category: String? = null, val saveAs: String? = null, val stop: Boolean = false)
+
+@Serializable data object HistoryDest
 
 @Serializable data object RoutePreviewDest
 
-@Serializable data class LiveNavigationDest(val simulate: Boolean)
+/** [mode] is a [com.ritmo.trip.TripMode] name. */
+@Serializable data class LiveNavigationDest(val mode: String)
+
+@Serializable data object ArrivalDest
 
 /** Applies the chosen theme (with automatic day/night) and hosts the phone screens. */
 @Composable
@@ -53,6 +67,19 @@ fun RitmoAppRoot(themes: ThemeRegistry, appViewModel: AppViewModel = hiltViewMod
         val nav = rememberNavController()
         // Fixed at first composition: changing the start destination later would reset the back stack.
         val start: Any = remember { if (settings.onboardingDone) HomeDest else OnboardingDest }
+        var homeMessage by remember { mutableStateOf<String?>(null) }
+        // An address or link from another app: plan a route to it once onboarding is done.
+        val link by appViewModel.links.link.collectAsStateWithLifecycle()
+        LaunchedEffect(link, settings.onboardingDone) {
+            val text = link ?: return@LaunchedEffect
+            if (!settings.onboardingDone) return@LaunchedEffect
+            homeMessage = null
+            appViewModel.openLink(
+                text,
+                onReady = { nav.navigate(RoutePreviewDest) { popUpTo(HomeDest) } },
+                onFailed = { homeMessage = it },
+            )
+        }
         NavHost(navController = nav, startDestination = start) {
             composable<OnboardingDest> {
                 OnboardingRoute(onDone = {
@@ -63,31 +90,64 @@ fun RitmoAppRoot(themes: ThemeRegistry, appViewModel: AppViewModel = hiltViewMod
             composable<HomeDest> {
                 val recent by appViewModel.recent.collectAsStateWithLifecycle()
                 val position by appViewModel.position.collectAsStateWithLifecycle()
+                val chosen by appViewModel.chosenLocation.collectAsStateWithLifecycle()
+                val unfinished by appViewModel.unfinished.collectAsStateWithLifecycle()
+                val traffic by appViewModel.trafficGeoJson.collectAsStateWithLifecycle()
                 HomeRoute(
                     settings = settings,
                     recent = recent,
                     position = position,
                     onToggleTraffic = { appViewModel.setShowTraffic(!settings.showTraffic) },
                     onOpenMenu = { nav.navigate(MenuDest(navigating = false)) },
-                    onSearch = { nav.navigate(SearchDest) },
+                    onSearch = { nav.navigate(SearchDest()) },
                     onPlace = { place ->
                         appViewModel.planTo(place)
                         nav.navigate(RoutePreviewDest)
                     },
-                    onStartNavigation = { destination -> nav.navigate(NavigationDest(destination)) },
+                    onSavedPlace = { nav.navigate(SearchDest(saveAs = it.name)) },
+                    onCategory = { nav.navigate(SearchDest(category = it.name)) },
+                    onShowHistory = { nav.navigate(HistoryDest) },
+                    chosen = chosen,
+                    onChoose = appViewModel::choose,
+                    message = homeMessage,
+                    resume = unfinished,
+                    onDismissResume = appViewModel::dismissResume,
+                    traffic = traffic,
                 )
             }
             composable<SearchDest> {
                 SearchRoute(
                     onBack = { nav.popBackStack() },
-                    onChosen = { nav.navigate(RoutePreviewDest) { popUpTo(HomeDest) } },
+                    onChosen = { outcome ->
+                        when (outcome) {
+                            SearchOutcome.DESTINATION -> nav.navigate(RoutePreviewDest) { popUpTo(HomeDest) }
+                            SearchOutcome.SAVED -> nav.popBackStack()
+                            SearchOutcome.STOP -> nav.popBackStack<LiveNavigationDest>(inclusive = false)
+                        }
+                    },
+                )
+            }
+            composable<HistoryDest> {
+                val history by appViewModel.allHistory.collectAsStateWithLifecycle()
+                HistoryScreen(
+                    history = history,
+                    actions =
+                        HistoryActions(
+                            onBack = { nav.popBackStack() },
+                            onOpen = {
+                                appViewModel.planTo(Place(it.name, it.address, GeoPoint(it.latitude, it.longitude)))
+                                nav.navigate(RoutePreviewDest) { popUpTo(HomeDest) }
+                            },
+                            onDelete = { appViewModel.deleteHistory(it.id) },
+                            onClear = appViewModel::clearHistory,
+                        ),
                 )
             }
             composable<RoutePreviewDest> {
                 RoutePreviewRoute(
                     showSimulate = true,
                     onBack = { nav.popBackStack() },
-                    onStart = { simulate -> nav.navigate(LiveNavigationDest(simulate)) { popUpTo(HomeDest) } },
+                    onStart = { mode -> nav.navigate(LiveNavigationDest(mode.name)) { popUpTo(HomeDest) } },
                 )
             }
             composable<LiveNavigationDest> {
@@ -97,6 +157,17 @@ fun RitmoAppRoot(themes: ThemeRegistry, appViewModel: AppViewModel = hiltViewMod
                     onToggleSound = { appViewModel.setSpokenInstructions(!settings.spokenInstructions) },
                     onOpenMenu = { nav.navigate(MenuDest(navigating = true)) },
                     onStop = { nav.popBackStack(HomeDest, inclusive = false) },
+                    onArrived = { nav.navigate(ArrivalDest) { popUpTo(HomeDest) } },
+                )
+            }
+            composable<ArrivalDest> {
+                ArrivalRoute(
+                    onDone = { nav.popBackStack(HomeDest, inclusive = false) },
+                    onWhereNext = { nav.navigate(SearchDest()) { popUpTo(HomeDest) } },
+                    onParking = {
+                        appViewModel.planTo(it)
+                        nav.navigate(RoutePreviewDest) { popUpTo(HomeDest) }
+                    },
                 )
             }
             composable<NavigationDest> { entry ->
@@ -118,6 +189,9 @@ fun RitmoAppRoot(themes: ThemeRegistry, appViewModel: AppViewModel = hiltViewMod
                     appViewModel = appViewModel,
                     onClose = { nav.popBackStack() },
                     onStopNavigation = { nav.popBackStack(HomeDest, inclusive = false) },
+                    onEditSaved = { nav.navigate(SearchDest(saveAs = it.name)) },
+                    onAddStop = { nav.navigate(SearchDest(stop = true)) },
+                    showDeveloper = BuildConfig.DEBUG,
                 )
             }
         }

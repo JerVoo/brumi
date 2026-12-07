@@ -4,6 +4,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -17,10 +20,12 @@ data class ServiceEndpoints(
     val glyphsUrl: String,
     val photonUrl: String,
     val valhallaUrl: String,
+    /** The Ritmo server (reports, traffic); empty when there is none, which turns those features off. */
+    val ritmoUrl: String = "",
 )
 
 /** Thrown when a server cannot be reached or answers with an error. The message is shown to the user. */
-class ServiceException(message: String, cause: Throwable? = null) : IOException(message, cause)
+class ServiceException(message: String, cause: Throwable? = null, val status: Int? = null) : IOException(message, cause)
 
 /**
  * Small JSON-over-HTTP helper. Sends no personal data: a generic user agent and only the
@@ -29,35 +34,62 @@ class ServiceException(message: String, cause: Throwable? = null) : IOException(
 class JsonHttp(
     private val client: OkHttpClient = defaultClient(),
 ) {
-    suspend fun get(url: String): JsonElement =
+    suspend fun get(url: String, headers: Map<String, String> = emptyMap()): JsonElement =
         call(
             Request
                 .Builder()
                 .url(url)
                 .get()
                 .build(),
+            headers,
         )
 
-    suspend fun post(url: String, body: String): JsonElement =
+    suspend fun post(url: String, body: String, headers: Map<String, String> = emptyMap()): JsonElement =
         call(
             Request
                 .Builder()
                 .url(url)
                 .post(body.toRequestBody(JSON))
                 .build(),
+            headers,
         )
 
-    private suspend fun call(request: Request): JsonElement =
+    suspend fun delete(url: String, headers: Map<String, String> = emptyMap()): JsonElement =
+        call(
+            Request
+                .Builder()
+                .url(url)
+                .delete()
+                .build(),
+            headers,
+        )
+
+    private suspend fun call(request: Request, headers: Map<String, String> = emptyMap()): JsonElement =
         withContext(Dispatchers.IO) {
             val response =
                 try {
-                    client.newCall(request.newBuilder().header("User-Agent", USER_AGENT).build()).execute()
+                    val builder = request.newBuilder().header("User-Agent", USER_AGENT)
+                    headers.forEach { (k, v) -> builder.header(k, v) }
+                    client.newCall(builder.build()).execute()
                 } catch (e: IOException) {
                     throw ServiceException("Geen verbinding met de server", e)
                 }
             response.use {
                 val text = it.body.string()
-                if (!it.isSuccessful) throw ServiceException("Server antwoordt met fout ${it.code}")
+                if (!it.isSuccessful) {
+                    // The Ritmo server explains a refusal in Dutch: {"error": "..."}.
+                    val reason =
+                        runCatching {
+                            Json
+                                .parseToJsonElement(
+                                    text,
+                                ).jsonObject["error"]
+                                ?.jsonPrimitive
+                                ?.content
+                        }.getOrNull()
+                    throw ServiceException(reason ?: "Server antwoordt met fout ${it.code}", status = it.code)
+                }
+                if (text.isBlank()) return@use JsonNull
                 try {
                     Json.parseToJsonElement(text)
                 } catch (e: IllegalArgumentException) {

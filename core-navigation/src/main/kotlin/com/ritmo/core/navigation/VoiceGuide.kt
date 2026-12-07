@@ -137,6 +137,7 @@ class VoiceGuide(
                     m.exitNumber?.toIntOrNull()?.let { "neem op de rotonde de ${ordinal(it)} afslag" }
                         ?: "ga de rotonde op"
                 Maneuver.ARRIVE -> "bereik je je bestemming"
+                Maneuver.WAYPOINT -> "bereik je je tussenstop"
             }
         }
 

@@ -4,21 +4,41 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ritmo.core.data.history.HistoryRepository
 import com.ritmo.core.data.history.RecentDestination
+import com.ritmo.core.data.network.ServiceException
+import com.ritmo.core.data.road.TrafficFeed
+import com.ritmo.core.data.search.LinkResolver
+import com.ritmo.core.data.search.PlaceSearch
 import com.ritmo.core.data.settings.AppSettings
+import com.ritmo.core.data.settings.SavedPlace
 import com.ritmo.core.data.settings.SettingsRepository
 import com.ritmo.core.model.DayNightMode
 import com.ritmo.core.model.GeoPoint
 import com.ritmo.core.model.Place
+import com.ritmo.core.navigation.TrackReplay
+import com.ritmo.trip.IncomingLinks
 import com.ritmo.trip.LocationSource
 import com.ritmo.trip.TripRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import kotlin.math.round
+
+/** A point chosen on the map; [place] is null while its address is being looked up. */
+data class ChosenLocation(val point: GeoPoint, val place: Place?)
 
 /** App-wide state: settings (theme, day/night, toggles) and history. Shared by all phone screens. */
 @HiltViewModel
@@ -26,9 +46,13 @@ class AppViewModel
     @Inject
     constructor(
         private val settingsRepository: SettingsRepository,
-        historyRepository: HistoryRepository,
+        private val historyRepository: HistoryRepository,
         private val location: LocationSource,
         private val trip: TripRepository,
+        private val search: PlaceSearch,
+        private val resolver: LinkResolver,
+        val links: IncomingLinks,
+        private val traffic: TrafficFeed,
     ) : ViewModel() {
         /** Own position for the home map; a demo point when unknown or outside the region. */
         val position: StateFlow<GeoPoint?> =
@@ -38,9 +62,28 @@ class AppViewModel
                 .onStart { emit(location.startPoint().point) }
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+        val unfinished: StateFlow<Place?> = trip.unfinished
+
+        /** Number of points in the loaded GPS track (developer setting), 0 when none. */
+        private val track = MutableStateFlow(trip.replayTrack?.size ?: 0)
+        val trackPoints: StateFlow<Int> = track
+
+        fun loadTrack(gpx: String) {
+            val points = TrackReplay.parseGpx(gpx)
+            trip.replayTrack = points.takeIf { it.size >= 2 }
+            track.value = trip.replayTrack?.size ?: 0
+        }
+
+        fun dismissResume() = trip.markUnfinished(null)
+
+        val stops: StateFlow<List<Place>> = trip.stops
+
+        fun removeStops() = trip.clearStops()
+
         fun planTo(place: Place) {
             trip.destination = place
             trip.route = null
+            trip.clearStops(notify = false)
         }
 
         /** Null until the settings have been read, so the first frame never shows the wrong theme. */
@@ -48,10 +91,105 @@ class AppViewModel
             settingsRepository.settings
                 .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+        /**
+         * Traffic layer around the own position for the home map, while the traffic button is on. Refetched every
+         * minute and when the position moves to another 0.1° cell.
+         */
+        @OptIn(ExperimentalCoroutinesApi::class)
+        val trafficGeoJson: StateFlow<String?> =
+            combine(
+                position
+                    .filterNotNull()
+                    .map {
+                        GeoPoint(
+                            round(it.lat * 10) / 10,
+                            round(it.lon * 10) / 10,
+                        )
+                    }.distinctUntilChanged(),
+                settingsRepository.settings.map { it.showTraffic }.distinctUntilChanged(),
+            ) { cell, show -> cell.takeIf { show && traffic.available } }
+                .flatMapLatest { cell ->
+                    if (cell == null) {
+                        flowOf<String?>(null)
+                    } else {
+                        flow<String?> {
+                            while (true) {
+                                try {
+                                    emit(traffic.area(cell.lon - 0.4, cell.lat - 0.25, cell.lon + 0.4, cell.lat + 0.25))
+                                } catch (_: ServiceException) {
+                                    // Keep the last layer.
+                                }
+                                delay(60_000)
+                            }
+                        }
+                    }
+                }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
         val recent: StateFlow<List<RecentDestination>> =
             historyRepository
                 .recent()
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+        val allHistory: StateFlow<List<RecentDestination>> =
+            historyRepository
+                .recent(limit = 200)
+                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+        fun clearHistory() = launch { historyRepository.clear() }
+
+        fun deleteHistory(id: Long) = launch { historyRepository.delete(id) }
+
+        /** The point chosen with a long press, with its address once known. */
+        private val chosen = MutableStateFlow<ChosenLocation?>(null)
+        val chosenLocation: StateFlow<ChosenLocation?> = chosen
+
+        fun choose(point: GeoPoint?) {
+            chosen.value = point?.let { ChosenLocation(it, null) }
+            point ?: return
+            viewModelScope.launch {
+                val address =
+                    try {
+                        search.reverse(point)
+                    } catch (_: ServiceException) {
+                        null
+                    }
+                if (chosen.value?.point == point) {
+                    chosen.value = ChosenLocation(point, address ?: Place(LinkResolver.coordinates(point), "", point))
+                }
+            }
+        }
+
+        /** Resolves a link from another app into a destination; [onReady] is called when the route can be planned. */
+        fun openLink(text: String, onReady: () -> Unit, onFailed: (String) -> Unit) {
+            links.consume()
+            viewModelScope.launch {
+                val place =
+                    try {
+                        resolver.resolve(text, location.startPoint().point)
+                    } catch (e: ServiceException) {
+                        onFailed(e.message ?: "Adres niet gevonden")
+                        return@launch
+                    }
+                if (place == null) {
+                    onFailed("Dit adres kon Ritmo niet vinden")
+                } else {
+                    planTo(place)
+                    onReady()
+                }
+            }
+        }
+
+        fun setSavedPlace(which: SavedPlace, place: Place?) = launch { settingsRepository.setSavedPlace(which, place) }
+
+        fun setAvoidTolls(on: Boolean) = launch { settingsRepository.setAvoidTolls(on) }
+
+        fun setAvoidFerries(on: Boolean) = launch { settingsRepository.setAvoidFerries(on) }
+
+        fun setSpeedMargin(kmh: Int) = launch { settingsRepository.setSpeedMargin(kmh) }
+
+        fun setSpeedWarningSound(on: Boolean) = launch { settingsRepository.setSpeedWarningSound(on) }
+
+        fun setSimulationSpeed(factor: Float) = launch { settingsRepository.setSimulationSpeed(factor) }
 
         fun setTheme(id: String) = launch { settingsRepository.setTheme(id) }
 

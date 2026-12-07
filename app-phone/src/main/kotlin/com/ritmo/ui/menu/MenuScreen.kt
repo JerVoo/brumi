@@ -1,5 +1,7 @@
 package com.ritmo.ui.menu
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,17 +18,22 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ritmo.core.data.settings.AppSettings
+import com.ritmo.core.data.settings.SavedPlace
 import com.ritmo.core.map.PlaceholderMap
 import com.ritmo.core.map.PlaceholderScene
 import com.ritmo.core.model.DayNightMode
+import com.ritmo.core.model.Place
 import com.ritmo.core.theme.RitmoTheme
 import com.ritmo.core.theme.ThemeSpec
 import com.ritmo.core.theme.components.themedSurface
@@ -36,6 +43,7 @@ import com.ritmo.core.theme.slots.VehicleParams
 import com.ritmo.ui.AppViewModel
 import com.ritmo.ui.components.ListRow
 import com.ritmo.ui.components.SectionTitle
+import com.ritmo.ui.components.StepperRow
 import com.ritmo.ui.components.ThemedBackground
 import com.ritmo.ui.components.ToggleRow
 
@@ -47,6 +55,16 @@ data class MenuUiState(
     val avoidMotorways: Boolean,
     val askReportConfirmation: Boolean,
     val navigating: Boolean,
+    val avoidTolls: Boolean = false,
+    val avoidFerries: Boolean = false,
+    val home: Place? = null,
+    val work: Place? = null,
+    val speedMarginKmh: Int = 2,
+    val speedWarningSound: Boolean = true,
+    /** Shown in debug builds only. */
+    val simulationSpeed: Float? = null,
+    val trackPoints: Int = 0,
+    val stops: List<Place> = emptyList(),
 )
 
 data class MenuActions(
@@ -57,6 +75,15 @@ data class MenuActions(
     val onAskReportConfirmation: (Boolean) -> Unit = {},
     val onStopNavigation: () -> Unit = {},
     val onClose: () -> Unit = {},
+    val onAvoidTolls: (Boolean) -> Unit = {},
+    val onAvoidFerries: (Boolean) -> Unit = {},
+    val onEditSaved: (SavedPlace) -> Unit = {},
+    val onSpeedMargin: (Int) -> Unit = {},
+    val onSpeedWarningSound: (Boolean) -> Unit = {},
+    val onSimulationSpeed: (Float) -> Unit = {},
+    val onLoadTrack: () -> Unit = {},
+    val onAddStop: () -> Unit = {},
+    val onRemoveStops: () -> Unit = {},
 )
 
 @Composable
@@ -67,7 +94,22 @@ fun MenuRoute(
     appViewModel: AppViewModel,
     onClose: () -> Unit,
     onStopNavigation: () -> Unit,
+    onEditSaved: (SavedPlace) -> Unit,
+    showDeveloper: Boolean,
+    onAddStop: () -> Unit = {},
 ) {
+    val stops by appViewModel.stops.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val trackPoints by appViewModel.trackPoints.collectAsStateWithLifecycle()
+    val pickTrack =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            uri ?: return@rememberLauncherForActivityResult
+            context.contentResolver
+                .openInputStream(uri)
+                ?.bufferedReader()
+                ?.use { it.readText() }
+                ?.let(appViewModel::loadTrack)
+        }
     MenuScreen(
         state =
             MenuUiState(
@@ -78,6 +120,15 @@ fun MenuRoute(
                 avoidMotorways = settings.avoidMotorways,
                 askReportConfirmation = settings.askReportConfirmation,
                 navigating = navigating,
+                avoidTolls = settings.avoidTolls,
+                avoidFerries = settings.avoidFerries,
+                home = settings.home,
+                work = settings.work,
+                speedMarginKmh = settings.speedMarginKmh,
+                speedWarningSound = settings.speedWarningSound,
+                simulationSpeed = settings.simulationSpeed.takeIf { showDeveloper },
+                trackPoints = trackPoints,
+                stops = stops,
             ),
         actions =
             MenuActions(
@@ -88,6 +139,22 @@ fun MenuRoute(
                 onAskReportConfirmation = appViewModel::setAskReportConfirmation,
                 onStopNavigation = onStopNavigation,
                 onClose = onClose,
+                onAvoidTolls = appViewModel::setAvoidTolls,
+                onAvoidFerries = appViewModel::setAvoidFerries,
+                onEditSaved = onEditSaved,
+                onSpeedMargin = appViewModel::setSpeedMargin,
+                onSpeedWarningSound = appViewModel::setSpeedWarningSound,
+                onSimulationSpeed = appViewModel::setSimulationSpeed,
+                onAddStop = onAddStop,
+                onRemoveStops = {
+                    appViewModel.removeStops()
+                    onClose()
+                },
+                onLoadTrack = {
+                    pickTrack.launch(
+                        arrayOf("application/gpx+xml", "application/xml", "text/xml", "*/*"),
+                    )
+                },
             ),
     )
 }
@@ -114,6 +181,24 @@ fun MenuScreen(state: MenuUiState, actions: MenuActions) {
                     ActionButtonParams("Klaar", null, actions.onClose, ButtonEmphasis.Primary),
                     Modifier,
                 )
+            }
+
+            if (state.navigating) {
+                Text(t.typography.transform("Rit"), style = t.typography.title, color = t.colors.onPanel)
+                ListRow(
+                    title = "Tussenstop toevoegen",
+                    subtitle = "Zoeken, of tanken, laden en parkeren langs de route",
+                    iconKey = "pin_add",
+                    onClick = actions.onAddStop,
+                )
+                if (state.stops.isNotEmpty()) {
+                    ListRow(
+                        title = "Tussenstop verwijderen",
+                        subtitle = state.stops.joinToString(", ") { it.name },
+                        iconKey = "trash",
+                        onClick = actions.onRemoveStops,
+                    )
+                }
             }
 
             Text(t.typography.transform("Thema"), style = t.typography.title, color = t.colors.onPanel)
@@ -144,10 +229,56 @@ fun MenuScreen(state: MenuUiState, actions: MenuActions) {
                 )
             }
 
+            Text(t.typography.transform("Mijn plaatsen"), style = t.typography.title, color = t.colors.onPanel)
+            SavedPlace.entries.forEach { which ->
+                val place = if (which == SavedPlace.HOME) state.home else state.work
+                ListRow(
+                    title = which.label,
+                    subtitle =
+                        place?.let { listOf(it.name, it.detail).filter { s -> s.isNotBlank() }.joinToString(", ") }
+                            ?: "Nog niet ingesteld",
+                    iconKey = if (which == SavedPlace.HOME) "home" else "work",
+                    trailing = if (place == null) "Instellen" else "Wijzigen",
+                    onClick = { actions.onEditSaved(which) },
+                )
+            }
+
+            Text(t.typography.transform("Route"), style = t.typography.title, color = t.colors.onPanel)
+            ToggleRow("Snelwegen vermijden", state.avoidMotorways, actions.onAvoidMotorways)
+            ToggleRow("Tol vermijden", state.avoidTolls, actions.onAvoidTolls)
+            ToggleRow("Veerboten vermijden", state.avoidFerries, actions.onAvoidFerries)
+
             Text(t.typography.transform("Rijden"), style = t.typography.title, color = t.colors.onPanel)
             ToggleRow("Gesproken instructies", state.spokenInstructions, actions.onSpoken)
-            ToggleRow("Snelwegen vermijden", state.avoidMotorways, actions.onAvoidMotorways)
             ToggleRow("Vragen of meldingen kloppen", state.askReportConfirmation, actions.onAskReportConfirmation)
+            StepperRow(
+                "Snelheidsmarge",
+                "${state.speedMarginKmh} km/u",
+                onMinus = { actions.onSpeedMargin(state.speedMarginKmh - 1) },
+                onPlus = { actions.onSpeedMargin(state.speedMarginKmh + 1) },
+            )
+            ToggleRow("Geluid bij te hard rijden", state.speedWarningSound, actions.onSpeedWarningSound)
+
+            state.simulationSpeed?.let { speed ->
+                Text(t.typography.transform("Ontwikkelaar"), style = t.typography.title, color = t.colors.onPanel)
+                StepperRow(
+                    "Snelheid simulatie",
+                    "${speed.formatFactor()}×",
+                    onMinus = { actions.onSimulationSpeed(SIM_SPEEDS.lastOrNull { it < speed } ?: speed) },
+                    onPlus = { actions.onSimulationSpeed(SIM_SPEEDS.firstOrNull { it > speed } ?: speed) },
+                )
+                ListRow(
+                    title = "GPS-spoor (GPX) laden",
+                    subtitle =
+                        if (state.trackPoints > 0) {
+                            "${state.trackPoints} punten geladen: kies Spoor bij de route"
+                        } else {
+                            "Speelt een opgenomen rit af in plaats van GPS"
+                        },
+                    iconKey = "route",
+                    onClick = actions.onLoadTrack,
+                )
+            }
 
             if (state.navigating) {
                 t.slots.actionButton(
@@ -158,6 +289,10 @@ fun MenuScreen(state: MenuUiState, actions: MenuActions) {
         }
     }
 }
+
+private val SIM_SPEEDS = listOf(0.5f, 1f, 2f, 4f, 8f)
+
+private fun Float.formatFactor(): String = if (this % 1f == 0f) toInt().toString() else toString().replace('.', ',')
 
 /** Small live preview of a theme: its own map colours, vehicle and a panel, drawn by that theme itself. */
 @Composable

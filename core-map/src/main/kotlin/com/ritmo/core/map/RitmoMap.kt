@@ -3,27 +3,41 @@ package com.ritmo.core.map
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.ritmo.core.model.GeoPoint
 import com.ritmo.core.model.Hazard
+import com.ritmo.core.model.MapMark
 import com.ritmo.core.theme.RitmoTheme
+import com.ritmo.core.theme.components.ThemedIcon
+import com.ritmo.core.theme.slots.MapMarkerParams
+import com.ritmo.core.theme.slots.MatrixBoardParams
+import com.ritmo.core.theme.slots.ReportTooltipParams
+import com.ritmo.core.theme.slots.SpeedSignParams
 import com.ritmo.core.theme.slots.VehicleParams
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
@@ -69,14 +83,61 @@ fun ThemedMap(
     showTraffic: Boolean = false,
     hazard: Hazard? = null,
     zoom: Float = 1f,
+    /** A long press on the map; null disables it. */
+    onLongPress: ((GeoPoint) -> Unit)? = null,
+    /** A chosen location, marked with the theme's pin. */
+    pin: GeoPoint? = null,
+    /** Other routes to choose from, drawn under the route in the theme's alternative colour. */
+    alternatives: List<List<GeoPoint>> = emptyList(),
+    /** Live traffic as GeoJSON (lines and points with a "level"), drawn when [showTraffic] is on. */
+    traffic: String? = null,
+    /** Reports and matrix gantries drawn at their place, in the theme's marker and matrix board slots. */
+    marks: List<MapMark> = emptyList(),
 ) {
     val source = LocalMapSource.current
     if (source == null || camera == null) {
-        PlaceholderMap(modifier, placeholderScene, placeholderRoute, showTraffic, hazard, showVehicle, anchor, zoom)
+        Box(modifier) {
+            PlaceholderMap(
+                Modifier.fillMaxSize(),
+                placeholderScene,
+                placeholderRoute,
+                showTraffic,
+                hazard,
+                showVehicle,
+                anchor,
+                zoom,
+            )
+            // The placeholder has no real coordinates: show the pin in the middle.
+            if (pin != null) PinMarker(Modifier.align(Alignment.Center))
+        }
     } else {
-        RitmoMap(modifier, source, camera, route, anchor, showVehicle, onUserMovedMap)
+        RitmoMap(
+            modifier,
+            source,
+            camera,
+            route,
+            anchor,
+            showVehicle,
+            onUserMovedMap,
+            onLongPress,
+            pin,
+            alternatives,
+            traffic.takeIf { showTraffic },
+            marks,
+        )
     }
 }
+
+/** The theme's pin, with its point at the bottom centre. */
+@Composable
+private fun PinMarker(modifier: Modifier) {
+    val t = RitmoTheme.current
+    Box(modifier.padding(bottom = PIN_SIZE)) {
+        ThemedIcon("pin", t.colors.accent, size = PIN_SIZE)
+    }
+}
+
+private val PIN_SIZE = 40.dp
 
 @Composable
 private fun RitmoMap(
@@ -87,6 +148,11 @@ private fun RitmoMap(
     anchor: MapAnchor,
     showVehicle: Boolean,
     onUserMovedMap: () -> Unit,
+    onLongPress: ((GeoPoint) -> Unit)?,
+    pin: GeoPoint?,
+    alternatives: List<List<GeoPoint>>,
+    traffic: String?,
+    marks: List<MapMark>,
 ) {
     val theme = RitmoTheme.current
     val context = LocalContext.current
@@ -100,6 +166,9 @@ private fun RitmoMap(
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
     val onMoved by rememberUpdatedState(onUserMovedMap)
+    val onLong by rememberUpdatedState(onLongPress)
+    // Bumped on every camera move so overlays tied to a coordinate (the pin) follow the map.
+    var cameraTick by remember { mutableIntStateOf(0) }
 
     DisposableEffect(lifecycle, mapView) {
         val observer =
@@ -129,6 +198,12 @@ private fun RitmoMap(
             m.addOnCameraMoveStartedListener { reason ->
                 if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) onMoved()
             }
+            m.addOnCameraMoveListener { cameraTick++ }
+            m.addOnMapLongClickListener { latLng ->
+                val handler = onLong ?: return@addOnMapLongClickListener false
+                handler(GeoPoint(latLng.latitude, latLng.longitude))
+                true
+            }
             map = m
         }
     }
@@ -141,6 +216,15 @@ private fun RitmoMap(
         style?.getSourceAs<GeoJsonSource>(MapStyle.ROUTE_SOURCE)?.setGeoJson(
             if (route.size >= 2) MapStyle.routeGeoJson(route) else """{"type":"FeatureCollection","features":[]}""",
         )
+    }
+
+    LaunchedEffect(style, traffic) {
+        style?.getSourceAs<GeoJsonSource>(MapStyle.TRAFFIC_SOURCE)?.setGeoJson(
+            traffic ?: MapStyle.linesGeoJson(emptyList()),
+        )
+    }
+    LaunchedEffect(style, alternatives) {
+        style?.getSourceAs<GeoJsonSource>(MapStyle.ALTERNATIVES_SOURCE)?.setGeoJson(MapStyle.linesGeoJson(alternatives))
     }
 
     BoxWithConstraints(modifier) {
@@ -167,6 +251,60 @@ private fun RitmoMap(
             m.easeCamera(CameraUpdateFactory.newCameraPosition(position), 900, false)
         }
         AndroidView({ mapView }, Modifier.fillMaxSize())
+        val m = map
+        if (pin != null && m != null) {
+            @Suppress("UNUSED_EXPRESSION")
+            cameraTick
+            val screen = m.projection.toScreenLocation(LatLng(pin.lat, pin.lon))
+            val pinPx = with(density) { PIN_SIZE.roundToPx() }
+            PinMarker(
+                Modifier
+                    .offset { IntOffset((screen.x - pinPx / 2f).roundToInt(), (screen.y - pinPx).roundToInt()) },
+            )
+        }
+        if (m != null && marks.isNotEmpty()) {
+            @Suppress("UNUSED_EXPRESSION")
+            cameraTick
+            marks.forEach { mark ->
+                val screen = m.projection.toScreenLocation(LatLng(mark.point.lat, mark.point.lon))
+                if (screen.x !in -MARK_MARGIN..w + MARK_MARGIN ||
+                    screen.y !in -MARK_MARGIN..h + MARK_MARGIN
+                ) {
+                    return@forEach
+                }
+                key(mark) {
+                    when (mark) {
+                        // A report sits on the road; a gantry stands above it, its foot on the road.
+                        is MapMark.Report -> {
+                            AtScreen(screen.x, screen.y, bottom = false) {
+                                theme.slots.mapMarker(MapMarkerParams(mark.hazard), Modifier)
+                            }
+                            if (mark.focus) {
+                                val lift = with(density) { TOOLTIP_LIFT.toPx() }
+                                AtScreen(screen.x, screen.y - lift, bottom = true) {
+                                    theme.slots.reportTooltip(ReportTooltipParams(mark.hazard), Modifier)
+                                }
+                            }
+                        }
+                        is MapMark.LimitChange ->
+                            AtScreen(screen.x, screen.y, bottom = false) {
+                                theme.slots.speedSign(SpeedSignParams(mark.limitKmh, size = LIMIT_SIGN_SIZE), Modifier)
+                            }
+                        is MapMark.Gantry ->
+                            AtScreen(screen.x, screen.y, bottom = true) {
+                                theme.slots.matrixBoard(
+                                    MatrixBoardParams(mark.board),
+                                    Modifier.graphicsLayer {
+                                        scaleX = GANTRY_SCALE
+                                        scaleY = GANTRY_SCALE
+                                        transformOrigin = TransformOrigin(0.5f, 1f)
+                                    },
+                                )
+                            }
+                    }
+                }
+            }
+        }
         if (showVehicle && camera.follow) {
             Box(
                 Modifier.layout { measurable, constraints ->
@@ -187,6 +325,39 @@ private fun RitmoMap(
         }
     }
 }
+
+/** Places [content] with its centre (or its bottom centre) on a screen point of the map. */
+@Composable
+private fun AtScreen(
+    x: Float,
+    y: Float,
+    bottom: Boolean,
+    content: @Composable () -> Unit,
+) {
+    Box(
+        Modifier.layout { measurable, constraints ->
+            val p = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+            layout(constraints.maxWidth, constraints.maxHeight) {
+                p.place(
+                    IntOffset(
+                        (x - p.width / 2f).roundToInt(),
+                        (
+                            y -
+                                if (bottom) p.height.toFloat() else p.height / 2f
+                        ).roundToInt(),
+                    ),
+                )
+            }
+        },
+    ) { content() }
+}
+
+private const val MARK_MARGIN = 200f
+private val LIMIT_SIGN_SIZE = 30.dp
+
+/** Half a marker: the tooltip's line ends on top of it. */
+private val TOOLTIP_LIFT = 14.dp
+private const val GANTRY_SCALE = 0.55f
 
 /** Camera that shows the whole route. */
 fun overviewCamera(points: List<GeoPoint>): MapCamera {

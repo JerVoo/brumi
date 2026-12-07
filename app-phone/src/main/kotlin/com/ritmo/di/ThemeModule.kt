@@ -30,5 +30,6 @@ object ThemeModule {
             glyphsUrl = BuildConfig.GLYPHS_URL,
             photonUrl = BuildConfig.PHOTON_URL,
             valhallaUrl = BuildConfig.VALHALLA_URL,
+            ritmoUrl = BuildConfig.RITMO_URL,
         )
 }
