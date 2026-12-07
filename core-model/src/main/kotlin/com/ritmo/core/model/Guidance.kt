@@ -97,6 +97,16 @@ data class RerouteOffer(val savedMinutes: Int, val reason: String, val viaRoad: 
 /** A situation ahead on the map: shown as a tooltip pointing at the road. */
 data class Hazard(val type: ReportType, val label: String, val distanceMeters: Int)
 
+/** Something drawn on the map at its own place: a report or incident, or a gantry of matrix signs. */
+sealed interface MapMark {
+    val point: GeoPoint
+
+    /** [focus]: the nearest one ahead, which gets the tooltip. */
+    data class Report(override val point: GeoPoint, val hazard: Hazard, val focus: Boolean = false) : MapMark
+
+    data class Gantry(override val point: GeoPoint, val board: MatrixBoardInfo) : MapMark
+}
+
 /**
  * A short message at the bottom of the screen. [undoLabel] is its main action ("Ongedaan maken",
  * "Staat er nog"); [secondaryLabel] an optional second one ("Weg").

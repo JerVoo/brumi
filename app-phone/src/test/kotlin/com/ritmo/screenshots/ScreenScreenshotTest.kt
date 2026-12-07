@@ -1,18 +1,33 @@
 package com.ritmo.screenshots
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.ritmo.core.data.history.RecentDestination
 import com.ritmo.core.data.search.PlaceCategory
 import com.ritmo.core.model.DayNightMode
 import com.ritmo.core.model.GeoPoint
+import com.ritmo.core.model.Hazard
+import com.ritmo.core.model.MatrixAspect
+import com.ritmo.core.model.MatrixBoardInfo
 import com.ritmo.core.model.Place
 import com.ritmo.core.model.ReportType
 import com.ritmo.core.model.ToastMessage
 import com.ritmo.core.navigation.DemoNavigation
 import com.ritmo.core.theme.RitmoTheme
 import com.ritmo.core.theme.ThemeRegistry
+import com.ritmo.core.theme.slots.MapMarkerParams
+import com.ritmo.core.theme.slots.MatrixBoardParams
+import com.ritmo.core.theme.slots.ReportTooltipParams
 import com.ritmo.trip.TripSummary
 import com.ritmo.ui.ChosenLocation
 import com.ritmo.ui.arrival.ArrivalActions
@@ -65,6 +80,34 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
             RitmoTheme(registry[themeId], night) { content() }
         }
     }
+
+    /** What the map draws at a place: the nearest report with its tooltip, another report and a gantry. */
+    @Test
+    fun mapMarks() =
+        shoot("kaart-markeringen") {
+            val t = RitmoTheme.current
+            val jam = Hazard(ReportType.STOPPED_VEHICLE, "Stilstaand voertuig", 450)
+            Column(
+                Modifier.fillMaxSize().background(t.map.land).padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(24.dp),
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    t.slots.reportTooltip(ReportTooltipParams(jam), Modifier)
+                    t.slots.mapMarker(MapMarkerParams(jam), Modifier)
+                }
+                t.slots.mapMarker(MapMarkerParams(Hazard(ReportType.SPEED_CAMERA, "Flitser", 1_200)), Modifier)
+                t.slots.matrixBoard(
+                    MatrixBoardParams(
+                        MatrixBoardInfo(
+                            listOf(MatrixAspect.SpeedLimit(70), MatrixAspect.MoveLeft, MatrixAspect.LaneClosed),
+                            null,
+                        ),
+                    ),
+                    Modifier.scale(0.55f),
+                )
+            }
+        }
 
     @Test
     fun onboarding() = shoot("onboarding") { OnboardingScreen(onAllow = {}, onLater = {}) }

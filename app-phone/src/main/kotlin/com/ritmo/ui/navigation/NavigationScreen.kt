@@ -28,6 +28,7 @@ import com.ritmo.core.map.MapCamera
 import com.ritmo.core.map.PlaceholderScene
 import com.ritmo.core.map.ThemedMap
 import com.ritmo.core.model.GeoPoint
+import com.ritmo.core.model.MapMark
 import com.ritmo.core.model.ReportType
 import com.ritmo.core.model.ToastMessage
 import com.ritmo.core.navigation.DemoNavigation
@@ -58,6 +59,8 @@ data class NavigationScreenState(
     val trafficGeoJson: String? = null,
     /** Just reported: the sheet shows subtypes, undo and a countdown. */
     val reportDone: ReportDone? = null,
+    /** Reports and gantries ahead, drawn on the map at their place. */
+    val mapMarks: List<MapMark> = emptyList(),
     /** The report sheet closes by itself; off in screenshot tests. */
     val autoClose: Boolean = true,
 )
@@ -173,6 +176,7 @@ fun NavigationScreen(state: NavigationScreenState, actions: NavigationActions) {
             showTraffic = state.showTraffic,
             hazard = hazard,
             traffic = state.trafficGeoJson,
+            marks = state.mapMarks,
         )
         t.slots.navigationHud(
             NavigationHudParams(
