@@ -213,4 +213,29 @@ object Polyline {
         }
         return result
     }
+
+    fun encode(points: List<GeoPoint>, precision: Int = 6): String {
+        val factor = Math.pow(10.0, precision.toDouble())
+        val out = StringBuilder()
+        var lastLat = 0L
+        var lastLon = 0L
+        for (p in points) {
+            val lat = Math.round(p.lat * factor)
+            val lon = Math.round(p.lon * factor)
+            write(lat - lastLat, out)
+            write(lon - lastLon, out)
+            lastLat = lat
+            lastLon = lon
+        }
+        return out.toString()
+    }
+
+    private fun write(delta: Long, out: StringBuilder) {
+        var v = if (delta < 0) (delta shl 1).inv() else delta shl 1
+        while (v >= 0x20) {
+            out.append(((0x20 or (v and 0x1f).toInt()) + 63).toChar())
+            v = v shr 5
+        }
+        out.append((v.toInt() + 63).toChar())
+    }
 }

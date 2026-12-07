@@ -267,8 +267,8 @@ Doel: de bestuurder ziet altijd de geldende limiet en de eigen snelheid, en ziet
 **Taken**
 
 - [ ] Importjob op de server: RWS-limieten koppelen aan de OSM-wegen die Valhalla gebruikt (map matching van NWB-wegvakken op OSM), maandelijks verversen.
-- [ ] Limieten meesturen met de route (per segment), zodat de app ook zonder netwerk de limiet onderweg kent.
-- [ ] Huidige snelheid uit GPS tonen (`CurrentSpeed`-slot), rood of themawaarschuwing bij meer dan 2 km/u boven de limiet; optioneel geluidssignaal.
+- [x] Limieten meesturen met de route (per segment), zodat de app ook zonder netwerk de limiet onderweg kent.
+- [x] Huidige snelheid uit GPS tonen (`CurrentSpeed`-slot), rood of themawaarschuwing bij meer dan 2 km/u boven de limiet; optioneel geluidssignaal.
 - [ ] Komende limietwijziging als klein bord op de kaart, op de plek waar de wijziging ingaat, zonder tekst erbij.
 - [ ] Tijdsafhankelijke limieten correct toepassen op basis van de huidige tijd.
 - [ ] Instelling: snelheidsmarge en waarschuwingsgeluid aan/uit.
@@ -530,3 +530,4 @@ Uitgaande van één ervaren Android-ontwikkelaar voltijds plus een backend-ontwi
 - **2026-12-07** — Routekeuze in het routevoorbeeld: snelste route, een route zonder snelweg en (als de server die geeft) een alternatief, zonder dubbele routes. Recente bestemmingen komen nog maar één keer in de lijst.
 - **2026-12-07** — Navigatie loopt door met het scherm uit of een andere app ervoor: voorgronddienst (type locatie) met een stille melding die de volgende instructie en de aankomsttijd toont; tikken opent de app.
 - **2026-12-07** — Duitsland-regel (StVO § 23 lid 1c) in de app: op en binnen 5 km van de (vereenvoudigde) Duitse grens verdwijnen de tegels Flitser, Politie en Trajectcontrole uit het meldscherm en worden flitserwaarschuwingen niet getoond. Landbepaling op de GPS-positie bij elke update, dus ook direct na de grens. De marge betekent dat ook vlak aan de Nederlandse kant van de grens (bijv. Venlo, Kerkrade) geen flitsers worden getoond; bewust aan de veilige kant.
+- **2026-12-07** — Snelheidslimieten tijdens de rit: bij het starten haalt de app eenmalig de limiet per wegvak langs de hele route op (OSM `maxspeed` via Valhalla `trace_attributes`), zodat het bord onderweg ook zonder netwerk klopt. Huidige snelheid uit GPS, rood boven limiet plus marge. RWS-limieten, tijdsafhankelijke limieten en het bord voor een komende wijziging volgen met de eigen server (fase 6). Nog niet bij vrij rijden zonder route.

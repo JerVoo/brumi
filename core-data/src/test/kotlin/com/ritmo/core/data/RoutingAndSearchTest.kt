@@ -4,11 +4,13 @@ import com.ritmo.core.data.network.JsonHttp
 import com.ritmo.core.data.routing.Polyline
 import com.ritmo.core.data.routing.RouteOptions
 import com.ritmo.core.data.routing.ValhallaRouter
+import com.ritmo.core.data.routing.ValhallaSpeedLimits
 import com.ritmo.core.data.search.PhotonPlaceSearch
 import com.ritmo.core.model.Country
 import com.ritmo.core.model.GeoPoint
 import com.ritmo.core.model.Maneuver
 import com.ritmo.core.model.Place
+import com.ritmo.core.model.Route
 import kotlinx.coroutines.test.runTest
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -67,6 +69,39 @@ class RoutingAndSearchTest {
         }
 
     @Test
+    fun `polyline encoding round-trips`() {
+        val points = listOf(GeoPoint(52.0894, 5.1101), GeoPoint(52.091234, 5.098765), GeoPoint(51.9, 5.3))
+        val back = Polyline.decode(Polyline.encode(points))
+        points.zip(back).forEach { (a, b) ->
+            assertEquals(a.lat, b.lat, 1e-6)
+            assertEquals(a.lon, b.lon, 1e-6)
+        }
+    }
+
+    @Test
+    fun `speed limits are laid out along the route`() =
+        runTest {
+            server.enqueue(MockResponse.Builder().body(SPEED_LIMITS).build())
+            val limits = ValhallaSpeedLimits(server.url("/").toString(), http)
+            val destination = Place("X", "", GeoPoint(52.1, 5.0))
+            val profile =
+                limits.along(
+                    Route(listOf(GeoPoint(52.0, 5.0), destination.point), emptyList(), 0.0, 0.0, destination),
+                )
+            assertEquals(30, profile.limitAt(0.0))
+            assertEquals(30, profile.limitAt(199.0))
+            assertEquals(null, profile.limitAt(250.0))
+            assertEquals(100, profile.limitAt(1_000.0))
+            assertEquals(null, profile.limitAt(5_000.0))
+            val body =
+                server
+                    .takeRequest()
+                    .body!!
+                    .utf8()
+            assertTrue(body.contains("edge_walk"))
+        }
+
+    @Test
     fun `avoid settings and heading are sent to valhalla`() =
         runTest {
             server.enqueue(MockResponse.Builder().body(VALHALLA).build())
@@ -105,6 +140,10 @@ class RoutingAndSearchTest {
         }
 
     private companion object {
+        val SPEED_LIMITS =
+            """{"edges":[{"speed_limit":30,"length":0.2},{"length":0.1},""" +
+                """{"speed_limit":100,"length":1.5},{"speed_limit":255,"length":3.0}]}"""
+
         val VALHALLA =
             """
             {"trip":{"summary":{"length":4.2,"time":300},"legs":[{"shape":"_izlhA~rlgdF_{geC~ywl@_kwzCn`{nI","maneuvers":[
