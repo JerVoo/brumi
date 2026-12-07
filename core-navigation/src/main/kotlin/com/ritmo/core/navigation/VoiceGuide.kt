@@ -121,7 +121,7 @@ class VoiceGuide(
         ): String {
             val road = m.road.takeIf { withNames && it.isNotBlank() && !it.startsWith("Afrit") }
             val towards = m.towards?.takeIf { withNames && it.isNotBlank() }
-            val onto = road?.let { " de $it op" } ?: ""
+            val onto = road?.let { " naar $it" } ?: ""
             return when (m.maneuver) {
                 Maneuver.STRAIGHT -> "ga rechtdoor" + (road?.let { " op $it" } ?: "")
                 Maneuver.SLIGHT_LEFT -> "houd links aan" + (towards?.let { " richting $it" } ?: "")
