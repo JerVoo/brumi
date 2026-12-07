@@ -131,6 +131,16 @@ open class ReportServiceTest {
     }
 
     @Test
+    fun `reporter can set the subtype shortly after`() {
+        val r = service.create(a, utrecht.copy(subtype = null))
+        assertEquals("Langzaam", service.setSubtype(r.id, a, "Langzaam").subtype)
+        assertEquals("Langzaam", store.get(r.id)!!.subtype)
+        assertEquals(403, assertFailsWith<ReportRefused> { service.setSubtype(r.id, b, "x") }.status)
+        now += 6 * 60_000
+        assertEquals(409, assertFailsWith<ReportRefused> { service.setSubtype(r.id, a, "x") }.status)
+    }
+
+    @Test
     fun `purge removes expired reports and their votes`() {
         val r = service.create(a, utrecht)
         service.vote(r.id, b, confirm = true)

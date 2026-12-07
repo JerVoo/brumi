@@ -36,6 +36,9 @@ interface RoadReports {
 
     suspend fun withdraw(id: String)
 
+    /** Sets the subtype right after reporting ("Mobiel"). */
+    suspend fun setSubtype(id: String, subtype: String?)
+
     suspend fun along(route: Route): List<RouteReport>
 }
 
@@ -90,6 +93,12 @@ class RitmoReports(
     override suspend fun withdraw(id: String) {
         check()
         http.delete("$base/v1/reports/$id", device())
+    }
+
+    override suspend fun setSubtype(id: String, subtype: String?) {
+        check()
+        val body = buildJsonObject { subtype?.let { put("subtype", it) } }
+        http.post("$base/v1/reports/$id/subtype", body.toString(), device())
     }
 
     override suspend fun along(route: Route): List<RouteReport> {

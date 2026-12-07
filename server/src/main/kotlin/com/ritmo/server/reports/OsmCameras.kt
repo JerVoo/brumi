@@ -72,6 +72,30 @@ object OsmCameras {
             )
         }
 
+    /**
+     * OSM often has one camera node per lane on a gantry: those become one camera. Cameras at the start or end
+     * of an average speed section belong to that section and are dropped (the section warns already).
+     */
+    fun tidy(cameras: List<SpeedCamera>, sections: List<SpeedCamera>): List<SpeedCamera> {
+        val ends = sections.flatMap { listOfNotNull(it.position, it.end) }
+        val kept = mutableListOf<SpeedCamera>()
+        cameras
+            .filter { c -> ends.none { it.distanceTo(c.position) < SECTION_DEVICE_METERS } }
+            .forEach { c ->
+                val same = kept.indexOfFirst { it.position.distanceTo(c.position) < SAME_GANTRY_METERS }
+                if (same < 0) {
+                    kept += c
+                } else {
+                    val k = kept[same]
+                    kept[same] = k.copy(heading = k.heading ?: c.heading, limitKmh = k.limitKmh ?: c.limitKmh)
+                }
+            }
+        return kept
+    }
+
+    private const val SAME_GANTRY_METERS = 50.0
+    private const val SECTION_DEVICE_METERS = 80.0
+
     fun parseSections(json: String): List<SpeedCamera> {
         val elements = Json.parseToJsonElement(json).jsonObject["elements"]?.jsonArray.orEmpty().map { it.jsonObject }
         val nodes =
@@ -141,8 +165,9 @@ class OsmCameraImporter(
         val sections = OsmCameras.parseSections(query(OsmCameras.SECTION_QUERY))
         // Keep the last good set when a download comes back (nearly) empty.
         if (cameras.size < 100) throw IllegalStateException("Too few cameras from Overpass: ${cameras.size}")
-        store.replaceCameras(OsmCameras.SOURCE, cameras + sections)
-        log.info("OSM: {} fixed cameras, {} average speed sections", cameras.size, sections.size)
+        val fixed = OsmCameras.tidy(cameras, sections)
+        store.replaceCameras(OsmCameras.SOURCE, fixed + sections)
+        log.info("OSM: {} fixed cameras ({} nodes), {} average speed sections", fixed.size, cameras.size, sections.size)
     }
 
     private companion object {

@@ -80,7 +80,8 @@ class PostgresReportStore(private val db: DataSource) : ReportStore {
     override fun update(report: StoredReport) {
         sql {
             it.exec(
-                "UPDATE reports SET confirmations = ?, denials = ?, expires_at = ? WHERE id = ?",
+                "UPDATE reports SET subtype = ?, confirmations = ?, denials = ?, expires_at = ? WHERE id = ?",
+                report.subtype,
                 report.confirmations,
                 report.denials,
                 report.expiresAt,

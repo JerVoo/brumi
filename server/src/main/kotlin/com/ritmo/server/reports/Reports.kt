@@ -97,6 +97,9 @@ data class ReportDto(
 )
 
 @Serializable
+data class SubtypeChange(val subtype: String? = null)
+
+@Serializable
 data class NewReport(
     val type: String,
     val subtype: String? = null,

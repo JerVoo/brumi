@@ -13,9 +13,9 @@ import org.testcontainers.utility.DockerImageName
 class PostgresReportStoreTest : ReportServiceTest() {
     override fun store(): ReportStore {
         assumeTrue(docker, "Docker is not running")
-        val db = container
-        return postgresStore(ServerConfig(databaseUrl = db.jdbcUrl, databaseUser = db.username, databasePassword = db.password))
-            .also { truncate(db) }
+        val store = shared
+        truncate(container)
+        return store
     }
 
     private fun truncate(db: PostgreSQLContainer<*>) {
@@ -28,6 +28,11 @@ class PostgresReportStoreTest : ReportServiceTest() {
         private val docker by lazy { runCatching { DockerClientFactory.instance().isDockerAvailable }.getOrDefault(false) }
         private val container by lazy {
             PostgreSQLContainer(DockerImageName.parse("postgis/postgis:17-3.5").asCompatibleSubstituteFor("postgres")).also { it.start() }
+        }
+
+        /** One pool for all tests; each test starts with empty tables. */
+        private val shared by lazy {
+            postgresStore(ServerConfig(databaseUrl = container.jdbcUrl, databaseUser = container.username, databasePassword = container.password))
         }
     }
 }

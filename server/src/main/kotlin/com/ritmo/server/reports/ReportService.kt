@@ -109,6 +109,17 @@ class ReportService(
         store.delete(id)
     }
 
+    /** The reporter picks a subtype right after reporting ("Mobiel", "Stilstand"). */
+    fun setSubtype(id: String, deviceId: String?, subtype: String?): ReportDto {
+        val device = deviceKey(deviceId)
+        val report = store.get(id) ?: throw ReportRefused(404, "Melding niet gevonden")
+        if (report.deviceKey != device) throw ReportRefused(403, "Niet jouw melding")
+        if (clock() - report.createdAt > WITHDRAW_WINDOW) throw ReportRefused(409, "Aanpassen kan alleen kort na het melden")
+        val updated = report.copy(subtype = subtype?.trim()?.take(40)?.ifEmpty { null })
+        store.update(updated)
+        return updated.toDto()
+    }
+
     /** Active reports and cameras in a box (for the map). Enforcement in Germany is never sent. */
     fun area(box: BBox): List<ReportDto> {
         val now = clock()

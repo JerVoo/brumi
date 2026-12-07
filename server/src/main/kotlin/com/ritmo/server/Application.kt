@@ -9,6 +9,7 @@ import com.ritmo.server.reports.PostgresReportStore
 import com.ritmo.server.reports.ReportRefused
 import com.ritmo.server.reports.ReportService
 import com.ritmo.server.reports.ReportStore
+import com.ritmo.server.reports.SubtypeChange
 import com.ritmo.server.traffic.NdwImporter
 import com.ritmo.server.traffic.TrafficService
 import com.zaxxer.hikari.HikariConfig
@@ -180,6 +181,10 @@ fun Application.ritmo(
             }
             post("/{id}/deny") {
                 call.respond(reports.vote(call.parameters["id"]!!, call.request.headers[DEVICE_HEADER], confirm = false))
+            }
+            post("/{id}/subtype") {
+                val body = call.receive<SubtypeChange>()
+                call.respond(reports.setSubtype(call.parameters["id"]!!, call.request.headers[DEVICE_HEADER], body.subtype))
             }
             delete("/{id}") {
                 reports.withdraw(call.parameters["id"]!!, call.request.headers[DEVICE_HEADER])
