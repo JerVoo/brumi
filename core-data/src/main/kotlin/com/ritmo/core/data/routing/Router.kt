@@ -34,7 +34,16 @@ interface Router {
         to: Place,
         options: RouteOptions = RouteOptions(),
         heading: Double? = null,
-    ): Route
+    ): Route = routes(from, to, options, heading, alternates = 0).first()
+
+    /** The best route first, then up to [alternates] clearly different alternatives. Never empty. */
+    suspend fun routes(
+        from: GeoPoint,
+        to: Place,
+        options: RouteOptions = RouteOptions(),
+        heading: Double? = null,
+        alternates: Int = 2,
+    ): List<Route>
 }
 
 /** Car routes from a Valhalla server, with Dutch instructions. */
@@ -42,17 +51,19 @@ class ValhallaRouter(
     private val baseUrl: String,
     private val http: JsonHttp,
 ) : Router {
-    override suspend fun route(
+    override suspend fun routes(
         from: GeoPoint,
         to: Place,
         options: RouteOptions,
         heading: Double?,
-    ): Route {
-        val request = request(from, to, options, heading)
-        val trip =
-            http.post("${baseUrl.trimEnd('/')}/route", request.toString()).jsonObject["trip"]?.jsonObject
-                ?: throw ServiceException("Geen route gevonden")
-        return parse(trip, to)
+        alternates: Int,
+    ): List<Route> {
+        val request = request(from, to, options, heading, alternates)
+        val response = http.post("${baseUrl.trimEnd('/')}/route", request.toString()).jsonObject
+        val trip = response["trip"]?.jsonObject ?: throw ServiceException("Geen route gevonden")
+        val others =
+            response["alternates"]?.jsonArray.orEmpty().mapNotNull { it.jsonObject["trip"]?.jsonObject }
+        return (listOf(trip) + others).map { parse(it, to) }
     }
 
     private fun location(
@@ -72,6 +83,7 @@ class ValhallaRouter(
         to: Place,
         options: RouteOptions,
         heading: Double?,
+        alternates: Int = 0,
     ) = buildJsonObject {
         put(
             "locations",
