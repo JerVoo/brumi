@@ -2,6 +2,7 @@ package com.ritmo.core.navigation
 
 import com.ritmo.core.model.GeoPoint
 import com.ritmo.core.model.Hazard
+import com.ritmo.core.model.MapMark
 import com.ritmo.core.model.MatrixAspect
 import com.ritmo.core.model.MatrixBoardInfo
 import com.ritmo.core.model.ReportType
@@ -21,6 +22,8 @@ data class AheadState(
     /** A driver report we just passed: ask whether it is still there. */
     val question: RoadReport? = null,
     val delayMinutes: Int = 0,
+    /** Reports, incidents and gantries a little ahead, to draw on the map where they are. */
+    val marks: List<MapMark> = emptyList(),
 )
 
 /**
@@ -116,7 +119,38 @@ class RoadAhead(
                     .firstOrNull { it.fromDriver && it.id !in own && it.id !in answered }
             }
 
+        val ahead = { at: Double, reachMeters: Double -> at - alongMeters in -MARK_BEHIND..reachMeters }
+        val marks =
+            visibleReports
+                .filter { ahead(it.alongMeters, MARK_REACH) }
+                .map { r ->
+                    MapMark.Report(
+                        r.report.point,
+                        Hazard(
+                            r.report.type,
+                            label(r.report),
+                            (r.alongMeters - alongMeters).coerceAtLeast(0.0).toInt(),
+                        ),
+                        focus = r.report.id == nearest?.second,
+                    )
+                } +
+                traffic.events
+                    .filter { ahead(it.alongMeters, MARK_REACH) }
+                    .map { e ->
+                        MapMark.Report(
+                            e.point,
+                            Hazard(e.type, e.description, (e.alongMeters - alongMeters).coerceAtLeast(0.0).toInt()),
+                            focus = e.id == nearest?.second,
+                        )
+                    } +
+                traffic.portals
+                    .filter { ahead(it.alongMeters, PORTAL_REACH) }
+                    .sortedBy { it.alongMeters }
+                    .take(MAX_GANTRIES)
+                    .map { MapMark.Gantry(it.point, MatrixBoardInfo(it.aspects, null)) }
+
         return AheadState(
+            marks = marks,
             hazard = nearest?.third,
             hazardId = nearest?.second,
             matrixBoard = board,
@@ -134,6 +168,9 @@ class RoadAhead(
         const val QUESTION_FROM = 40.0
         const val QUESTION_TO = 300.0
         const val MIN_AVERAGE_SECONDS = 5.0
+        const val MARK_REACH = 3_000.0
+        const val MARK_BEHIND = 50.0
+        const val MAX_GANTRIES = 2
 
         fun label(r: RoadReport): String = r.subtype?.let { "${r.type.label} · $it" } ?: r.type.label
 

@@ -2,6 +2,7 @@ package com.ritmo.core.navigation
 
 import com.ritmo.core.model.GeoPoint
 import com.ritmo.core.model.JamStretch
+import com.ritmo.core.model.MapMark
 import com.ritmo.core.model.MatrixAspect
 import com.ritmo.core.model.MatrixPortal
 import com.ritmo.core.model.ReportType
@@ -51,6 +52,26 @@ class RoadAheadTest {
         assertEquals(1_500, s.hazard!!.distanceMeters)
         assertNull(ahead.at(0.0, onMotorway = false, askConfirmation = true).hazard)
         assertEquals("w", ahead.at(1_600.0, onMotorway = true, askConfirmation = true).hazardId)
+    }
+
+    @Test
+    fun `map marks ahead without enforcement in germany`() {
+        val marks = ahead.at(0.0, true, true).marks
+        assertEquals(
+            setOf("Flitser", "Werk in uitvoering", "File"),
+            marks.filterIsInstance<MapMark.Report>().mapTo(mutableSetOf()) {
+                it.hazard.label
+            },
+        )
+        assertEquals(0, marks.filterIsInstance<MapMark.Gantry>().size)
+        val near = ahead.at(1_100.0, true, true).marks
+        assertEquals(1, near.filterIsInstance<MapMark.Gantry>().size)
+        assertNull(
+            near
+                .filterIsInstance<MapMark.Gantry>()
+                .single()
+                .board.advice,
+        )
     }
 
     @Test

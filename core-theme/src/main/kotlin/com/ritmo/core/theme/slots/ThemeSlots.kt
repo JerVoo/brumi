@@ -93,6 +93,9 @@ data class VehicleParams(val bearing: Float = 0f, val size: Dp = 52.dp)
 /** A hazard drawn on the road on the map. */
 data class MapMarkerParams(val hazard: Hazard)
 
+/** The label above the nearest hazard on the map; its bottom edge is the point on the road. */
+data class ReportTooltipParams(val hazard: Hazard)
+
 /** Callbacks of the navigation screen. The screen decides what they do; the HUD only places the controls. */
 data class NavigationHudActions(
     val onReport: () -> Unit = {},
@@ -148,6 +151,7 @@ data class ThemeSlots(
     val reportTile: Slot<ReportTileParams> = DefaultSlots.reportTile,
     val vehicle: Slot<VehicleParams> = DefaultSlots.vehicle,
     val mapMarker: Slot<MapMarkerParams> = DefaultSlots.mapMarker,
+    val reportTooltip: Slot<ReportTooltipParams> = DefaultSlots.reportTooltip,
 ) {
     companion object {
         /** Slot names as used in theme packages (`"slots": { "vehicle": "pixel" }`). */
@@ -169,6 +173,7 @@ data class ThemeSlots(
                 "reportTile",
                 "vehicle",
                 "mapMarker",
+                "reportTooltip",
             )
     }
 }

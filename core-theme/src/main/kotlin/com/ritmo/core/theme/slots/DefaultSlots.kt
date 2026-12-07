@@ -75,6 +75,7 @@ object DefaultSlots {
     val reportTile: Slot<ReportTileParams> = { p, m -> DefaultReportTile(p, m) }
     val vehicle: Slot<VehicleParams> = { p, m -> DefaultVehicle(p, m) }
     val mapMarker: Slot<MapMarkerParams> = { p, m -> DefaultMapMarker(p, m) }
+    val reportTooltip: Slot<ReportTooltipParams> = { p, m -> DefaultReportTooltip(p, m) }
 }
 
 /** Makes a component clickable only when an action is given. */
@@ -262,6 +263,32 @@ private fun DefaultHazardNotice(p: HazardNoticeParams, modifier: Modifier) {
         )
     }
 }
+
+/** A chip with icon, label and distance, and a line down to the point on the road. */
+@Composable
+private fun DefaultReportTooltip(p: ReportTooltipParams, modifier: Modifier) {
+    val t = RitmoTheme.current
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(
+            Modifier
+                .themedSurface(SurfaceRole.Warning, shape = t.shapes.chipShape, withEffect = false)
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            ThemedIcon(p.hazard.type.key, t.colors.onWarning, size = 16.dp)
+            Text(
+                t.typography.transform("${p.hazard.label} · ${Format.distance(p.hazard.distanceMeters)}"),
+                style = t.typography.label.copy(fontSize = 13.sp),
+                color = t.colors.onWarning,
+                maxLines = 1,
+            )
+        }
+        Box(Modifier.width(2.dp).height(TOOLTIP_STEM).background(t.map.hazard))
+    }
+}
+
+private val TOOLTIP_STEM = 34.dp
 
 /**
  * Average speed check, as in the prototype: icon, "Trajectcontrole · 4,2 km", the running average against the

@@ -306,8 +306,8 @@ Doel: files, werkzaamheden, incidenten en matrixborden staan op de kaart en op d
 
 - [x] Verkeerslaag op de kaart: druk en file in themakleuren, ook op het startscherm als de verkeersknop aan staat.
 - [x] Waarschuwingen bovenaan over de volle breedte, met thema-icoon en korte tekst (werkvak, schoolzone, file).
-- [ ] Matrixborden: bovenaan als digitale LED-weergave (rood kruis, pijlen, limieten) met advies eronder, en op de kaart op de plek van de portaal boven de weg.
-- [ ] Tooltips op de kaart voor naderende situaties (slot `ReportTooltip`), met lijntje naar het punt op de weg.
+- [x] Matrixborden: bovenaan als digitale LED-weergave (rood kruis, pijlen, limieten) met advies eronder, en op de kaart op de plek van de portaal boven de weg.
+- [x] Tooltips op de kaart voor naderende situaties (slot `ReportTooltip`), met lijntje naar het punt op de weg.
 - [x] Omleidingsadvies: als een alternatief minstens een instelbare drempel sneller is (bijv. 4 minuten), vervangt het advies de reistijdkaart op de telefoon (onderin het midden op Android Auto) met Blijven of Kies route; zonder reactie verdwijnt het na een time-out.
 - [x] Trajectcontrole: balk met gemiddelde snelheid, maximum en resterende afstand zolang je in het traject rijdt.
 - [x] Vertraging meerekenen in de aankomsttijd en die tijdens de rit bijwerken.
@@ -548,3 +548,4 @@ Uitgaande van één ervaren Android-ontwikkelaar voltijds plus een backend-ontwi
 - OSM-flitsers opgeschoond: een camera per portaal (OSM heeft vaak een knoop per rijstrook) en geen losse flitsers op begin of eind van een traject. Na import: 2.570 knopen, 220 trajecten.
 
 - Verkeerslaag ook op het startscherm zolang de verkeersknop aan staat (gebied rond de eigen positie, elke minuut ververst). Omleidingsadvies verdwijnt na 20 seconden zonder antwoord; de bestuurder blijft dan op de route.
+- Kaartmarkeringen op de echte kaart: meldingen, NDW-situaties en matrixportalen (verkleind `matrixBoard`-slot, voet op de weg) op hun eigen plek, tot 3 km vooruit; de dichtstbijzijnde krijgt een tooltip met lijntje naar het punt (nieuw slot `reportTooltip`). Flitsers en politie in Duitsland worden ook hier niet getoond. Screenshot `kaart-markeringen`; op de emulator gecontroleerd met een NDW-melding op de A10.

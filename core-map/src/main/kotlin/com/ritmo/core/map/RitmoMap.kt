@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -17,6 +18,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -28,8 +31,12 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.ritmo.core.model.GeoPoint
 import com.ritmo.core.model.Hazard
+import com.ritmo.core.model.MapMark
 import com.ritmo.core.theme.RitmoTheme
 import com.ritmo.core.theme.components.ThemedIcon
+import com.ritmo.core.theme.slots.MapMarkerParams
+import com.ritmo.core.theme.slots.MatrixBoardParams
+import com.ritmo.core.theme.slots.ReportTooltipParams
 import com.ritmo.core.theme.slots.VehicleParams
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
@@ -83,6 +90,8 @@ fun ThemedMap(
     alternatives: List<List<GeoPoint>> = emptyList(),
     /** Live traffic as GeoJSON (lines and points with a "level"), drawn when [showTraffic] is on. */
     traffic: String? = null,
+    /** Reports and matrix gantries drawn at their place, in the theme's marker and matrix board slots. */
+    marks: List<MapMark> = emptyList(),
 ) {
     val source = LocalMapSource.current
     if (source == null || camera == null) {
@@ -113,6 +122,7 @@ fun ThemedMap(
             pin,
             alternatives,
             traffic.takeIf { showTraffic },
+            marks,
         )
     }
 }
@@ -141,6 +151,7 @@ private fun RitmoMap(
     pin: GeoPoint?,
     alternatives: List<List<GeoPoint>>,
     traffic: String?,
+    marks: List<MapMark>,
 ) {
     val theme = RitmoTheme.current
     val context = LocalContext.current
@@ -250,6 +261,45 @@ private fun RitmoMap(
                     .offset { IntOffset((screen.x - pinPx / 2f).roundToInt(), (screen.y - pinPx).roundToInt()) },
             )
         }
+        if (m != null && marks.isNotEmpty()) {
+            @Suppress("UNUSED_EXPRESSION")
+            cameraTick
+            marks.forEach { mark ->
+                val screen = m.projection.toScreenLocation(LatLng(mark.point.lat, mark.point.lon))
+                if (screen.x !in -MARK_MARGIN..w + MARK_MARGIN ||
+                    screen.y !in -MARK_MARGIN..h + MARK_MARGIN
+                ) {
+                    return@forEach
+                }
+                key(mark) {
+                    when (mark) {
+                        // A report sits on the road; a gantry stands above it, its foot on the road.
+                        is MapMark.Report -> {
+                            AtScreen(screen.x, screen.y, bottom = false) {
+                                theme.slots.mapMarker(MapMarkerParams(mark.hazard), Modifier)
+                            }
+                            if (mark.focus) {
+                                val lift = with(density) { TOOLTIP_LIFT.toPx() }
+                                AtScreen(screen.x, screen.y - lift, bottom = true) {
+                                    theme.slots.reportTooltip(ReportTooltipParams(mark.hazard), Modifier)
+                                }
+                            }
+                        }
+                        is MapMark.Gantry ->
+                            AtScreen(screen.x, screen.y, bottom = true) {
+                                theme.slots.matrixBoard(
+                                    MatrixBoardParams(mark.board),
+                                    Modifier.graphicsLayer {
+                                        scaleX = GANTRY_SCALE
+                                        scaleY = GANTRY_SCALE
+                                        transformOrigin = TransformOrigin(0.5f, 1f)
+                                    },
+                                )
+                            }
+                    }
+                }
+            }
+        }
         if (showVehicle && camera.follow) {
             Box(
                 Modifier.layout { measurable, constraints ->
@@ -270,6 +320,38 @@ private fun RitmoMap(
         }
     }
 }
+
+/** Places [content] with its centre (or its bottom centre) on a screen point of the map. */
+@Composable
+private fun AtScreen(
+    x: Float,
+    y: Float,
+    bottom: Boolean,
+    content: @Composable () -> Unit,
+) {
+    Box(
+        Modifier.layout { measurable, constraints ->
+            val p = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+            layout(constraints.maxWidth, constraints.maxHeight) {
+                p.place(
+                    IntOffset(
+                        (x - p.width / 2f).roundToInt(),
+                        (
+                            y -
+                                if (bottom) p.height.toFloat() else p.height / 2f
+                        ).roundToInt(),
+                    ),
+                )
+            }
+        },
+    ) { content() }
+}
+
+private const val MARK_MARGIN = 200f
+
+/** Half a marker: the tooltip's line ends on top of it. */
+private val TOOLTIP_LIFT = 14.dp
+private const val GANTRY_SCALE = 0.55f
 
 /** Camera that shows the whole route. */
 fun overviewCamera(points: List<GeoPoint>): MapCamera {

@@ -27,6 +27,7 @@ import com.ritmo.core.model.Format
 import com.ritmo.core.model.GeoPoint
 import com.ritmo.core.model.Germany
 import com.ritmo.core.model.Maneuver
+import com.ritmo.core.model.MapMark
 import com.ritmo.core.model.ReportType
 import com.ritmo.core.model.RerouteOffer
 import com.ritmo.core.model.RoadReport
@@ -79,6 +80,8 @@ data class LiveNavigationState(
     val trafficGeoJson: String? = null,
     /** Just reported: the panel with subtypes, undo and a countdown. */
     val reportDone: ReportDone? = null,
+    /** Reports and gantries ahead, for the map. */
+    val mapMarks: List<MapMark> = emptyList(),
 )
 
 /** A report that was just sent; [id] is null while it is on its way. */
@@ -325,7 +328,7 @@ class LiveNavigationViewModel
                 raw.state.instruction.maneuver != Maneuver.STRAIGHT &&
                     raw.distanceToManeuverMeters < QUIET_BEFORE_TURN_M
             announce(road, s.spokenInstructions, askNow = !turnNear)
-            _state.update { it.copy(update = u, ahead = e.upcoming(u.distanceAlongMeters)) }
+            _state.update { it.copy(update = u, ahead = e.upcoming(u.distanceAlongMeters), mapMarks = road.marks) }
             voice?.next(u)?.let { if (s.spokenInstructions) speaker.speak(it) }
             val over = u.state.speed.isOverLimit
             if (over && !wasOverLimit && s.speedWarningSound) speaker.beep()
@@ -624,6 +627,7 @@ fun LiveNavigationRoute(
                 enforcementRestricted = Germany.enforcementRestricted(update.snapped),
                 trafficGeoJson = live.trafficGeoJson,
                 reportDone = live.reportDone,
+                mapMarks = live.mapMarks,
                 overview =
                     if (overviewOpen) {
                         RouteOverview.of(
