@@ -3,6 +3,7 @@ package com.ritmo.core.theme.slots
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.ritmo.core.model.EtaInfo
@@ -18,19 +19,41 @@ import com.ritmo.core.model.ToastMessage
 /** A replaceable drawing function for one component. Screens call slots; themes may replace them. */
 typealias Slot<P> = @Composable (params: P, modifier: Modifier) -> Unit
 
-data class ReportTooltipParams(val hazard: Hazard, val pointsLeft: Boolean = false)
+data class InstructionParams(val instruction: Instruction, val onClick: (() -> Unit)? = null)
+
+/** Warning about something ahead, shown under the instruction ("Flitser over 400 m"). */
+data class HazardNoticeParams(val hazard: Hazard, val speed: SpeedInfo)
+
+/**
+ * Trip summary: remaining time, distance, arrival and the stop action.
+ * [docked] means: attached to the bottom edge of the screen (portrait). Otherwise it sits inside a side card.
+ */
+data class TripPanelParams(
+    val eta: EtaInfo,
+    val progress: Float,
+    val docked: Boolean,
+    val onStop: () -> Unit,
+    val onReport: () -> Unit,
+    val onMenu: () -> Unit,
+    val onEta: (() -> Unit)? = null,
+)
+
+/** The buttons on the map: report, sound, re-centre, menu. A theme may draw none and use [TripPanelParams]. */
+data class MapControlsParams(
+    val spokenInstructions: Boolean,
+    val onReport: () -> Unit,
+    val onToggleSound: () -> Unit,
+    val onLocate: () -> Unit,
+    val onMenu: () -> Unit,
+)
 
 data class SpeedSignParams(val limitKmh: Int, val size: Dp = 58.dp)
 
 data class CurrentSpeedParams(val speed: SpeedInfo)
 
-data class InstructionParams(val instruction: Instruction, val onClick: (() -> Unit)? = null)
-
 data class LaneGuidanceParams(val lanes: List<Lane>)
 
 data class MatrixBoardParams(val board: MatrixBoardInfo)
-
-data class EtaCardParams(val eta: EtaInfo, val onClick: (() -> Unit)? = null)
 
 data class RerouteAdviceParams(val offer: RerouteOffer, val onAccept: () -> Unit, val onDismiss: () -> Unit)
 
@@ -40,7 +63,7 @@ enum class ButtonEmphasis { Primary, Secondary, Danger }
 
 /**
  * A button. With [label] null it is a square icon button (map buttons on the right).
- * [iconKey] refers to the theme's icon set.
+ * [iconKey] refers to the theme's icon set; [iconTint] overrides the default ink.
  */
 data class ActionButtonParams(
     val label: String?,
@@ -49,47 +72,91 @@ data class ActionButtonParams(
     val emphasis: ButtonEmphasis = ButtonEmphasis.Secondary,
     val contentDescription: String? = label,
     val selected: Boolean = false,
+    val iconTint: Color? = null,
+    /** Larger, chip-shaped button for the main action of a panel (Stop). */
+    val prominent: Boolean = false,
 )
 
 data class ReportTileParams(val type: ReportType, val onClick: () -> Unit)
 
 /** The own vehicle on the map. [bearing] in degrees, 0 is north/up. */
-data class VehicleParams(val bearing: Float = 0f, val size: Dp = 48.dp)
+data class VehicleParams(val bearing: Float = 0f, val size: Dp = 52.dp)
+
+/** A hazard drawn on the road on the map. */
+data class MapMarkerParams(val hazard: Hazard)
+
+/** Callbacks of the navigation screen. The screen decides what they do; the HUD only places the controls. */
+data class NavigationHudActions(
+    val onReport: () -> Unit = {},
+    val onToggleSound: () -> Unit = {},
+    val onLocate: () -> Unit = {},
+    val onMenu: () -> Unit = {},
+    val onStop: () -> Unit = {},
+    val onEta: () -> Unit = {},
+    val onAcceptReroute: () -> Unit = {},
+    val onDismissReroute: () -> Unit = {},
+    val onUndoToast: () -> Unit = {},
+)
+
+/**
+ * Everything on top of the map while navigating. The screen fills in what is visible (a null or empty value
+ * means: not shown); the HUD slot only arranges and draws it.
+ */
+data class NavigationHudParams(
+    val instruction: Instruction,
+    val hazard: Hazard?,
+    val speed: SpeedInfo,
+    val eta: EtaInfo,
+    val progress: Float,
+    val lanes: List<Lane>,
+    val matrixBoard: MatrixBoardInfo?,
+    val reroute: RerouteOffer?,
+    val toast: ToastMessage?,
+    val spokenInstructions: Boolean,
+    val landscape: Boolean,
+    val actions: NavigationHudActions,
+    /** Extra content for debug builds (demo step control), placed under the instruction. */
+    val debugContent: (@Composable () -> Unit)? = null,
+)
 
 /** All replaceable components, each with a default implementation. */
 @Immutable
 data class ThemeSlots(
-    val reportTooltip: Slot<ReportTooltipParams> = DefaultSlots.reportTooltip,
+    val navigationHud: Slot<NavigationHudParams> = DefaultSlots.navigationHud,
+    val instructionBanner: Slot<InstructionParams> = DefaultSlots.instructionBanner,
+    val hazardNotice: Slot<HazardNoticeParams> = DefaultSlots.hazardNotice,
+    val tripPanel: Slot<TripPanelParams> = DefaultSlots.tripPanel,
+    val mapControls: Slot<MapControlsParams> = DefaultSlots.mapControls,
     val speedSign: Slot<SpeedSignParams> = DefaultSlots.speedSign,
     val currentSpeed: Slot<CurrentSpeedParams> = DefaultSlots.currentSpeed,
-    val instructionCompact: Slot<InstructionParams> = DefaultSlots.instructionCompact,
-    val instructionBanner: Slot<InstructionParams> = DefaultSlots.instructionBanner,
     val laneGuidance: Slot<LaneGuidanceParams> = DefaultSlots.laneGuidance,
     val matrixBoard: Slot<MatrixBoardParams> = DefaultSlots.matrixBoard,
-    val etaCard: Slot<EtaCardParams> = DefaultSlots.etaCard,
     val rerouteAdvice: Slot<RerouteAdviceParams> = DefaultSlots.rerouteAdvice,
     val toast: Slot<ToastParams> = DefaultSlots.toast,
     val actionButton: Slot<ActionButtonParams> = DefaultSlots.actionButton,
     val reportTile: Slot<ReportTileParams> = DefaultSlots.reportTile,
     val vehicle: Slot<VehicleParams> = DefaultSlots.vehicle,
+    val mapMarker: Slot<MapMarkerParams> = DefaultSlots.mapMarker,
 ) {
     companion object {
         /** Slot names as used in theme packages (`"slots": { "vehicle": "pixel" }`). */
         val NAMES =
             listOf(
-                "reportTooltip",
+                "navigationHud",
+                "instructionBanner",
+                "hazardNotice",
+                "tripPanel",
+                "mapControls",
                 "speedSign",
                 "currentSpeed",
-                "instructionCompact",
-                "instructionBanner",
                 "laneGuidance",
                 "matrixBoard",
-                "etaCard",
                 "rerouteAdvice",
                 "toast",
                 "actionButton",
                 "reportTile",
                 "vehicle",
+                "mapMarker",
             )
     }
 }

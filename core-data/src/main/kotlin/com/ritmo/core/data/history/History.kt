@@ -7,6 +7,7 @@ import androidx.room.Insert
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.RoomDatabase
+import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -31,6 +32,19 @@ interface RecentDestinationDao {
     @Insert
     suspend fun insert(destination: RecentDestination): Long
 
+    @Query("DELETE FROM recent_destination WHERE name = :name AND address = :address")
+    suspend fun deleteSame(
+        name: String,
+        address: String,
+    )
+
+    /** One entry per destination: a new visit replaces the older one. */
+    @Transaction
+    suspend fun upsertVisit(destination: RecentDestination) {
+        deleteSame(destination.name, destination.address)
+        insert(destination)
+    }
+
     @Query("DELETE FROM recent_destination")
     suspend fun clear()
 }
@@ -47,7 +61,7 @@ class HistoryRepository
         fun recent(limit: Int = 50): Flow<List<RecentDestination>> = dao.observeRecent(limit)
 
         suspend fun add(destination: RecentDestination) {
-            dao.insert(destination)
+            dao.upsertVisit(destination)
         }
 
         suspend fun clear() = dao.clear()

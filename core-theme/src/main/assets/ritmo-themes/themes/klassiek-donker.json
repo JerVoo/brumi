@@ -3,10 +3,11 @@
   "name": "Klassiek donker",
   "group": "Klassiek",
   "day": "donker",
-  "night": "nacht",
+  "night": "donker",
   "fonts": {
-    "display": "sans",
-    "body": "sans"
+    "display": "inter",
+    "body": "inter",
+    "displayWeight": 800
   },
   "shapes": {
     "panel": {
@@ -15,11 +16,14 @@
     },
     "control": {
       "type": "rounded",
-      "size": 14
+      "size": 16
     },
     "badge": {
       "type": "rounded",
       "size": 8
+    },
+    "chip": {
+      "type": "pill"
     }
   },
   "borderWidth": 1,
@@ -27,5 +31,6 @@
     "type": "shadow",
     "color": "#73000000",
     "size": 6
-  }
+  },
+  "mapDecor": "classic"
 }

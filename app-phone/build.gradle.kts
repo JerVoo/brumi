@@ -27,6 +27,23 @@ android {
         applicationId = "com.ritmo"
         versionCode = 1
         versionName = "0.1.0"
+        // Map, search and routing servers. Defaults are public services until our own servers run (phase 2).
+        buildConfigField(
+            "String",
+            "TILES_URL",
+            "\"${secret("RITMO_TILES_URL") ?: "https://tiles.openfreemap.org/planet"}\"",
+        )
+        buildConfigField(
+            "String",
+            "GLYPHS_URL",
+            "\"${secret("RITMO_GLYPHS_URL") ?: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf"}\"",
+        )
+        buildConfigField("String", "PHOTON_URL", "\"${secret("RITMO_PHOTON_URL") ?: "https://photon.komoot.io"}\"")
+        buildConfigField(
+            "String",
+            "VALHALLA_URL",
+            "\"${secret("RITMO_VALHALLA_URL") ?: "https://valhalla1.openstreetmap.de"}\"",
+        )
     }
 
     signingConfigs {

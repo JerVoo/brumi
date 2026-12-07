@@ -1,0 +1,165 @@
+package com.ritmo.core.data
+
+import com.ritmo.core.data.network.JsonHttp
+import com.ritmo.core.data.routing.Polyline
+import com.ritmo.core.data.routing.RouteOptions
+import com.ritmo.core.data.routing.ValhallaRouter
+import com.ritmo.core.data.routing.ValhallaSpeedLimits
+import com.ritmo.core.data.search.PhotonPlaceSearch
+import com.ritmo.core.model.Country
+import com.ritmo.core.model.GeoPoint
+import com.ritmo.core.model.Maneuver
+import com.ritmo.core.model.Place
+import com.ritmo.core.model.Route
+import kotlinx.coroutines.test.runTest
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+class RoutingAndSearchTest {
+    private val server = MockWebServer()
+    private val http = JsonHttp()
+
+    @Before
+    fun start() = server.start()
+
+    @After
+    fun stop() = server.close()
+
+    @Test
+    fun `polyline with precision 6 decodes`() {
+        // Encoded with precision 6: (38.5, -120.2), (40.7, -120.95), (43.252, -126.453)
+        val points = Polyline.decode("_izlhA~rlgdF_{geC~ywl@_kwzCn`{nI", precision = 6)
+        assertEquals(3, points.size)
+        assertEquals(38.5, points[0].lat, 1e-6)
+        assertEquals(-120.2, points[0].lon, 1e-6)
+        assertEquals(43.252, points[2].lat, 1e-6)
+        assertEquals(-126.453, points[2].lon, 1e-6)
+    }
+
+    @Test
+    fun `valhalla route is parsed into points and maneuvers`() =
+        runTest {
+            server.enqueue(MockResponse.Builder().body(VALHALLA).build())
+            val router = ValhallaRouter(server.url("/").toString(), http)
+            val route = router.route(GeoPoint(38.5, -120.2), Place("Werk", "", GeoPoint(43.252, -126.453)))
+
+            assertEquals(3, route.points.size)
+            assertEquals(4_200.0, route.lengthMeters, 0.1)
+            assertEquals(
+                listOf(Maneuver.STRAIGHT, Maneuver.EXIT_RIGHT, Maneuver.ARRIVE),
+                route.maneuvers.map { it.maneuver },
+            )
+            val exit = route.maneuvers[1]
+            assertEquals("16", exit.exitNumber)
+            assertEquals("Houten", exit.towards)
+            assertEquals("Afrit 16", exit.road)
+            assertTrue(exit.onMotorway)
+            assertTrue(
+                server
+                    .takeRequest()
+                    .body!!
+                    .utf8()
+                    .contains("\"language\":\"nl-NL\""),
+            )
+        }
+
+    @Test
+    fun `polyline encoding round-trips`() {
+        val points = listOf(GeoPoint(52.0894, 5.1101), GeoPoint(52.091234, 5.098765), GeoPoint(51.9, 5.3))
+        val back = Polyline.decode(Polyline.encode(points))
+        points.zip(back).forEach { (a, b) ->
+            assertEquals(a.lat, b.lat, 1e-6)
+            assertEquals(a.lon, b.lon, 1e-6)
+        }
+    }
+
+    @Test
+    fun `speed limits are laid out along the route`() =
+        runTest {
+            server.enqueue(MockResponse.Builder().body(SPEED_LIMITS).build())
+            val limits = ValhallaSpeedLimits(server.url("/").toString(), http)
+            val destination = Place("X", "", GeoPoint(52.1, 5.0))
+            val profile =
+                limits.along(
+                    Route(listOf(GeoPoint(52.0, 5.0), destination.point), emptyList(), 0.0, 0.0, destination),
+                )
+            assertEquals(30, profile.limitAt(0.0))
+            assertEquals(30, profile.limitAt(199.0))
+            assertEquals(null, profile.limitAt(250.0))
+            assertEquals(100, profile.limitAt(1_000.0))
+            assertEquals(null, profile.limitAt(5_000.0))
+            val body =
+                server
+                    .takeRequest()
+                    .body!!
+                    .utf8()
+            assertTrue(body.contains("edge_walk"))
+        }
+
+    @Test
+    fun `avoid settings and heading are sent to valhalla`() =
+        runTest {
+            server.enqueue(MockResponse.Builder().body(VALHALLA).build())
+            val router = ValhallaRouter(server.url("/").toString(), http)
+            router.route(
+                GeoPoint(52.0, 5.0),
+                Place("Werk", "", GeoPoint(52.1, 5.1)),
+                RouteOptions(avoidMotorways = true, avoidFerries = true),
+                heading = -90.0,
+            )
+            val body =
+                server
+                    .takeRequest()
+                    .body!!
+                    .utf8()
+            assertTrue(body, body.contains("\"use_highways\":0.0"))
+            assertTrue(body, body.contains("\"use_ferry\":0.0"))
+            assertTrue(body, body.contains("\"use_tolls\":0.5"))
+            assertTrue(body, body.contains("\"heading\":270.0"))
+        }
+
+    @Test
+    fun `photon results are parsed and limited to the region`() =
+        runTest {
+            server.enqueue(MockResponse.Builder().body(PHOTON).build())
+            val search = PhotonPlaceSearch(server.url("/").toString(), http)
+            val places = search.search("Domplein", near = GeoPoint(52.09, 5.12))
+
+            assertEquals(1, places.size)
+            assertEquals("Domplein", places[0].name)
+            assertEquals("3512 JC Utrecht, Nederland", places[0].detail)
+            assertEquals(Country.NL, places[0].country)
+            val path = server.takeRequest().target
+            assertTrue(path.contains("bbox=${PhotonPlaceSearch.REGION_BBOX}"))
+            assertTrue(path.contains("q=Domplein"))
+        }
+
+    private companion object {
+        val SPEED_LIMITS =
+            """{"edges":[{"speed_limit":30,"length":0.2},{"length":0.1},""" +
+                """{"speed_limit":100,"length":1.5},{"speed_limit":255,"length":3.0}]}"""
+
+        val VALHALLA =
+            """
+            {"trip":{"summary":{"length":4.2,"time":300},"legs":[{"shape":"_izlhA~rlgdF_{geC~ywl@_kwzCn`{nI","maneuvers":[
+              {"type":1,"instruction":"Rijd naar het noorden.","street_names":["A12"],"begin_shape_index":0,"length":3.0,"time":200},
+              {"type":20,"instruction":"Neem afrit 16.","begin_shape_index":1,"length":1.2,"time":100,"highway":true,
+               "sign":{"exit_number_elements":[{"text":"16"}],"exit_toward_elements":[{"text":"Houten"}]}},
+              {"type":4,"instruction":"U bent aangekomen.","begin_shape_index":2,"length":0,"time":0}
+            ]}]}}
+            """.trimIndent()
+
+        val PHOTON =
+            """
+            {"type":"FeatureCollection","features":[
+              {"geometry":{"type":"Point","coordinates":[5.1214,52.0907]},
+               "properties":{"name":"Domplein","postcode":"3512 JC","city":"Utrecht","country":"Nederland","countrycode":"NL"}}
+            ]}
+            """.trimIndent()
+    }
+}

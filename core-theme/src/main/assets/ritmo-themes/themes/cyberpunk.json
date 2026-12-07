@@ -1,0 +1,51 @@
+{
+  "id": "cyberpunk",
+  "name": "Cyberpunk",
+  "group": "Wereld en licht",
+  "day": "cyber",
+  "night": "cyber",
+  "fonts": {
+    "display": "orbitron",
+    "body": "rajdhani",
+    "number": "orbitron",
+    "accent": "rajdhani",
+    "displayWeight": 800,
+    "uppercaseLabels": true,
+    "letterSpacingEm": 0.04
+  },
+  "shapes": {
+    "panel": {
+      "type": "cut",
+      "size": 18,
+      "onlyBottomEnd": true
+    },
+    "control": {
+      "type": "cut",
+      "size": 12,
+      "onlyBottomEnd": true
+    },
+    "badge": {
+      "type": "straight"
+    },
+    "chip": {
+      "type": "straight"
+    }
+  },
+  "borderWidth": 1,
+  "effect": {
+    "type": "none"
+  },
+  "slots": {
+    "instructionBanner": "neon",
+    "hazardNotice": "neon",
+    "tripPanel": "neon",
+    "mapControls": "neon",
+    "vehicle": "neon",
+    "mapMarker": "neon"
+  },
+  "mapDecor": "neon",
+  "words": {
+    "cameraLabel": "Scan-cam",
+    "hazard": "▲ {LABEL} · {distance}"
+  }
+}

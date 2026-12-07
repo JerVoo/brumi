@@ -18,6 +18,8 @@ import com.ritmo.ui.menu.MenuUiState
 import com.ritmo.ui.navigation.NavigationActions
 import com.ritmo.ui.navigation.NavigationScreen
 import com.ritmo.ui.navigation.NavigationScreenState
+import com.ritmo.ui.navigation.OverviewRow
+import com.ritmo.ui.navigation.RouteOverview
 import com.ritmo.ui.onboarding.OnboardingScreen
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -68,6 +70,9 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
         }
 
     @Test
+    fun navigationCity() = shoot("navigatie-stad") { Navigation(4) }
+
+    @Test
     fun navigationMatrix() = shoot("navigatie-matrixbord") { Navigation(1) }
 
     @Test
@@ -78,6 +83,13 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
 
     @Test
     fun navigationReport() = shoot("melden") { Navigation(0, reportOpen = true) }
+
+    /** In Germany the camera, police and average-speed tiles are gone and the camera warning is hidden. */
+    @Test
+    fun navigationReportGermany() = shoot("melden-duitsland") { Navigation(2, reportOpen = true, germany = true) }
+
+    @Test
+    fun navigationOverview() = shoot("route-overzicht") { Navigation(4, overview = SAMPLE_OVERVIEW) }
 
     @Test
     fun menu() =
@@ -97,13 +109,20 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
         }
 
     @Composable
-    private fun Navigation(step: Int, reportOpen: Boolean = false) {
+    private fun Navigation(
+        step: Int,
+        reportOpen: Boolean = false,
+        overview: RouteOverview? = null,
+        germany: Boolean = false,
+    ) {
         NavigationScreen(
             NavigationScreenState(
                 nav = DemoNavigation.steps[step],
                 spokenInstructions = true,
                 showTraffic = true,
                 reportOpen = reportOpen,
+                overview = overview,
+                enforcementRestricted = germany,
                 toast = if (step == 0 && !reportOpen) ToastMessage("Route naar Werk gestart") else null,
             ),
             NavigationActions(),
@@ -117,10 +136,33 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
                 RecentDestination(2, "Sportschool", "Kanaalweg 3, Utrecht", 52.08, 5.10, 1_764_900_000_000, 6_200),
             )
 
+        private val SAMPLE_OVERVIEW =
+            RouteOverview(
+                destination = "Werk",
+                eta = DemoNavigation.steps[4].eta,
+                rows =
+                    listOf(
+                        OverviewRow("Sla linksaf", "Stationsweg", 300, "left"),
+                        OverviewRow("Neem op de rotonde de tweede afslag", "N201", 1_200, "roundabout"),
+                        OverviewRow("Neem afrit 16", "richting Houten", 4_600, "exit_right"),
+                        OverviewRow("Werk", "Bestemming", 6_100, "arrive"),
+                    ),
+            )
+
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0} nacht={1} liggend={2}")
         fun params(): List<Array<Any>> {
-            val themes = listOf("klassiek-licht", "klassiek-donker", "klassiek-nacht", "test-pixel")
+            val themes =
+                listOf(
+                    "klassiek-licht",
+                    "klassiek-donker",
+                    "klassiek-nacht",
+                    "pixel-rpg",
+                    "retro-arcade",
+                    "steampunk",
+                    "cyberpunk",
+                    "test-pixel",
+                )
             return themes.flatMap { theme ->
                 listOf(false, true).flatMap { night ->
                     listOf(false, true).map { land -> arrayOf<Any>(theme, night, land) }

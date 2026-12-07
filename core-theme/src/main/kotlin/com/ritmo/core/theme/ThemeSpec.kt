@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.unit.Dp
 import com.ritmo.core.theme.icons.ThemeIcons
 import com.ritmo.core.theme.slots.ThemeSlots
+import com.ritmo.core.theme.tokens.MapDecor
 import com.ritmo.core.theme.tokens.SurfaceEffect
 import com.ritmo.core.theme.tokens.Texture
 import com.ritmo.core.theme.tokens.ThemeFonts
@@ -14,7 +15,7 @@ import com.ritmo.core.theme.tokens.ThemeVariant
  * Complete description of a theme, in four layers (see docs/ontwikkelplan.md, "Thema-engine"):
  *
  * 1. Tokens: [fonts], [shapes], [borderWidth], [effect], [texture] and the colours in [day] and [night].
- * 2. Map style: [ThemeVariant.map] and [ThemeVariant.mapStyleAsset], always for day and night.
+ * 2. Map style: [ThemeVariant.map], [mapDecor] and [ThemeVariant.mapStyleAsset], always for day and night.
  * 3. Assets: [icons], report colours, badges, speed sign and matrix board style.
  * 4. Slots: [slots], replaceable drawing functions for whole components.
  *
@@ -35,9 +36,18 @@ data class ThemeSpec(
     val effect: SurfaceEffect,
     val texture: Texture?,
     val icons: ThemeIcons,
+    val mapDecor: MapDecor,
+    /**
+     * Theme wording for a few display words (for example "left" becomes "bakboord" in steampunk).
+     * Only words, never what is shown when.
+     */
+    val words: Map<String, String>,
     val slots: ThemeSlots,
     /** Slot names this theme overrides, for diagnostics and tests. */
     val overriddenSlots: Set<String>,
 ) {
     fun variant(night: Boolean): ThemeVariant = if (night) this.night else day
+
+    /** The theme's word for [key], or [default]. */
+    fun word(key: String, default: String): String = words[key] ?: default
 }

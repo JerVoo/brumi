@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
@@ -31,23 +30,29 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.ritmo.core.data.history.RecentDestination
 import com.ritmo.core.data.settings.AppSettings
-import com.ritmo.core.map.PlaceholderMap
+import com.ritmo.core.map.MapAnchor
+import com.ritmo.core.map.MapCamera
 import com.ritmo.core.map.PlaceholderScene
+import com.ritmo.core.map.ThemedMap
 import com.ritmo.core.model.Format
+import com.ritmo.core.model.GeoPoint
+import com.ritmo.core.model.Place
 import com.ritmo.core.model.ToastMessage
 import com.ritmo.core.theme.RitmoTheme
 import com.ritmo.core.theme.components.ThemedIcon
 import com.ritmo.core.theme.components.themedSurface
 import com.ritmo.core.theme.slots.ActionButtonParams
 import com.ritmo.core.theme.slots.ToastParams
-import com.ritmo.core.theme.slots.VehicleParams
 import com.ritmo.ui.components.ListRow
 import com.ritmo.ui.components.SectionTitle
 import com.ritmo.ui.components.isLandscape
 import kotlinx.coroutines.delay
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlin.math.ln
 
 /** State of the start screen (free map). */
 data class HomeUiState(
@@ -55,6 +60,8 @@ data class HomeUiState(
     val showTraffic: Boolean,
     val zoom: Float = 1f,
     val toast: ToastMessage? = null,
+    /** Real map camera; null shows the placeholder map. */
+    val camera: MapCamera? = null,
 )
 
 /** Actions on the start screen. */
@@ -68,17 +75,22 @@ data class HomeActions(
     val onQuickPick: (String) -> Unit = {},
     val onRecent: (RecentDestination) -> Unit = {},
     val onShowHistory: () -> Unit = {},
+    val onMapMoved: () -> Unit = {},
 )
 
 @Composable
 fun HomeRoute(
     settings: AppSettings,
     recent: List<RecentDestination>,
+    position: GeoPoint?,
     onToggleTraffic: () -> Unit,
     onOpenMenu: () -> Unit,
+    onSearch: () -> Unit,
+    onPlace: (Place) -> Unit,
     onStartNavigation: (String) -> Unit,
 ) {
     var zoom by rememberSaveable { mutableFloatStateOf(1f) }
+    var follow by rememberSaveable { mutableStateOf(true) }
     var toast by remember { mutableStateOf<ToastMessage?>(null) }
     LaunchedEffect(toast) {
         if (toast != null) {
@@ -88,10 +100,17 @@ fun HomeRoute(
     }
     val comingSoon = { what: String -> toast = ToastMessage("$what komt in een volgende fase") }
     HomeScreen(
-        state = HomeUiState(recent = recent, showTraffic = settings.showTraffic, zoom = zoom, toast = toast),
+        state =
+            HomeUiState(
+                recent = recent,
+                showTraffic = settings.showTraffic,
+                zoom = zoom,
+                toast = toast,
+                camera = position?.let { MapCamera(it, zoom = 15.0 + ln(zoom.toDouble()) / ln(2.0), follow = follow) },
+            ),
         actions =
             HomeActions(
-                onSearch = { comingSoon("Zoeken") },
+                onSearch = onSearch,
                 onOpenMenu = onOpenMenu,
                 onToggleTraffic = {
                     onToggleTraffic()
@@ -99,12 +118,16 @@ fun HomeRoute(
                 },
                 onZoomIn = { zoom = (zoom * 1.3f).coerceAtMost(4f) },
                 onZoomOut = { zoom = (zoom / 1.3f).coerceAtLeast(0.6f) },
-                onLocate = { zoom = 1f },
+                onLocate = {
+                    zoom = 1f
+                    follow = true
+                },
+                onMapMoved = { follow = false },
                 onQuickPick = { pick ->
                     // Phase 1: Thuis and Werk start the demo route; search arrives in phase 3.
                     if (pick == "Thuis" || pick == "Werk") onStartNavigation(pick) else comingSoon(pick)
                 },
-                onRecent = { onStartNavigation(it.name) },
+                onRecent = { onPlace(Place(it.name, it.address, GeoPoint(it.latitude, it.longitude))) },
                 onShowHistory = { comingSoon("Geschiedenis") },
             ),
     )
@@ -124,22 +147,15 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions) {
     val t = RitmoTheme.current
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val landscape = isLandscape
-        PlaceholderMap(
+        ThemedMap(
             Modifier.fillMaxSize(),
-            PlaceholderScene.City,
+            camera = state.camera,
+            anchor = if (landscape) MapAnchor(0.68f, 0.62f) else MapAnchor(0.5f, 0.6f),
+            onUserMovedMap = actions.onMapMoved,
+            placeholderScene = PlaceholderScene.City,
             showTraffic = state.showTraffic,
             zoom = state.zoom,
         )
-        // Own position.
-        Box(
-            Modifier.fillMaxSize().padding(start = if (landscape) 380.dp else 0.dp),
-            contentAlignment = if (landscape) Alignment.Center else Alignment.Center,
-        ) {
-            t.slots.vehicle(
-                VehicleParams(bearing = 0f, size = 52.dp),
-                Modifier.offset(y = if (landscape) 0.dp else 60.dp),
-            )
-        }
 
         Box(Modifier.fillMaxSize().safeDrawingPadding().padding(12.dp)) {
             // Search, menu and quick picks.
@@ -206,7 +222,7 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions) {
             ) {
                 state.toast?.let { t.slots.toast(ToastParams(it), Modifier.fillMaxWidth()) }
                 RecentSheet(state.recent, actions)
-                Text("© OpenStreetMap-bijdragers", style = t.typography.caption, color = t.map.label)
+                Text("© OpenStreetMap-bijdragers · OpenFreeMap", style = t.typography.caption, color = t.map.label)
             }
         }
     }
@@ -246,7 +262,21 @@ private fun QuickPickChip(label: String, iconKey: String, onClick: () -> Unit) {
     }
 }
 
-private val TIME = DateTimeFormatter.ofPattern("d MMM HH:mm").withZone(ZoneId.systemDefault())
+private val TIME = DateTimeFormatter.ofPattern("HH:mm")
+private val DATE = DateTimeFormatter.ofPattern("d MMM", Locale.forLanguageTag("nl-NL"))
+
+/** "vandaag 07:14", "gisteren 18:02" or "3 dec": the app speaks Dutch whatever the phone language. */
+internal fun visitedLabel(
+    epochMillis: Long,
+    today: LocalDate = LocalDate.now(),
+): String {
+    val at = Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault())
+    return when (at.toLocalDate()) {
+        today -> "vandaag ${TIME.format(at)}"
+        today.minusDays(1) -> "gisteren ${TIME.format(at)}"
+        else -> DATE.format(at).trimEnd('.')
+    }
+}
 
 @Composable
 private fun RecentSheet(recent: List<RecentDestination>, actions: HomeActions) {
@@ -266,7 +296,7 @@ private fun RecentSheet(recent: List<RecentDestination>, actions: HomeActions) {
             recent.take(2).forEach { r ->
                 ListRow(
                     title = r.name,
-                    subtitle = "${r.address} · ${TIME.format(Instant.ofEpochMilli(r.visitedAtEpochMillis))}",
+                    subtitle = "${r.address} · ${visitedLabel(r.visitedAtEpochMillis)}",
                     trailing = Format.distance(r.distanceMeters),
                     iconKey = "clock",
                     onClick = { actions.onRecent(r) },

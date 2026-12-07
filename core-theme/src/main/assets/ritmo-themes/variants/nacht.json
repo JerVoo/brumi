@@ -10,12 +10,19 @@
     "accent": "#E08A3A",
     "onAccent": "#0A0705",
     "danger": "#B23A28",
-    "onDanger": "#FFE2C4",
+    "onDanger": "#FFE6D6",
     "positive": "#E08A3A",
     "positiveText": "#F2B66E",
     "warning": "#2A100A",
     "onWarning": "#FF8A70",
-    "scrim": "#B3000000"
+    "scrim": "#B3000000",
+    "onPanelMuted": "#C99A68",
+    "control": "#1A120C",
+    "controlBorder": "#6A4424",
+    "warningBorder": "#E5533A",
+    "reportIcon": "#E5533A",
+    "locateIcon": "#F2B66E",
+    "speedNumber": "#F2B66E"
   },
   "map": {
     "land": "#0A0705",
@@ -37,7 +44,10 @@
     "vehicleInner": "#0A0705",
     "label": "#B07A50",
     "tree": "#1A1A10",
-    "gantry": "#6A4424"
+    "gantry": "#6A4424",
+    "hazard": "#E5533A",
+    "shield": "#8A2E1E",
+    "onShield": "#FFE6D6"
   },
   "reportColors": {
     "flitser": "#FF8A70",
@@ -77,5 +87,11 @@
     "white": "#E0B080",
     "frame": "#0B0705"
   },
-  "mapStyle": "map-styles/klassiek-nacht.json"
+  "mapStyle": "map-styles/klassiek-nacht.json",
+  "extras": {
+    "bannerSub": "#E9C9A2",
+    "warningMuted": "#E9B3A3",
+    "bar": "#120D09",
+    "routeGlow": "#E08A3A"
+  }
 }

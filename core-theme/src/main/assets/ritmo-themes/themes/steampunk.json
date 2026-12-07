@@ -1,0 +1,54 @@
+{
+  "id": "steampunk",
+  "name": "Steampunk",
+  "group": "Materiaal en sfeer",
+  "day": "steampunk-dag",
+  "night": "steampunk-nacht",
+  "fonts": {
+    "display": "cinzel",
+    "body": "special-elite",
+    "number": "cinzel",
+    "displayWeight": 900
+  },
+  "shapes": {
+    "panel": {
+      "type": "rounded",
+      "size": 10
+    },
+    "control": {
+      "type": "rounded",
+      "size": 10
+    },
+    "badge": {
+      "type": "rounded",
+      "size": 4
+    },
+    "chip": {
+      "type": "rounded",
+      "size": 6
+    }
+  },
+  "borderWidth": 3,
+  "effect": {
+    "type": "inset",
+    "color": "#5B3A1E",
+    "size": 2
+  },
+  "slots": {
+    "instructionBanner": "steampunk",
+    "hazardNotice": "steampunk",
+    "tripPanel": "steampunk",
+    "mapControls": "steampunk",
+    "currentSpeed": "steampunk",
+    "vehicle": "steampunk",
+    "mapMarker": "steampunk"
+  },
+  "mapDecor": "steampunk",
+  "words": {
+    "left": "bakboord",
+    "right": "stuurboord",
+    "minutes": "minuten",
+    "stop": "Stoom af",
+    "hazard": "Waarschuwing: {label_lc} {distance}"
+  }
+}

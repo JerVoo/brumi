@@ -7,9 +7,15 @@ import com.ritmo.core.data.history.RecentDestination
 import com.ritmo.core.data.settings.AppSettings
 import com.ritmo.core.data.settings.SettingsRepository
 import com.ritmo.core.model.DayNightMode
+import com.ritmo.core.model.GeoPoint
+import com.ritmo.core.model.Place
+import com.ritmo.trip.LocationSource
+import com.ritmo.trip.TripRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -21,7 +27,22 @@ class AppViewModel
     constructor(
         private val settingsRepository: SettingsRepository,
         historyRepository: HistoryRepository,
+        private val location: LocationSource,
+        private val trip: TripRepository,
     ) : ViewModel() {
+        /** Own position for the home map; a demo point when unknown or outside the region. */
+        val position: StateFlow<GeoPoint?> =
+            location
+                .fixes()
+                .map { if (LocationSource.inRegion(it.point)) it.point else location.startPoint().point }
+                .onStart { emit(location.startPoint().point) }
+                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+        fun planTo(place: Place) {
+            trip.destination = place
+            trip.route = null
+        }
+
         /** Null until the settings have been read, so the first frame never shows the wrong theme. */
         val settings: StateFlow<AppSettings?> =
             settingsRepository.settings

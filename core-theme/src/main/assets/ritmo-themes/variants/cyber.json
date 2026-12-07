@@ -1,0 +1,101 @@
+{
+  "id": "cyber",
+  "dark": true,
+  "colors": {
+    "background": "#08070F",
+    "panel": "#0E0C1C",
+    "panelAlt": "#08070F",
+    "onPanel": "#EAF6FF",
+    "border": "#00E5FF",
+    "accent": "#FCEE0A",
+    "onAccent": "#08070F",
+    "danger": "#FF2A6D",
+    "onDanger": "#08070F",
+    "positive": "#39FF88",
+    "positiveText": "#39FF88",
+    "warning": "#08070F",
+    "onWarning": "#FF7AA0",
+    "scrim": "#B3000000",
+    "onPanelMuted": "#A9C7E0",
+    "control": "#08070F",
+    "controlBorder": "#00E5FF",
+    "warningBorder": "#FF2A6D",
+    "reportIcon": "#FF2A6D",
+    "locateIcon": "#00E5FF",
+    "speedNumber": "#00E5FF"
+  },
+  "map": {
+    "land": "#08070F",
+    "field": "#0B0A16",
+    "park": "#0E1410",
+    "water": "#0B1A2A",
+    "block": "#121024",
+    "minorRoad": "#FF2A6D",
+    "majorRoad": "#00E5FF",
+    "motorway": "#120F24",
+    "motorwayEdge": "#8A5BFF",
+    "laneMarking": "#FF2A6D",
+    "median": "#120F24",
+    "route": "#FCEE0A",
+    "routeAlternative": "#00E5FF",
+    "busy": "#FCEE0A",
+    "jam": "#FF2A6D",
+    "vehicle": "#00E5FF",
+    "vehicleInner": "#08070F",
+    "label": "#7FF3FF",
+    "tree": "#0E1410",
+    "gantry": "#8A5BFF",
+    "hazard": "#FF2A6D",
+    "blockOutline": "#3B2A66",
+    "decor": "#FCEE0A",
+    "decorAlt": "#2A3A66",
+    "shield": "#FCEE0A",
+    "onShield": "#08070F"
+  },
+  "reportColors": {
+    "flitser": "#D7261E",
+    "file": "#E8590C",
+    "ongeluk": "#7B2CBF",
+    "werk": "#FF7A00",
+    "politie": "#1A4FB5",
+    "gevaar": "#F2B705",
+    "traject": "#1A6DE0",
+    "stil": "#0E7C86",
+    "wegdek": "#8B5A2B",
+    "dicht": "#C8102E",
+    "pech": "#5A6B7B"
+  },
+  "badge": {
+    "shape": "diamond",
+    "fill": "#08070F",
+    "stroke": "@report",
+    "strokeWidth": 2.5,
+    "glyph": "@report",
+    "glyphScale": 0.55
+  },
+  "reportTile": {
+    "background": "#08070F",
+    "content": "@report",
+    "border": "@report"
+  },
+  "speedSign": {
+    "fill": "#08070F",
+    "ring": "#FF2A6D",
+    "text": "#EAF6FF",
+    "glow": "#FF2A6D"
+  },
+  "matrix": {
+    "background": "#0B0B0C",
+    "cell": "#000000",
+    "red": "#E5322B",
+    "white": "#F2F2F2",
+    "frame": "#0B0B0C"
+  },
+  "mapStyle": null,
+  "extras": {
+    "parkEdge": "#39FF88",
+    "waterEdge": "#00E5FF",
+    "hazardBar": "#FF2A6D",
+    "bannerShadow": "#FF2A6D"
+  }
+}

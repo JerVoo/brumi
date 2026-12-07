@@ -1,0 +1,208 @@
+package com.ritmo.core.map
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.ritmo.core.model.GeoPoint
+import com.ritmo.core.model.Hazard
+import com.ritmo.core.theme.RitmoTheme
+import com.ritmo.core.theme.slots.VehicleParams
+import org.maplibre.android.MapLibre
+import org.maplibre.android.camera.CameraPosition
+import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapView
+import org.maplibre.android.maps.Style
+import org.maplibre.android.style.sources.GeoJsonSource
+import kotlin.math.cos
+import kotlin.math.ln
+import kotlin.math.roundToInt
+
+/**
+ * Where the map comes from. Null means: draw the placeholder map (screenshot tests and previews,
+ * where the native map cannot run).
+ */
+val LocalMapSource = staticCompositionLocalOf<MapSource?> { null }
+
+/** Camera wish from the screen. [follow] keeps the vehicle at the anchor; otherwise the user moves the map freely. */
+data class MapCamera(
+    val target: GeoPoint,
+    val zoom: Double = 16.5,
+    val bearing: Double = 0.0,
+    val tilt: Double = 0.0,
+    val follow: Boolean = true,
+)
+
+/**
+ * The map behind every screen: MapLibre with the theme's generated style when a [LocalMapSource] is
+ * provided, otherwise the [PlaceholderMap]. The own vehicle is drawn by the theme's vehicle slot.
+ */
+@Composable
+fun ThemedMap(
+    modifier: Modifier = Modifier,
+    camera: MapCamera?,
+    route: List<GeoPoint> = emptyList(),
+    anchor: MapAnchor = MapAnchor(),
+    showVehicle: Boolean = true,
+    onUserMovedMap: () -> Unit = {},
+    placeholderScene: PlaceholderScene = PlaceholderScene.City,
+    placeholderRoute: Boolean = false,
+    showTraffic: Boolean = false,
+    hazard: Hazard? = null,
+    zoom: Float = 1f,
+) {
+    val source = LocalMapSource.current
+    if (source == null || camera == null) {
+        PlaceholderMap(modifier, placeholderScene, placeholderRoute, showTraffic, hazard, showVehicle, anchor, zoom)
+    } else {
+        RitmoMap(modifier, source, camera, route, anchor, showVehicle, onUserMovedMap)
+    }
+}
+
+@Composable
+private fun RitmoMap(
+    modifier: Modifier,
+    source: MapSource,
+    camera: MapCamera,
+    route: List<GeoPoint>,
+    anchor: MapAnchor,
+    showVehicle: Boolean,
+    onUserMovedMap: () -> Unit,
+) {
+    val theme = RitmoTheme.current
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val styleJson = remember(theme.map, source) { MapStyle.build(theme.map, source) }
+    val mapView =
+        remember {
+            MapLibre.getInstance(context)
+            MapView(context).apply { onCreate(null) }
+        }
+    var map by remember { mutableStateOf<MapLibreMap?>(null) }
+    var style by remember { mutableStateOf<Style?>(null) }
+    val onMoved by rememberUpdatedState(onUserMovedMap)
+
+    DisposableEffect(lifecycle, mapView) {
+        val observer =
+            LifecycleEventObserver { _, event ->
+                when (event) {
+                    Lifecycle.Event.ON_START -> mapView.onStart()
+                    Lifecycle.Event.ON_RESUME -> mapView.onResume()
+                    Lifecycle.Event.ON_PAUSE -> mapView.onPause()
+                    Lifecycle.Event.ON_STOP -> mapView.onStop()
+                    else -> Unit
+                }
+            }
+        lifecycle.addObserver(observer)
+        onDispose {
+            lifecycle.removeObserver(observer)
+            mapView.onPause()
+            mapView.onStop()
+            mapView.onDestroy()
+        }
+    }
+
+    LaunchedEffect(mapView) {
+        mapView.getMapAsync { m ->
+            m.uiSettings.isLogoEnabled = false
+            m.uiSettings.isAttributionEnabled = false
+            m.uiSettings.isCompassEnabled = false
+            m.addOnCameraMoveStartedListener { reason ->
+                if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) onMoved()
+            }
+            map = m
+        }
+    }
+    LaunchedEffect(map, styleJson) {
+        val m = map ?: return@LaunchedEffect
+        style = null
+        m.setStyle(Style.Builder().fromJson(styleJson)) { loaded -> style = loaded }
+    }
+    LaunchedEffect(style, route) {
+        style?.getSourceAs<GeoJsonSource>(MapStyle.ROUTE_SOURCE)?.setGeoJson(
+            if (route.size >= 2) MapStyle.routeGeoJson(route) else """{"type":"FeatureCollection","features":[]}""",
+        )
+    }
+
+    BoxWithConstraints(modifier) {
+        val density = LocalDensity.current
+        val w = with(density) { maxWidth.toPx() }
+        val h = with(density) { maxHeight.toPx() }
+        LaunchedEffect(map, camera, w, h, anchor) {
+            val m = map ?: return@LaunchedEffect
+            if (!camera.follow) return@LaunchedEffect
+            // Padding moves the camera's centre to the anchor point.
+            val left = ((2 * anchor.x - 1) * w).coerceAtLeast(0f).toDouble()
+            val right = ((1 - 2 * anchor.x) * w).coerceAtLeast(0f).toDouble()
+            val top = ((2 * anchor.y - 1) * h).coerceAtLeast(0f).toDouble()
+            val bottom = ((1 - 2 * anchor.y) * h).coerceAtLeast(0f).toDouble()
+            val position =
+                CameraPosition
+                    .Builder()
+                    .target(LatLng(camera.target.lat, camera.target.lon))
+                    .zoom(camera.zoom)
+                    .bearing(camera.bearing)
+                    .tilt(camera.tilt)
+                    .padding(left, top, right, bottom)
+                    .build()
+            m.easeCamera(CameraUpdateFactory.newCameraPosition(position), 900, false)
+        }
+        AndroidView({ mapView }, Modifier.fillMaxSize())
+        if (showVehicle && camera.follow) {
+            Box(
+                Modifier.layout { measurable, constraints ->
+                    val p = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+                    layout(constraints.maxWidth, constraints.maxHeight) {
+                        p.place(
+                            IntOffset(
+                                (constraints.maxWidth * anchor.x - p.width / 2f).roundToInt(),
+                                (constraints.maxHeight * anchor.y - p.height / 2f).roundToInt(),
+                            ),
+                        )
+                    }
+                },
+            ) {
+                // The map rotates with the heading, so the vehicle always points up.
+                theme.slots.vehicle(VehicleParams(bearing = 0f), Modifier)
+            }
+        }
+    }
+}
+
+/** Camera that shows the whole route. */
+fun overviewCamera(points: List<GeoPoint>): MapCamera {
+    val minLat = points.minOf { it.lat }
+    val maxLat = points.maxOf { it.lat }
+    val minLon = points.minOf { it.lon }
+    val maxLon = points.maxOf { it.lon }
+    val center = GeoPoint((minLat + maxLat) / 2, (minLon + maxLon) / 2)
+    val spanMeters =
+        maxOf(
+            GeoPoint(minLat, minLon).distanceTo(GeoPoint(maxLat, minLon)),
+            GeoPoint(minLat, minLon).distanceTo(GeoPoint(minLat, maxLon)) * 0.6,
+            300.0,
+        )
+    // At zoom 15 about 1.5 m per dp (512 px tiles) at our latitudes; a phone shows about 360 dp of map next to the panel.
+    val metersPerDpAt15 = 78_271.5 * cos(Math.toRadians(center.lat)) / 32_768.0
+    val zoom = 15 - ln(spanMeters * 1.5 / (metersPerDpAt15 * 360)) / ln(2.0)
+    return MapCamera(center, zoom = zoom.coerceIn(5.0, 16.0))
+}
