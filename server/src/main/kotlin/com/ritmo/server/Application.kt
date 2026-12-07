@@ -56,7 +56,9 @@ data class ServerConfig(
     val importTraffic: Boolean = true,
     /** Fixed cameras and average speed checks from OpenStreetMap, daily. */
     val importCameras: Boolean = true,
-    val tileStyleUrl: String = "https://tiles.openfreemap.org/styles/liberty",
+    /** Vector tiles (TileJSON) and label fonts; the app builds the map style per theme itself. */
+    val tilesUrl: String = "https://tiles.openfreemap.org/planet",
+    val glyphsUrl: String = "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
     val routingUrl: String = "https://valhalla1.openstreetmap.de",
     val searchUrl: String = "https://photon.komoot.io",
 ) {
@@ -71,7 +73,8 @@ data class ServerConfig(
                 adminPassword = env["ADMIN_PASSWORD"]?.takeIf { it.isNotBlank() },
                 importTraffic = env["IMPORT_TRAFFIC"] != "false",
                 importCameras = env["IMPORT_CAMERAS"] != "false",
-                tileStyleUrl = env["TILE_STYLE_URL"] ?: "https://tiles.openfreemap.org/styles/liberty",
+                tilesUrl = env["TILES_URL"] ?: "https://tiles.openfreemap.org/planet",
+                glyphsUrl = env["GLYPHS_URL"] ?: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
                 routingUrl = env["ROUTING_URL"] ?: "https://valhalla1.openstreetmap.de",
                 searchUrl = env["SEARCH_URL"] ?: "https://photon.komoot.io",
             )
@@ -81,7 +84,8 @@ data class ServerConfig(
 /** What the app needs to know about the services; lets us move tiles, routing or search without an update. */
 @Serializable
 data class AppConfig(
-    val tileStyleUrl: String,
+    val tilesUrl: String,
+    val glyphsUrl: String,
     val routingUrl: String,
     val searchUrl: String,
     val reportsEnabled: Boolean = true,
@@ -158,7 +162,7 @@ fun Application.ritmo(
         get("/health") { call.respondText("ok") }
 
         get("/v1/config") {
-            call.respond(AppConfig(config.tileStyleUrl, config.routingUrl, config.searchUrl))
+            call.respond(AppConfig(config.tilesUrl, config.glyphsUrl, config.routingUrl, config.searchUrl))
         }
 
         route("/v1/reports") {
