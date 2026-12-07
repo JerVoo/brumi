@@ -22,6 +22,9 @@ import io.ktor.server.application.Application
 import io.ktor.server.application.install
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
+import io.ktor.server.plugins.compression.Compression
+import io.ktor.server.plugins.compression.gzip
+import io.ktor.server.plugins.compression.minimumSize
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.plugins.statuspages.StatusPages
 import io.ktor.server.request.receive
@@ -153,6 +156,10 @@ fun Application.ritmo(
     limits: ConditionalLimitImporter = ConditionalLimitImporter(),
 ) {
     install(ContentNegotiation) { json(RitmoJson) }
+    // Saves mobile data, above all on the daily limit table.
+    install(Compression) {
+        gzip { minimumSize(1024) }
+    }
     install(StatusPages) {
         exception<ReportRefused> { call, e -> call.respond(HttpStatusCode.fromValue(e.status), ErrorDto(e.message ?: "")) }
         exception<IllegalArgumentException> { call, e -> call.respond(HttpStatusCode.BadRequest, ErrorDto(e.message ?: "Ongeldig verzoek")) }
