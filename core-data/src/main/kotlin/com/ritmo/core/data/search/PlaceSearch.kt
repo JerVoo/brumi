@@ -1,0 +1,67 @@
+package com.ritmo.core.data.search
+
+import com.ritmo.core.data.network.JsonHttp
+import com.ritmo.core.model.Country
+import com.ritmo.core.model.GeoPoint
+import com.ritmo.core.model.Place
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.double
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import java.net.URLEncoder
+
+interface PlaceSearch {
+    /** Places matching [query], nearest to [near] first when given. */
+    suspend fun search(query: String, near: GeoPoint?): List<Place>
+}
+
+/** Search with a Photon server (OpenStreetMap data), limited to the v1 region. */
+class PhotonPlaceSearch(
+    private val baseUrl: String,
+    private val http: JsonHttp,
+) : PlaceSearch {
+    override suspend fun search(query: String, near: GeoPoint?): List<Place> {
+        if (query.isBlank()) return emptyList()
+        val url =
+            buildString {
+                append(baseUrl.trimEnd('/'))
+                append("/api?limit=10&q=")
+                append(URLEncoder.encode(query.trim(), "UTF-8"))
+                append("&bbox=$REGION_BBOX")
+                if (near != null) append("&lat=${near.lat}&lon=${near.lon}")
+            }
+        val features = http.get(url).jsonObject["features"]?.jsonArray ?: return emptyList()
+        return features.mapNotNull { parse(it.jsonObject) }.distinctBy { it.name + it.detail }
+    }
+
+    private fun parse(feature: JsonObject): Place? {
+        val coords = feature["geometry"]?.jsonObject?.get("coordinates")?.jsonArray ?: return null
+        val p = feature["properties"]?.jsonObject ?: return null
+
+        fun prop(name: String) = p[name]?.jsonPrimitive?.contentOrNull
+        val street = listOfNotNull(prop("street"), prop("housenumber")).joinToString(" ").ifBlank { null }
+        val name = prop("name") ?: street ?: return null
+        val detail =
+            listOfNotNull(
+                street.takeIf { it != name },
+                listOfNotNull(prop("postcode"), prop("city")).joinToString(" ").ifBlank { null }.takeIf { it != name },
+                prop("country"),
+            ).joinToString(", ")
+        val country =
+            when (prop("countrycode")?.uppercase()) {
+                "NL" -> Country.NL
+                "BE" -> Country.BE
+                "LU" -> Country.LU
+                "DE" -> Country.DE
+                else -> Country.OTHER
+            }
+        return Place(name, detail, GeoPoint(coords[1].jsonPrimitive.double, coords[0].jsonPrimitive.double), country)
+    }
+
+    companion object {
+        /** Netherlands, Belgium, Luxembourg and Germany: minLon,minLat,maxLon,maxLat. */
+        const val REGION_BBOX = "2.5,49.4,15.1,55.1"
+    }
+}

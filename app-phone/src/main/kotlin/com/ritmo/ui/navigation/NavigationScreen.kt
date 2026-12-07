@@ -22,8 +22,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.ritmo.core.map.MapAnchor
-import com.ritmo.core.map.PlaceholderMap
+import com.ritmo.core.map.MapCamera
 import com.ritmo.core.map.PlaceholderScene
+import com.ritmo.core.map.ThemedMap
+import com.ritmo.core.model.GeoPoint
 import com.ritmo.core.model.ReportType
 import com.ritmo.core.model.ToastMessage
 import com.ritmo.core.navigation.DemoNavigation
@@ -43,6 +45,9 @@ data class NavigationScreenState(
     val reportOpen: Boolean = false,
     val toast: ToastMessage? = null,
     val showDemoControls: Boolean = false,
+    /** Real map camera; null shows the placeholder map with the demo scenes. */
+    val camera: MapCamera? = null,
+    val routePoints: List<GeoPoint> = emptyList(),
 )
 
 data class NavigationActions(
@@ -51,6 +56,7 @@ data class NavigationActions(
     val onCloseReport: () -> Unit = {},
     val onToggleSound: () -> Unit = {},
     val onLocate: () -> Unit = {},
+    val onMapMoved: () -> Unit = {},
     val onOpenMenu: () -> Unit = {},
     val onStop: () -> Unit = {},
     val onEta: () -> Unit = {},
@@ -132,13 +138,16 @@ fun NavigationScreen(state: NavigationScreenState, actions: NavigationActions) {
     val nav = state.nav
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val landscape = isLandscape
-        PlaceholderMap(
+        ThemedMap(
             Modifier.fillMaxSize(),
-            scene = if (nav.onMotorway) PlaceholderScene.Motorway else PlaceholderScene.City,
-            showRoute = true,
+            camera = state.camera,
+            route = state.routePoints,
+            anchor = if (landscape) MapAnchor(0.66f, 0.8f) else MapAnchor(),
+            onUserMovedMap = actions.onMapMoved,
+            placeholderScene = if (nav.onMotorway) PlaceholderScene.Motorway else PlaceholderScene.City,
+            placeholderRoute = true,
             showTraffic = state.showTraffic,
             hazard = nav.hazardAhead,
-            anchor = if (landscape) MapAnchor(0.66f, 0.8f) else MapAnchor(),
         )
         t.slots.navigationHud(
             NavigationHudParams(
@@ -203,4 +212,22 @@ private fun DemoStepButton(label: String?, onClick: () -> Unit) {
                 .clickable(role = Role.Button, onClick = onClick)
                 .padding(horizontal = 10.dp, vertical = 8.dp),
     )
+}
+
+/** Shown until the first position is known. */
+@Composable
+internal fun LoadingNavigation(error: String?, onStop: () -> Unit) {
+    val t = RitmoTheme.current
+    Box(Modifier.fillMaxSize().background(t.colors.background), contentAlignment = Alignment.Center) {
+        Text(
+            error ?: "Wachten op je locatie…",
+            style = t.typography.title,
+            color = t.colors.onPanel,
+            modifier =
+                Modifier
+                    .themedSurface()
+                    .clickable(role = Role.Button, onClick = onStop)
+                    .padding(20.dp),
+        )
+    }
 }

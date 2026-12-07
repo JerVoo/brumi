@@ -1,0 +1,164 @@
+package com.ritmo.core.data.routing
+
+import com.ritmo.core.data.network.JsonHttp
+import com.ritmo.core.data.network.ServiceException
+import com.ritmo.core.model.GeoPoint
+import com.ritmo.core.model.Maneuver
+import com.ritmo.core.model.Place
+import com.ritmo.core.model.Route
+import com.ritmo.core.model.RouteManeuver
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonObject
+
+interface Router {
+    suspend fun route(from: GeoPoint, to: Place): Route
+}
+
+/** Car routes from a Valhalla server, with Dutch instructions. */
+class ValhallaRouter(
+    private val baseUrl: String,
+    private val http: JsonHttp,
+) : Router {
+    override suspend fun route(from: GeoPoint, to: Place): Route {
+        val request =
+            buildJsonObject {
+                put(
+                    "locations",
+                    buildJsonArray {
+                        add(location(from))
+                        add(location(to.point))
+                    },
+                )
+                put("costing", "auto")
+                put("units", "kilometers")
+                putJsonObject("directions_options") {
+                    put("units", "kilometers")
+                    put("language", "nl-NL")
+                }
+            }
+        val trip =
+            http.post("${baseUrl.trimEnd('/')}/route", request.toString()).jsonObject["trip"]?.jsonObject
+                ?: throw ServiceException("Geen route gevonden")
+        return parse(trip, to)
+    }
+
+    private fun location(p: GeoPoint) =
+        buildJsonObject {
+            put("lat", p.lat)
+            put("lon", p.lon)
+        }
+
+    companion object {
+        internal fun parse(trip: JsonObject, destination: Place): Route {
+            val legs = trip["legs"]?.jsonArray ?: throw ServiceException("Geen route gevonden")
+            val points = mutableListOf<GeoPoint>()
+            val maneuvers = mutableListOf<RouteManeuver>()
+            legs.forEach { legElement ->
+                val leg = legElement.jsonObject
+                val offset = if (points.isEmpty()) 0 else points.size - 1
+                val shape = Polyline.decode(leg["shape"]?.jsonPrimitive?.contentOrNull.orEmpty(), precision = 6)
+                points += if (points.isEmpty()) shape else shape.drop(1)
+                leg["maneuvers"]?.jsonArray?.forEach { m -> maneuvers += maneuver(m.jsonObject, offset) }
+            }
+            if (points.size < 2) throw ServiceException("Geen route gevonden")
+            val summary = trip["summary"]?.jsonObject
+            return Route(
+                points = points,
+                maneuvers = maneuvers,
+                lengthMeters = (summary?.get("length")?.jsonPrimitive?.doubleOrNull ?: 0.0) * 1000,
+                durationSeconds = summary?.get("time")?.jsonPrimitive?.doubleOrNull ?: 0.0,
+                destination = destination,
+            )
+        }
+
+        private fun maneuver(m: JsonObject, offset: Int): RouteManeuver {
+            val type = m["type"]?.jsonPrimitive?.intOrNull ?: 0
+            val sign = m["sign"]?.jsonObject
+
+            fun signText(key: String) =
+                sign
+                    ?.get(key)
+                    ?.jsonArray
+                    ?.mapNotNull { it.jsonObject["text"]?.jsonPrimitive?.contentOrNull }
+                    ?.joinToString(" / ")
+                    ?.ifBlank { null }
+            val streets =
+                (m["street_names"] ?: m["begin_street_names"])
+                    ?.jsonArray
+                    ?.mapNotNull { it.jsonPrimitive.contentOrNull }
+                    .orEmpty()
+            val exit = signText("exit_number_elements")
+            val towards = signText("exit_toward_elements") ?: signText("exit_branch_elements")
+            val road =
+                streets.firstOrNull()
+                    ?: exit?.let { "Afrit $it" }
+                    ?: towards
+                    ?: ""
+            return RouteManeuver(
+                maneuver = maneuverFor(type),
+                shapeIndex = (m["begin_shape_index"]?.jsonPrimitive?.intOrNull ?: 0) + offset,
+                road = road,
+                towards = towards,
+                exitNumber = exit,
+                text = m["instruction"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                lengthMeters = (m["length"]?.jsonPrimitive?.doubleOrNull ?: 0.0) * 1000,
+                durationSeconds = m["time"]?.jsonPrimitive?.doubleOrNull ?: 0.0,
+                onMotorway = m["highway"]?.jsonPrimitive?.booleanOrNull ?: false,
+            )
+        }
+
+        /** Valhalla maneuver types, see the Valhalla API reference ("Maneuver types"). */
+        internal fun maneuverFor(type: Int): Maneuver =
+            when (type) {
+                4, 5, 6 -> Maneuver.ARRIVE
+                9 -> Maneuver.SLIGHT_RIGHT
+                10, 2 -> Maneuver.RIGHT
+                11 -> Maneuver.SHARP_RIGHT
+                12, 13 -> Maneuver.U_TURN
+                14 -> Maneuver.SHARP_LEFT
+                15, 3 -> Maneuver.LEFT
+                16 -> Maneuver.SLIGHT_LEFT
+                18, 20, 23, 37 -> Maneuver.EXIT_RIGHT
+                19, 21, 24, 38 -> Maneuver.EXIT_LEFT
+                26, 27 -> Maneuver.ROUNDABOUT
+                else -> Maneuver.STRAIGHT
+            }
+    }
+}
+
+/** Google encoded polyline, as used by Valhalla with precision 6. */
+object Polyline {
+    fun decode(encoded: String, precision: Int = 6): List<GeoPoint> {
+        val factor = Math.pow(10.0, precision.toDouble())
+        val result = ArrayList<GeoPoint>()
+        var index = 0
+        var lat = 0
+        var lon = 0
+        while (index < encoded.length) {
+            for (component in 0..1) {
+                var shift = 0
+                var value = 0
+                var b: Int
+                do {
+                    b = encoded[index++].code - 63
+                    value = value or ((b and 0x1f) shl shift)
+                    shift += 5
+                } while (b >= 0x20)
+                val delta = if (value and 1 != 0) (value shr 1).inv() else value shr 1
+                if (component == 0) lat += delta else lon += delta
+            }
+            result += GeoPoint(lat / factor, lon / factor)
+        }
+        return result
+    }
+}

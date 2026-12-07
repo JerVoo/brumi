@@ -20,8 +20,11 @@ import com.ritmo.core.theme.ThemeRegistry
 import com.ritmo.ui.daynight.rememberIsNight
 import com.ritmo.ui.home.HomeRoute
 import com.ritmo.ui.menu.MenuRoute
+import com.ritmo.ui.navigation.LiveNavigationRoute
 import com.ritmo.ui.navigation.NavigationRoute
 import com.ritmo.ui.onboarding.OnboardingRoute
+import com.ritmo.ui.route.RoutePreviewRoute
+import com.ritmo.ui.search.SearchRoute
 import kotlinx.serialization.Serializable
 
 @Serializable data object OnboardingDest
@@ -31,6 +34,12 @@ import kotlinx.serialization.Serializable
 @Serializable data class NavigationDest(val destination: String)
 
 @Serializable data class MenuDest(val navigating: Boolean)
+
+@Serializable data object SearchDest
+
+@Serializable data object RoutePreviewDest
+
+@Serializable data class LiveNavigationDest(val simulate: Boolean)
 
 /** Applies the chosen theme (with automatic day/night) and hosts the phone screens. */
 @Composable
@@ -53,12 +62,41 @@ fun RitmoAppRoot(themes: ThemeRegistry, appViewModel: AppViewModel = hiltViewMod
             }
             composable<HomeDest> {
                 val recent by appViewModel.recent.collectAsStateWithLifecycle()
+                val position by appViewModel.position.collectAsStateWithLifecycle()
                 HomeRoute(
                     settings = settings,
                     recent = recent,
+                    position = position,
                     onToggleTraffic = { appViewModel.setShowTraffic(!settings.showTraffic) },
                     onOpenMenu = { nav.navigate(MenuDest(navigating = false)) },
+                    onSearch = { nav.navigate(SearchDest) },
+                    onPlace = { place ->
+                        appViewModel.planTo(place)
+                        nav.navigate(RoutePreviewDest)
+                    },
                     onStartNavigation = { destination -> nav.navigate(NavigationDest(destination)) },
+                )
+            }
+            composable<SearchDest> {
+                SearchRoute(
+                    onBack = { nav.popBackStack() },
+                    onChosen = { nav.navigate(RoutePreviewDest) { popUpTo(HomeDest) } },
+                )
+            }
+            composable<RoutePreviewDest> {
+                RoutePreviewRoute(
+                    showSimulate = true,
+                    onBack = { nav.popBackStack() },
+                    onStart = { simulate -> nav.navigate(LiveNavigationDest(simulate)) { popUpTo(HomeDest) } },
+                )
+            }
+            composable<LiveNavigationDest> {
+                LiveNavigationRoute(
+                    spokenInstructions = settings.spokenInstructions,
+                    showTraffic = settings.showTraffic,
+                    onToggleSound = { appViewModel.setSpokenInstructions(!settings.spokenInstructions) },
+                    onOpenMenu = { nav.navigate(MenuDest(navigating = true)) },
+                    onStop = { nav.popBackStack(HomeDest, inclusive = false) },
                 )
             }
             composable<NavigationDest> { entry ->
