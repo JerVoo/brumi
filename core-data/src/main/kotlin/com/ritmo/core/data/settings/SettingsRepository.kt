@@ -96,3 +96,9 @@ class SettingsRepository
             val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
         }
     }
+
+/** The avoid-settings as routing options. */
+val AppSettings.routeOptions: com.ritmo.core.data.routing.RouteOptions
+    get() =
+        com.ritmo.core.data.routing
+            .RouteOptions(avoidMotorways, avoidTolls, avoidFerries)

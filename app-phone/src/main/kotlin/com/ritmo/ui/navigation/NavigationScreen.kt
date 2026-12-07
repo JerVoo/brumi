@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
@@ -19,6 +20,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.ritmo.core.map.MapAnchor
@@ -48,6 +50,8 @@ data class NavigationScreenState(
     /** Real map camera; null shows the placeholder map with the demo scenes. */
     val camera: MapCamera? = null,
     val routePoints: List<GeoPoint> = emptyList(),
+    /** Open route overview (from tapping the arrival time), or null. */
+    val overview: RouteOverview? = null,
 )
 
 data class NavigationActions(
@@ -60,6 +64,7 @@ data class NavigationActions(
     val onOpenMenu: () -> Unit = {},
     val onStop: () -> Unit = {},
     val onEta: () -> Unit = {},
+    val onCloseOverview: () -> Unit = {},
     val onAcceptReroute: () -> Unit = {},
     val onDismissReroute: () -> Unit = {},
     val onUndoToast: () -> Unit = {},
@@ -117,7 +122,7 @@ fun NavigationRoute(
                 onLocate = { toast = ToastMessage("Kaart gecentreerd") },
                 onOpenMenu = onOpenMenu,
                 onStop = onStop,
-                onEta = { toast = ToastMessage("Route-overzicht komt in fase 4") },
+                onEta = { toast = ToastMessage("Het route-overzicht werkt tijdens een echte rit") },
                 onAcceptReroute = {
                     rerouteDismissed = true
                     toast = ToastMessage("Snellere route gekozen")
@@ -142,7 +147,13 @@ fun NavigationScreen(state: NavigationScreenState, actions: NavigationActions) {
             Modifier.fillMaxSize(),
             camera = state.camera,
             route = state.routePoints,
-            anchor = if (landscape) MapAnchor(0.66f, 0.8f) else MapAnchor(),
+            anchor =
+                when {
+                    state.overview != null -> MapAnchor(0.5f, 0.3f)
+                    landscape -> MapAnchor(0.66f, 0.8f)
+                    else -> MapAnchor()
+                },
+            showVehicle = state.overview == null,
             onUserMovedMap = actions.onMapMoved,
             placeholderScene = if (nav.onMotorway) PlaceholderScene.Motorway else PlaceholderScene.City,
             placeholderRoute = true,
@@ -195,8 +206,23 @@ fun NavigationScreen(state: NavigationScreenState, actions: NavigationActions) {
                         .then(if (landscape) Modifier.width(560.dp) else Modifier.fillMaxWidth()),
             )
         }
+        state.overview?.let { overview ->
+            Box(Modifier.fillMaxSize().background(t.colors.scrim).clickable(onClick = actions.onCloseOverview))
+            RouteOverviewSheet(
+                overview = overview,
+                onClose = actions.onCloseOverview,
+                modifier =
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .heightIn(max = LocalConfiguration.current.screenHeightDp.dp * OVERVIEW_HEIGHT)
+                        .then(if (landscape) Modifier.width(560.dp) else Modifier.fillMaxWidth()),
+            )
+        }
     }
 }
+
+/** The overview sheet leaves the top part of the map (with the whole route) visible. */
+private const val OVERVIEW_HEIGHT = 0.58f
 
 /** Debug builds only: steps through the demo states. */
 @Composable

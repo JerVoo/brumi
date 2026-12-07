@@ -2,6 +2,7 @@ package com.ritmo.core.data
 
 import com.ritmo.core.data.network.JsonHttp
 import com.ritmo.core.data.routing.Polyline
+import com.ritmo.core.data.routing.RouteOptions
 import com.ritmo.core.data.routing.ValhallaRouter
 import com.ritmo.core.data.search.PhotonPlaceSearch
 import com.ritmo.core.model.Country
@@ -63,6 +64,28 @@ class RoutingAndSearchTest {
                     .utf8()
                     .contains("\"language\":\"nl-NL\""),
             )
+        }
+
+    @Test
+    fun `avoid settings and heading are sent to valhalla`() =
+        runTest {
+            server.enqueue(MockResponse.Builder().body(VALHALLA).build())
+            val router = ValhallaRouter(server.url("/").toString(), http)
+            router.route(
+                GeoPoint(52.0, 5.0),
+                Place("Werk", "", GeoPoint(52.1, 5.1)),
+                RouteOptions(avoidMotorways = true, avoidFerries = true),
+                heading = -90.0,
+            )
+            val body =
+                server
+                    .takeRequest()
+                    .body!!
+                    .utf8()
+            assertTrue(body, body.contains("\"use_highways\":0.0"))
+            assertTrue(body, body.contains("\"use_ferry\":0.0"))
+            assertTrue(body, body.contains("\"use_tolls\":0.5"))
+            assertTrue(body, body.contains("\"heading\":270.0"))
         }
 
     @Test

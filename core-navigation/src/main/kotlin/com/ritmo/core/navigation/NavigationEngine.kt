@@ -5,6 +5,7 @@ import com.ritmo.core.model.GeoPoint
 import com.ritmo.core.model.Instruction
 import com.ritmo.core.model.Maneuver
 import com.ritmo.core.model.Route
+import com.ritmo.core.model.RouteManeuver
 import com.ritmo.core.model.SpeedInfo
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -27,6 +28,15 @@ data class NavigationUpdate(
     val offRoute: Boolean,
     val arrived: Boolean,
     val distanceAlongMeters: Double,
+    /** Index in [Route.maneuvers] of the next maneuver, and the exact distance to it (for voice guidance). */
+    val maneuverIndex: Int = 0,
+    val distanceToManeuverMeters: Double = 0.0,
+    val speedMps: Double = 0.0,
+)
+
+data class UpcomingManeuver(
+    val maneuver: RouteManeuver,
+    val distanceMeters: Double,
 )
 
 /**
@@ -95,8 +105,18 @@ class NavigationEngine(
             offRoute = offRouteCount >= OFF_ROUTE_FIXES,
             arrived = remaining < ARRIVED_METERS,
             distanceAlongMeters = along,
+            maneuverIndex = nextIndex,
+            distanceToManeuverMeters = toNext,
+            speedMps = fix.speedMps,
         )
     }
+
+    /** The maneuvers still ahead with their distance, for the route overview. Plain "go straight" steps are left out. */
+    fun upcoming(alongMeters: Double): List<UpcomingManeuver> =
+        route.maneuvers
+            .filter { it.maneuver != Maneuver.STRAIGHT }
+            .map { UpcomingManeuver(it, cumulative[it.shapeIndex.coerceIn(0, cumulative.lastIndex)] - alongMeters) }
+            .filter { it.distanceMeters > 0 || it.maneuver.maneuver == Maneuver.ARRIVE }
 
     private data class Snap(val segment: Int, val point: GeoPoint, val along: Double, val offsetMeters: Double)
 

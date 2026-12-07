@@ -33,6 +33,8 @@ import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.sources.GeoJsonSource
+import kotlin.math.cos
+import kotlin.math.ln
 import kotlin.math.roundToInt
 
 /**
@@ -184,4 +186,23 @@ private fun RitmoMap(
             }
         }
     }
+}
+
+/** Camera that shows the whole route. */
+fun overviewCamera(points: List<GeoPoint>): MapCamera {
+    val minLat = points.minOf { it.lat }
+    val maxLat = points.maxOf { it.lat }
+    val minLon = points.minOf { it.lon }
+    val maxLon = points.maxOf { it.lon }
+    val center = GeoPoint((minLat + maxLat) / 2, (minLon + maxLon) / 2)
+    val spanMeters =
+        maxOf(
+            GeoPoint(minLat, minLon).distanceTo(GeoPoint(maxLat, minLon)),
+            GeoPoint(minLat, minLon).distanceTo(GeoPoint(minLat, maxLon)) * 0.6,
+            300.0,
+        )
+    // At zoom 15 about 1.5 m per dp (512 px tiles) at our latitudes; a phone shows about 360 dp of map next to the panel.
+    val metersPerDpAt15 = 78_271.5 * cos(Math.toRadians(center.lat)) / 32_768.0
+    val zoom = 15 - ln(spanMeters * 1.5 / (metersPerDpAt15 * 360)) / ln(2.0)
+    return MapCamera(center, zoom = zoom.coerceIn(5.0, 16.0))
 }

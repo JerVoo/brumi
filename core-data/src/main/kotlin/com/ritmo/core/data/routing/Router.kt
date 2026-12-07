@@ -20,8 +20,21 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 
+/** What the driver wants to avoid; set in the menu. */
+data class RouteOptions(
+    val avoidMotorways: Boolean = false,
+    val avoidTolls: Boolean = false,
+    val avoidFerries: Boolean = false,
+)
+
 interface Router {
-    suspend fun route(from: GeoPoint, to: Place): Route
+    /** [heading] is the current driving direction in degrees, so a reroute does not start with a U-turn. */
+    suspend fun route(
+        from: GeoPoint,
+        to: Place,
+        options: RouteOptions = RouteOptions(),
+        heading: Double? = null,
+    ): Route
 }
 
 /** Car routes from a Valhalla server, with Dutch instructions. */
@@ -29,36 +42,63 @@ class ValhallaRouter(
     private val baseUrl: String,
     private val http: JsonHttp,
 ) : Router {
-    override suspend fun route(from: GeoPoint, to: Place): Route {
-        val request =
-            buildJsonObject {
-                put(
-                    "locations",
-                    buildJsonArray {
-                        add(location(from))
-                        add(location(to.point))
-                    },
-                )
-                put("costing", "auto")
-                put("units", "kilometers")
-                putJsonObject("directions_options") {
-                    put("units", "kilometers")
-                    put("language", "nl-NL")
-                }
-            }
+    override suspend fun route(
+        from: GeoPoint,
+        to: Place,
+        options: RouteOptions,
+        heading: Double?,
+    ): Route {
+        val request = request(from, to, options, heading)
         val trip =
             http.post("${baseUrl.trimEnd('/')}/route", request.toString()).jsonObject["trip"]?.jsonObject
                 ?: throw ServiceException("Geen route gevonden")
         return parse(trip, to)
     }
 
-    private fun location(p: GeoPoint) =
-        buildJsonObject {
-            put("lat", p.lat)
-            put("lon", p.lon)
+    private fun location(
+        p: GeoPoint,
+        heading: Double? = null,
+    ) = buildJsonObject {
+        put("lat", p.lat)
+        put("lon", p.lon)
+        if (heading != null) {
+            put("heading", ((heading % 360) + 360) % 360)
+            put("heading_tolerance", HEADING_TOLERANCE)
         }
+    }
+
+    internal fun request(
+        from: GeoPoint,
+        to: Place,
+        options: RouteOptions,
+        heading: Double?,
+    ) = buildJsonObject {
+        put(
+            "locations",
+            buildJsonArray {
+                add(location(from, heading))
+                add(location(to.point))
+            },
+        )
+        put("costing", "auto")
+        putJsonObject("costing_options") {
+            putJsonObject("auto") {
+                // Valhalla preferences run from 0 (avoid where possible) to 1 (prefer).
+                put("use_highways", if (options.avoidMotorways) 0.0 else 1.0)
+                put("use_tolls", if (options.avoidTolls) 0.0 else 0.5)
+                put("use_ferry", if (options.avoidFerries) 0.0 else 0.5)
+            }
+        }
+        put("units", "kilometers")
+        putJsonObject("directions_options") {
+            put("units", "kilometers")
+            put("language", "nl-NL")
+        }
+    }
 
     companion object {
+        private const val HEADING_TOLERANCE = 45
+
         internal fun parse(trip: JsonObject, destination: Place): Route {
             val legs = trip["legs"]?.jsonArray ?: throw ServiceException("Geen route gevonden")
             val points = mutableListOf<GeoPoint>()

@@ -24,9 +24,12 @@ import com.ritmo.core.data.history.HistoryRepository
 import com.ritmo.core.data.history.RecentDestination
 import com.ritmo.core.data.network.ServiceException
 import com.ritmo.core.data.routing.Router
+import com.ritmo.core.data.settings.SettingsRepository
+import com.ritmo.core.data.settings.routeOptions
 import com.ritmo.core.map.MapAnchor
 import com.ritmo.core.map.MapCamera
 import com.ritmo.core.map.ThemedMap
+import com.ritmo.core.map.overviewCamera
 import com.ritmo.core.model.Format
 import com.ritmo.core.model.GeoPoint
 import com.ritmo.core.model.Place
@@ -41,12 +44,11 @@ import com.ritmo.ui.components.isLandscape
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import javax.inject.Inject
-import kotlin.math.cos
-import kotlin.math.ln
 import kotlin.math.roundToInt
 
 data class RoutePreviewState(
@@ -66,6 +68,7 @@ class RoutePreviewViewModel
         private val location: LocationSource,
         private val trip: TripRepository,
         private val history: HistoryRepository,
+        private val settings: SettingsRepository,
     ) : ViewModel() {
         private val _state = MutableStateFlow(RoutePreviewState(destination = trip.destination))
         val state: StateFlow<RoutePreviewState> = _state
@@ -89,7 +92,8 @@ class RoutePreviewViewModel
             viewModelScope.launch {
                 _state.value =
                     try {
-                        val route = router.route(start.point, destination)
+                        val options = settings.settings.first().routeOptions
+                        val route = router.route(start.point, destination, options)
                         trip.route = route
                         _state.value.copy(route = route, loading = false)
                     } catch (e: ServiceException) {
@@ -152,7 +156,7 @@ fun RoutePreviewScreen(
         val landscape = isLandscape
         val route = state.route
         val camera =
-            route?.let { overview(it.points) }
+            route?.let { overviewCamera(it.points) }
                 ?: MapCamera(state.destination?.point ?: state.start, zoom = 13.0)
         ThemedMap(
             Modifier.fillMaxSize(),
@@ -231,23 +235,4 @@ fun RoutePreviewScreen(
             }
         }
     }
-}
-
-/** Camera that shows the whole route. */
-private fun overview(points: List<GeoPoint>): MapCamera {
-    val minLat = points.minOf { it.lat }
-    val maxLat = points.maxOf { it.lat }
-    val minLon = points.minOf { it.lon }
-    val maxLon = points.maxOf { it.lon }
-    val center = GeoPoint((minLat + maxLat) / 2, (minLon + maxLon) / 2)
-    val spanMeters =
-        maxOf(
-            GeoPoint(minLat, minLon).distanceTo(GeoPoint(maxLat, minLon)),
-            GeoPoint(minLat, minLon).distanceTo(GeoPoint(minLat, maxLon)) * 0.6,
-            300.0,
-        )
-    // At zoom 15 about 1.5 m per dp (512 px tiles) at our latitudes; a phone shows about 360 dp of map next to the panel.
-    val metersPerDpAt15 = 78_271.5 * cos(Math.toRadians(center.lat)) / 32_768.0
-    val zoom = 15 - ln(spanMeters * 1.5 / (metersPerDpAt15 * 360)) / ln(2.0)
-    return MapCamera(center, zoom = zoom.coerceIn(5.0, 16.0))
 }

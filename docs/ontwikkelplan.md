@@ -218,7 +218,7 @@ Doel: van bestemming naar gekozen route, met een vergelijking van de opties zoal
 - [ ] Routes opvragen met alternatieven (minimaal 3): snelste, zonder snelweg, zuinigste. Per route: reistijd, afstand, aantal flitsers en werkvakken op de route (vult zich in fase 7 en 8).
 - [ ] Routekeuzescherm: kaart met alle routes in themakleuren, lijst met de opties, knop “Start navigatie”.
 - [ ] Routevoorkeuren in instellingen: tol vermijden, snelweg vermijden, veerboten vermijden.
-- [ ] Route-overzicht tijdens navigatie (tik op de reistijd): hele route op de kaart, resterende tijd en afstand, aankomsttijd.
+- [x] Route-overzicht tijdens navigatie (tik op de reistijd): hele route op de kaart, resterende tijd en afstand, aankomsttijd.
 - [ ] Tussenstop toevoegen: zoeken of categorie (tanken, laden, parkeren) langs de route; route opnieuw berekenen met de stop; stop verwijderen.
 - [ ] Fallback als de eigen server niet bereikbaar is: duidelijke melding, opnieuw proberen. Optioneel een betaalde Valhalla-provider als reserve.
 
@@ -234,7 +234,7 @@ Doel: de kern van de app. Turn-by-turn navigatie met de schermindeling uit het t
 
 - [ ] Ferrostar integreren met de Valhalla-routes uit fase 4; locatie via de Fused Location Provider, met een foreground service zodat navigatie doorloopt als het scherm uit is.
 - [x] Snappen aan de route, afwijking detecteren en automatisch herberekenen (met korte melding onderin).
-- [ ] Gesproken instructies via Android Text-to-Speech in het Nederlands; volume en dempen via de knop Geluid; audiofocus netjes afhandelen (muziek zachter tijdens een instructie).
+- [x] Gesproken instructies via Android Text-to-Speech in het Nederlands; volume en dempen via de knop Geluid; audiofocus netjes afhandelen (muziek zachter tijdens een instructie).
 - [ ] Simulatiemodus voor ontwikkelaars: een route afspelen met instelbare snelheid, plus het afspelen van opgenomen GPS-sporen (nodig voor tests en voor de Android Auto-review).
 
 **Taken: scherm (volgens prototype)**
@@ -525,4 +525,5 @@ Uitgaande van één ervaren Android-ontwikkelaar voltijds plus een backend-ontwi
 - **2026-12-06** — Thema's opnieuw afgestemd op de ontwerpen in `ontwerpen/`: Klassiek licht, donker en nacht gecorrigeerd. Pixel RPG, Retro Arcade, Steampunk en Cyberpunk toegevoegd, met eigen lettertypes (OFL), kaartdecoratie en vervangen onderdelen (hele navigatie-indeling bij Pixel RPG en Retro Arcade). Elk scherm is in elk thema vergeleken met de ontwerprenders.
 - **2026-12-07** — Klassiek licht kreeg een eigen nachtvariant (nachtblauw), zodat het 's nachts niet meer gelijk is aan Klassiek donker; een test bewaakt dat zichtbare thema's onderling verschillen.
 - **2026-12-07** — Echte kaart, zoeken, routeren en navigeren zonder sleutels: MapLibre met OpenFreeMap-tegels en een kaartstijl die per thema (dag en nacht) uit het kaartpalet wordt gegenereerd; zoeken via Photon en routes via Valhalla (voorlopig de openbare servers, instelbaar via `local.properties`); eigen navigatiemotor (snappen aan de route, volgende instructie, aankomsttijd, afwijken en herberekenen, aankomst) met een ritsimulator voor de emulator. Nog open in deze fasen: `MapController` voor Android Auto, routealternatieven, gesproken instructies, Ferrostar.
-
+- **2026-12-07** — Repository gekoppeld aan GitHub (`JerVoo/navigation-app`), eerste pull request geopend. CI-workflow (GitHub Actions) bouwt en test elke pull request: ktlint, lint, unit tests, screenshottests per thema en de controle op thema-gebruik; de debug-APK komt als artefact mee. Ondertekende release-build bij een tag volgt zodra de upload-sleutel er is.
+- **2026-12-07** — Gesproken instructies in het Nederlands (Android Text-to-Speech, audiofocus met dempen van muziek, knop Geluid). Per afslag hooguit drie meldingen (vroeg, dichtbij, nu); korte opeenvolgende afslagen worden samengevoegd ("en daarna …"). Route-overzicht tijdens de rit via een tik op de reistijd: hele route op de kaart en de afslagen die nog komen. Vermijd-instellingen (snelweg, tol, veerboot) en de rijrichting gaan mee naar de routeplanner. Datums bij recente bestemmingen in het Nederlands ("vandaag 07:40"). Navigeren op GPS begint direct met de laatst bekende positie.
