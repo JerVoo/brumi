@@ -215,7 +215,7 @@ Doel: van bestemming naar gekozen route, met een vergelijking van de opties zoal
 **Taken**
 
 - [ ] Valhalla op de server installeren met OSM-extracten van Nederland, België, Luxemburg en Duitsland (Geofabrik), automatische herbouw van de routegraaf minstens wekelijks.
-- [ ] Routes opvragen met alternatieven (minimaal 3): snelste, zonder snelweg, zuinigste. Per route: reistijd, afstand, aantal flitsers en werkvakken op de route (vult zich in fase 7 en 8).
+- [x] Routes opvragen met alternatieven (minimaal 3): snelste, zonder snelweg, zuinigste. Per route: reistijd, afstand, aantal flitsers en werkvakken op de route (vult zich in fase 7 en 8).
 - [x] Routekeuzescherm: kaart met alle routes in themakleuren, lijst met de opties, knop “Start navigatie”.
 - [x] Routevoorkeuren in instellingen: tol vermijden, snelweg vermijden, veerboten vermijden.
 - [x] Route-overzicht tijdens navigatie (tik op de reistijd): hele route op de kaart, resterende tijd en afstand, aankomsttijd.
@@ -557,3 +557,4 @@ Uitgaande van één ervaren Android-ontwikkelaar voltijds plus een backend-ontwi
   - Navigatie-intents met coördinaten (`geo:lat,lon`) openen de routekeuze; alleen een zoekterm (`geo:0,0?q=`) nog niet.
   - Getest met de Car App testing library (Robolectric, 6 tests: startscherm, navigatie, rijstroken, meldraster Duitsland, zoeken, stoppen elders). **Nog niet getest in de Desktop Head Unit**: de DHU staat klaar in de SDK, maar Android Auto op de emulator is een stub; daarvoor moet op de emulator met een Google-account de echte Android Auto uit de Play Store komen (of een echte telefoon). Echte auto's volgen na de interne test.
 - Tegelbron, lettertypen, routering en zoeken instelbaar via `/v1/config` van de Ritmo-server: de app haalt de adressen op de achtergrond op en gebruikt ze vanaf de volgende start (alleen https; zonder server blijven de ingebouwde adressen). De server geeft nu `tilesUrl` en `glyphsUrl` in plaats van een stijl-URL, omdat de app de kaartstijl per thema zelf bouwt (`TILES_URL`, `GLYPHS_URL`).
+- Routekeuze toont per alternatief het aantal flitsers (niet waar ze niet getoond mogen worden) en werkvakken, zodra de Ritmo-server antwoordt. Afwijking: de alternatieven zijn snelste, kortste en zonder snelweg; "zuinigste" kan Valhalla niet zonder eigen kostenmodel.

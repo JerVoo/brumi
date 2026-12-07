@@ -23,6 +23,8 @@ import androidx.lifecycle.viewModelScope
 import com.ritmo.core.data.history.HistoryRepository
 import com.ritmo.core.data.history.RecentDestination
 import com.ritmo.core.data.network.ServiceException
+import com.ritmo.core.data.road.RoadReports
+import com.ritmo.core.data.road.TrafficFeed
 import com.ritmo.core.data.routing.RouteChoice
 import com.ritmo.core.data.routing.RoutePlanner
 import com.ritmo.core.data.settings.SettingsRepository
@@ -33,7 +35,9 @@ import com.ritmo.core.map.ThemedMap
 import com.ritmo.core.map.overviewCamera
 import com.ritmo.core.model.Format
 import com.ritmo.core.model.GeoPoint
+import com.ritmo.core.model.Germany
 import com.ritmo.core.model.Place
+import com.ritmo.core.model.ReportType
 import com.ritmo.core.model.Route
 import com.ritmo.core.theme.RitmoTheme
 import com.ritmo.core.theme.components.themedSurface
@@ -65,6 +69,8 @@ data class RoutePreviewState(
     val error: String? = null,
     /** A recorded GPS track is loaded (developer setting). */
     val canReplay: Boolean = false,
+    /** Speed cameras and roadworks per route choice (index), once the Ritmo server answered. */
+    val onRoute: Map<Int, OnRoute> = emptyMap(),
 ) {
     val route: Route? get() = choices.getOrNull(selected)?.route
 }
@@ -78,6 +84,8 @@ class RoutePreviewViewModel
         private val trip: TripRepository,
         private val history: HistoryRepository,
         private val settings: SettingsRepository,
+        private val reports: RoadReports,
+        private val traffic: TrafficFeed,
     ) : ViewModel() {
         private val _state = MutableStateFlow(RoutePreviewState(destination = trip.destination))
         val state: StateFlow<RoutePreviewState> = _state
@@ -116,10 +124,29 @@ class RoutePreviewViewModel
                                 .copy(via = trip.stops.value)
                         val choices = planner.choices(start.point, destination, options)
                         trip.route = choices.first().route
+                        countOnRoute(choices)
                         _state.value.copy(choices = choices, selected = 0, loading = false)
                     } catch (e: ServiceException) {
                         _state.value.copy(loading = false, error = e.message)
                     }
+            }
+        }
+
+        /** Cameras (not where they may not be shown) and roadworks along each choice; without a server: nothing. */
+        private fun countOnRoute(choices: List<RouteChoice>) {
+            if (!reports.available && !traffic.available) return
+            choices.forEachIndexed { i, c ->
+                viewModelScope.launch {
+                    val cameras =
+                        runCatching { if (reports.available) reports.along(c.route) else emptyList() }
+                            .getOrDefault(emptyList())
+                            .count { it.report.type.isEnforcement && !Germany.enforcementRestricted(it.report.point) }
+                    val works =
+                        runCatching { if (traffic.available) traffic.along(c.route).events else emptyList() }
+                            .getOrDefault(emptyList())
+                            .count { it.type == ReportType.ROADWORK }
+                    _state.update { it.copy(onRoute = it.onRoute + (i to OnRoute(cameras, works))) }
+                }
             }
         }
 
@@ -171,11 +198,26 @@ fun RoutePreviewRoute(
 
 private val TIME = DateTimeFormatter.ofPattern("HH:mm")
 
-/** "16 min · 4,0 km · aankomst 07:53" */
-private fun summary(route: Route): String {
+/** Speed cameras and roadworks on one route choice. */
+data class OnRoute(val cameras: Int, val roadworks: Int) {
+    /** "2 flitsers · 1 werkvak"; empty when there are none. */
+    val text: String
+        get() =
+            listOfNotNull(
+                cameras.takeIf { it > 0 }?.let { if (it == 1) "1 flitser" else "$it flitsers" },
+                roadworks.takeIf { it > 0 }?.let { if (it == 1) "1 werkvak" else "$it werkvakken" },
+            ).joinToString(" · ")
+}
+
+/** "16 min · 4,0 km · aankomst 07:53", with cameras and roadworks when known. */
+private fun summary(
+    route: Route,
+    onRoute: OnRoute? = null,
+): String {
     val minutes = (route.durationSeconds / 60).roundToInt()
     val arrival = LocalTime.now().plusSeconds(route.durationSeconds.toLong()).format(TIME)
-    return "${Format.minutes(minutes)} · ${Format.distance(route.lengthMeters.roundToInt())} · aankomst $arrival"
+    val base = "${Format.minutes(minutes)} · ${Format.distance(route.lengthMeters.roundToInt())} · aankomst $arrival"
+    return onRoute?.text?.takeIf { it.isNotEmpty() }?.let { "$base\n$it" } ?: base
 }
 
 @Composable
@@ -239,6 +281,7 @@ fun RoutePreviewScreen(
                             ListRow(
                                 title = c.label,
                                 subtitle = summary(c.route),
+                                trailing = state.onRoute[i]?.text?.ifEmpty { null },
                                 selected = i == state.selected,
                                 onClick = { onSelect(i) },
                             )
@@ -246,7 +289,7 @@ fun RoutePreviewScreen(
                     }
                     route != null ->
                         Text(
-                            t.typography.transform(summary(route)),
+                            t.typography.transform(summary(route, state.onRoute[state.selected])),
                             style = t.typography.title,
                             color = t.colors.positiveText,
                         )
