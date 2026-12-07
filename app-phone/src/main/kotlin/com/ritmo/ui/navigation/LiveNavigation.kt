@@ -20,6 +20,7 @@ import com.ritmo.core.map.MapCamera
 import com.ritmo.core.map.overviewCamera
 import com.ritmo.core.model.Format
 import com.ritmo.core.model.GeoPoint
+import com.ritmo.core.model.Germany
 import com.ritmo.core.model.Maneuver
 import com.ritmo.core.model.ReportType
 import com.ritmo.core.model.Route
@@ -241,6 +242,7 @@ fun LiveNavigationRoute(
                             follow = follow,
                         ),
                 routePoints = live.route?.points.orEmpty(),
+                enforcementRestricted = Germany.enforcementRestricted(update.snapped),
                 overview =
                     if (overviewOpen) {
                         RouteOverview.of(

@@ -84,6 +84,10 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
     @Test
     fun navigationReport() = shoot("melden") { Navigation(0, reportOpen = true) }
 
+    /** In Germany the camera, police and average-speed tiles are gone and the camera warning is hidden. */
+    @Test
+    fun navigationReportGermany() = shoot("melden-duitsland") { Navigation(2, reportOpen = true, germany = true) }
+
     @Test
     fun navigationOverview() = shoot("route-overzicht") { Navigation(4, overview = SAMPLE_OVERVIEW) }
 
@@ -109,6 +113,7 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
         step: Int,
         reportOpen: Boolean = false,
         overview: RouteOverview? = null,
+        germany: Boolean = false,
     ) {
         NavigationScreen(
             NavigationScreenState(
@@ -117,6 +122,7 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
                 showTraffic = true,
                 reportOpen = reportOpen,
                 overview = overview,
+                enforcementRestricted = germany,
                 toast = if (step == 0 && !reportOpen) ToastMessage("Route naar Werk gestart") else null,
             ),
             NavigationActions(),

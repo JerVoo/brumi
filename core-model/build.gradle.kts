@@ -5,3 +5,7 @@ plugins {
 android {
     namespace = "com.ritmo.core.model"
 }
+
+dependencies {
+    testImplementation(libs.junit)
+}
