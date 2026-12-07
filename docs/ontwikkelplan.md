@@ -133,7 +133,7 @@ Doel: alles staat klaar om te bouwen, zonder dat er later op accounts of toestem
 - [ ] Kiezen tussen persoonlijk en organisatieaccount voor Play Console en dat account registreren en verifiëren.
 - [x] App-naam en package name vastleggen (bijv. `nl.<naam>.navigatie`); package name kan na publicatie niet meer wijzigen.
 - [x] Repository aanmaken met branch-strategie (main + feature branches, pull requests met review).
-- [ ] CI opzetten: build, lint (ktlint/detekt), unit tests en screenshottests bij elke pull request; ondertekende release-build bij een tag.
+- [x] CI opzetten: build, lint (ktlint/detekt), unit tests en screenshottests bij elke pull request; ondertekende release-build bij een tag.
 - [ ] Upload-sleutel en Play App Signing instellen; sleutels in een kluis (bijv. 1Password of GitHub Secrets), nooit in de repository.
 - [ ] Projectbord met de fasen uit dit document als epics.
 - [ ] Server huren in de EU, domein registreren, DNS en TLS (Let's Encrypt) instellen.
@@ -563,3 +563,4 @@ Uitgaande van één ervaren Android-ontwikkelaar voltijds plus een backend-ontwi
 - Ingeklapte instructie: zolang de volgende actie ver weg is (snelweg meer dan 2 km, elders meer dan 500 m) staat de instructie klein linksonder naast de snelheid (nieuw slot `compactInstruction`); tikken klapt hem uit, nog eens tikken weer in, en dichtbij een afslag of afrit is hij altijd groot. Wanneer hij inklapt bepaalt de app, niet het thema. Afwijking van het prototype: de grote instructie blijft bovenaan staan zoals in de ontwerpen (`ontwerpen/`), niet boven de reistijd; liggend blijft hij altijd groot in het zijpaneel.
 - Afgevinkt na controle: categorieën tanken, laden en parkeren werkten al (ook langs de route bij een tussenstop, in rijvolgorde; P+R valt onder parkeren). MapLibre-integratie afgevinkt met de eerder genoemde afwijking: geen aparte `MapController`, telefoon en auto delen dezelfde Compose-kaart (`ThemedMap`); de auto tekent die via een virtueel scherm op zijn `Surface`.
 - Server comprimeert antwoorden (gzip vanaf 1 kB). Lokale test van de limietentabel: 33.358 wegen met tijdsafhankelijke limiet in 408 groepen, 357 kB ongecomprimeerd; de app haalt hem hooguit twee keer per dag op.
+- CI compleet: naast de controles bij elke pull request bouwt `.github/workflows/release.yml` bij een tag `v*` een ondertekende App Bundle en APK (met mapping-bestand) als artefact. De upload-sleutel komt uit GitHub Secrets (`RITMO_KEYSTORE_BASE64`, `RITMO_KEYSTORE_PASSWORD`, `RITMO_KEY_ALIAS`, `RITMO_KEY_PASSWORD`, optioneel `RITMO_SERVER_URL`) en wordt na de build gewist. Die secrets moet de opdrachtgever nog aanmaken (taak "Upload-sleutel"); zonder sleutel stopt de job met een duidelijke melding.
