@@ -2,6 +2,7 @@ package com.ritmo.di
 
 import android.content.Context
 import com.ritmo.BuildConfig
+import com.ritmo.core.data.network.ServiceEndpoints
 import com.ritmo.core.theme.ThemeRegistry
 import dagger.Module
 import dagger.Provides
@@ -20,4 +21,14 @@ object ThemeModule {
         @ApplicationContext context: Context,
     ): ThemeRegistry =
         ThemeRegistry.fromAssets(context, includeInternal = BuildConfig.DEBUG)
+
+    @Provides
+    @Singleton
+    fun endpoints(): ServiceEndpoints =
+        ServiceEndpoints(
+            tilesUrl = BuildConfig.TILES_URL,
+            glyphsUrl = BuildConfig.GLYPHS_URL,
+            photonUrl = BuildConfig.PHOTON_URL,
+            valhallaUrl = BuildConfig.VALHALLA_URL,
+        )
 }
