@@ -27,7 +27,8 @@ class RemoteConfig(
         if (ritmoUrl.isBlank()) return
         val o = http.get("${ritmoUrl.trimEnd('/')}/v1/config") as? JsonObject ?: return
         val edit = prefs.edit()
-        mapOf("tilesUrl" to TILES, "glyphsUrl" to GLYPHS, "routingUrl" to ROUTING, "searchUrl" to SEARCH).forEach { (field, key) ->
+        val fields = mapOf("tilesUrl" to TILES, "glyphsUrl" to GLYPHS, "routingUrl" to ROUTING, "searchUrl" to SEARCH)
+        fields.forEach { (field, key) ->
             val value = o[field]?.jsonPrimitive?.contentOrNull
             if (value != null && isSafe(value)) edit.putString(key, value.trimEnd('/')) else edit.remove(key)
         }
