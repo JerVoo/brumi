@@ -169,6 +169,13 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
     fun navigationMatrix() = shoot("navigatie-matrixbord") { Navigation(1) }
 
     @Test
+    fun navigationSection() = shoot("navigatie-trajectcontrole") { Navigation(5) }
+
+    @Test
+    fun navigationQuestion() =
+        shoot("navigatie-vraag") { Navigation(4, toast = ToastMessage("Flitser nog aanwezig?", "Staat er nog", "Weg")) }
+
+    @Test
     fun navigationHazardReroute() = shoot("navigatie-flitser-omleiding") { Navigation(2) }
 
     @Test
@@ -208,6 +215,7 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
         reportOpen: Boolean = false,
         overview: RouteOverview? = null,
         germany: Boolean = false,
+        toast: ToastMessage? = null,
     ) {
         NavigationScreen(
             NavigationScreenState(
@@ -217,7 +225,7 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
                 reportOpen = reportOpen,
                 overview = overview,
                 enforcementRestricted = germany,
-                toast = if (step == 0 && !reportOpen) ToastMessage("Route naar Werk gestart") else null,
+                toast = toast ?: if (step == 0 && !reportOpen) ToastMessage("Route naar Werk gestart") else null,
             ),
             NavigationActions(),
         )

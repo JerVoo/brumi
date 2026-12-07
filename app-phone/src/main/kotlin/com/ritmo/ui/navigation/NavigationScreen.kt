@@ -178,6 +178,7 @@ fun NavigationScreen(state: NavigationScreenState, actions: NavigationActions) {
                 progress = nav.progress,
                 lanes = nav.lanes,
                 matrixBoard = nav.matrixBoard,
+                sectionCheck = nav.sectionCheck,
                 reroute = nav.reroute,
                 toast = state.toast,
                 spokenInstructions = state.spokenInstructions,

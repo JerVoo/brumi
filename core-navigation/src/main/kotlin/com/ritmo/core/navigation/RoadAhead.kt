@@ -4,9 +4,12 @@ import com.ritmo.core.model.GeoPoint
 import com.ritmo.core.model.Hazard
 import com.ritmo.core.model.MatrixAspect
 import com.ritmo.core.model.MatrixBoardInfo
+import com.ritmo.core.model.ReportType
 import com.ritmo.core.model.RoadReport
 import com.ritmo.core.model.RouteReport
+import com.ritmo.core.model.SectionCheck
 import com.ritmo.core.model.TrafficAlong
+import kotlin.math.roundToInt
 
 /** What the screen shows about the road ahead at one moment. */
 data class AheadState(
@@ -14,6 +17,7 @@ data class AheadState(
     /** Identifies [hazard], to announce each one only once. */
     val hazardId: String? = null,
     val matrixBoard: MatrixBoardInfo? = null,
+    val sectionCheck: SectionCheck? = null,
     /** A driver report we just passed: ask whether it is still there. */
     val question: RoadReport? = null,
     val delayMinutes: Int = 0,
@@ -34,10 +38,47 @@ class RoadAhead(
     val own = mutableSetOf<String>()
     val answered = mutableSetOf<String>()
 
-    fun at(alongMeters: Double, onMotorway: Boolean, askConfirmation: Boolean): AheadState {
+    /** Where and when we entered the current average speed section. */
+    private var section: Triple<String, Long, Double>? = null
+
+    fun at(
+        alongMeters: Double,
+        onMotorway: Boolean,
+        askConfirmation: Boolean,
+        nowMillis: Long = System.currentTimeMillis(),
+    ): AheadState {
         val reach = if (onMotorway) MOTORWAY_REACH else TOWN_REACH
         val visibleReports =
             reports.filterNot { it.report.type.isEnforcement && enforcementRestricted(it.report.point) }
+
+        val inside =
+            visibleReports.firstOrNull { r ->
+                val end = r.endAlongMeters
+                r.report.type == ReportType.AVERAGE_SPEED_CHECK && end != null && alongMeters in r.alongMeters..end
+            }
+        val check =
+            inside?.let { r ->
+                val entry =
+                    section?.takeIf { it.first == r.report.id }
+                        ?: Triple(r.report.id, nowMillis, alongMeters).also { section = it }
+                val seconds = (nowMillis - entry.second) / 1000.0
+                val average =
+                    if (seconds >=
+                        MIN_AVERAGE_SECONDS
+                    ) {
+                        ((alongMeters - entry.third) / seconds * 3.6).roundToInt()
+                    } else {
+                        null
+                    }
+                val end = r.endAlongMeters ?: alongMeters
+                SectionCheck(
+                    lengthMeters = (end - r.alongMeters).roundToInt(),
+                    limitKmh = r.report.limitKmh,
+                    averageKmh = average,
+                    remainingMeters = (end - alongMeters).roundToInt(),
+                )
+            }
+        if (inside == null) section = null
 
         val reportAhead =
             visibleReports
@@ -79,6 +120,7 @@ class RoadAhead(
             hazard = nearest?.third,
             hazardId = nearest?.second,
             matrixBoard = board,
+            sectionCheck = check,
             question = question,
             delayMinutes = (traffic.delayAhead(alongMeters) + 30) / 60,
         )
@@ -91,6 +133,7 @@ class RoadAhead(
         const val PORTAL_PASSED = 20.0
         const val QUESTION_FROM = 40.0
         const val QUESTION_TO = 300.0
+        const val MIN_AVERAGE_SECONDS = 5.0
 
         fun label(r: RoadReport): String = r.subtype?.let { "${r.type.label} · $it" } ?: r.type.label
 

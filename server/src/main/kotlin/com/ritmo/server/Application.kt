@@ -4,6 +4,7 @@ import com.ritmo.server.admin.adminRoutes
 import com.ritmo.server.reports.AlongItem
 import com.ritmo.server.reports.MemoryReportStore
 import com.ritmo.server.reports.NewReport
+import com.ritmo.server.reports.OsmCameraImporter
 import com.ritmo.server.reports.PostgresReportStore
 import com.ritmo.server.reports.ReportRefused
 import com.ritmo.server.reports.ReportService
@@ -52,6 +53,8 @@ data class ServerConfig(
     /** Basic-auth password for /admin; the admin page is off when empty. */
     val adminPassword: String? = null,
     val importTraffic: Boolean = true,
+    /** Fixed cameras and average speed checks from OpenStreetMap, daily. */
+    val importCameras: Boolean = true,
     val tileStyleUrl: String = "https://tiles.openfreemap.org/styles/liberty",
     val routingUrl: String = "https://valhalla1.openstreetmap.de",
     val searchUrl: String = "https://photon.komoot.io",
@@ -66,6 +69,7 @@ data class ServerConfig(
                 deviceSecret = env["DEVICE_SECRET"] ?: "dev-only-secret",
                 adminPassword = env["ADMIN_PASSWORD"]?.takeIf { it.isNotBlank() },
                 importTraffic = env["IMPORT_TRAFFIC"] != "false",
+                importCameras = env["IMPORT_CAMERAS"] != "false",
                 tileStyleUrl = env["TILE_STYLE_URL"] ?: "https://tiles.openfreemap.org/styles/liberty",
                 routingUrl = env["ROUTING_URL"] ?: "https://valhalla1.openstreetmap.de",
                 searchUrl = env["SEARCH_URL"] ?: "https://photon.komoot.io",
@@ -104,6 +108,7 @@ fun main() {
     val traffic = TrafficService()
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     if (config.importTraffic) NdwImporter(traffic).start(scope)
+    if (config.importCameras) OsmCameraImporter(store).start(scope)
     embeddedServer(Netty, port = config.port) {
         ritmo(config, ReportService(store, config.deviceSecret), traffic, scope)
     }.start(wait = true)

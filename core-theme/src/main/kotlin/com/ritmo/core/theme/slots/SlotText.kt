@@ -4,6 +4,7 @@ import com.ritmo.core.model.Format
 import com.ritmo.core.model.Hazard
 import com.ritmo.core.model.Instruction
 import com.ritmo.core.model.Maneuver
+import com.ritmo.core.model.SectionCheck
 import com.ritmo.core.theme.ResolvedTheme
 
 /**
@@ -11,6 +12,15 @@ import com.ritmo.core.theme.ResolvedTheme
  * words through `"words"`; templates use `{label}`, `{label_lc}`, `{LABEL}`, `{distance}`, `{limit}` and `{speed}`.
  */
 internal object SlotText {
+    /** "Trajectcontrole · 4,2 km" */
+    fun sectionTitle(c: SectionCheck): String = "Trajectcontrole · ${Format.distance(c.lengthMeters)}"
+
+    /** " · max. 70 · nog 2,5 km" after the average (or without the leading dot when there is none yet). */
+    fun sectionRest(c: SectionCheck): String {
+        val parts = listOfNotNull(c.limitKmh?.let { "max. $it" }, "nog ${Format.distance(c.remainingMeters)}")
+        return (if (c.averageKmh != null) " · " else "") + parts.joinToString(" · ")
+    }
+
     fun maneuverWord(t: ResolvedTheme, maneuver: Maneuver): String {
         val base = Format.maneuverWord(maneuver)
         val key =

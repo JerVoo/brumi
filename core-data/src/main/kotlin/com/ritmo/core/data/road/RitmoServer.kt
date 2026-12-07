@@ -103,7 +103,11 @@ class RitmoReports(
         return items.mapNotNull { item ->
             val o = item.jsonObject
             val report = o["report"]?.jsonObject?.let(RitmoServer::parseReport) ?: return@mapNotNull null
-            RouteReport(report, o["alongMeters"]?.jsonPrimitive?.doubleOrNull ?: return@mapNotNull null)
+            RouteReport(
+                report,
+                o["alongMeters"]?.jsonPrimitive?.doubleOrNull ?: return@mapNotNull null,
+                o["endAlongMeters"]?.jsonPrimitive?.doubleOrNull,
+            )
         }
     }
 }
@@ -152,6 +156,8 @@ object RitmoServer {
             heading = o.double("heading"),
             confirmations = o["confirmations"]?.jsonPrimitive?.intOrNull ?: 0,
             source = o.string("source") ?: "user",
+            limitKmh = o["limitKmh"]?.jsonPrimitive?.intOrNull,
+            end = o.double("endLat")?.let { lat -> o.double("endLon")?.let { lon -> GeoPoint(lat, lon) } },
         )
     }
 

@@ -146,11 +146,26 @@ class PostgresReportStore(private val db: DataSource) : ReportStore {
                 c.exec("DELETE FROM speed_cameras WHERE source = ?", source)
                 c
                     .prepareStatement(
-                        "INSERT INTO speed_cameras (id, geom, heading, limit_kmh, kind, source) " +
-                            "VALUES (?, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING",
+                        "INSERT INTO speed_cameras (id, geom, heading, limit_kmh, kind, source, end_geom) " +
+                            "VALUES (?, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?, ?, ?, ?, " +
+                            "CASE WHEN ?::float8 IS NULL THEN NULL ELSE ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography END) " +
+                            "ON CONFLICT (id) DO NOTHING",
                     ).use { s ->
                         cameras.forEach { cam ->
-                            s.bind(arrayOf<Any?>(cam.id, cam.position.lon, cam.position.lat, cam.heading, cam.limitKmh, cam.kind, cam.source))
+                            s.bind(
+                                arrayOf<Any?>(
+                                    cam.id,
+                                    cam.position.lon,
+                                    cam.position.lat,
+                                    cam.heading,
+                                    cam.limitKmh,
+                                    cam.kind,
+                                    cam.source,
+                                    cam.end?.lon,
+                                    cam.end?.lon,
+                                    cam.end?.lat,
+                                ),
+                            )
                             s.addBatch()
                         }
                         s.executeBatch()
@@ -168,7 +183,8 @@ class PostgresReportStore(private val db: DataSource) : ReportStore {
     override fun cameras(box: BBox): List<SpeedCamera> =
         sql {
             it.list(
-                "SELECT id, ST_Y(geom::geometry) AS lat, ST_X(geom::geometry) AS lon, heading, limit_kmh, kind, source " +
+                "SELECT id, ST_Y(geom::geometry) AS lat, ST_X(geom::geometry) AS lon, heading, limit_kmh, kind, source, " +
+                    "ST_Y(end_geom::geometry) AS end_lat, ST_X(end_geom::geometry) AS end_lon " +
                     "FROM speed_cameras WHERE ST_Intersects(geom, ST_MakeEnvelope(?, ?, ?, ?, 4326)::geography)",
                 box.minLon,
                 box.minLat,
@@ -182,6 +198,10 @@ class PostgresReportStore(private val db: DataSource) : ReportStore {
                     limitKmh = rs.getInt("limit_kmh").takeUnless { rs.wasNull() },
                     kind = rs.getString("kind"),
                     source = rs.getString("source"),
+                    end =
+                        rs.getDouble("end_lat").takeUnless { rs.wasNull() }?.let { lat ->
+                            LatLon(lat, rs.getDouble("end_lon"))
+                        },
                 )
             }
         }

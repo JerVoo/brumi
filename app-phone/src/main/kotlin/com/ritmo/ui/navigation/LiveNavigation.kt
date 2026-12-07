@@ -308,6 +308,7 @@ class LiveNavigationViewModel
                             speed = raw.state.speed.copy(marginKmh = s.speedMarginKmh),
                             hazardAhead = road.hazard,
                             matrixBoard = road.matrixBoard,
+                            sectionCheck = road.sectionCheck,
                         ),
                 )
             // No question just before a turn: the driver needs their attention there.

@@ -10,12 +10,16 @@ data class RoadReport(
     val confirmations: Int = 0,
     /** "user" for driver reports; anything else is open data and never asked about. */
     val source: String = "user",
+    /** Fixed cameras and sections: the enforced limit. */
+    val limitKmh: Int? = null,
+    /** Average speed check: where the section ends. */
+    val end: GeoPoint? = null,
 ) {
     val fromDriver: Boolean get() = source == "user"
 }
 
 /** Something on the route at [alongMeters] from the start of the route. */
-data class RouteReport(val report: RoadReport, val alongMeters: Double)
+data class RouteReport(val report: RoadReport, val alongMeters: Double, val endAlongMeters: Double? = null)
 
 /** An incident, roadwork or closure from the road authority (NDW) on the route. */
 data class TrafficEvent(

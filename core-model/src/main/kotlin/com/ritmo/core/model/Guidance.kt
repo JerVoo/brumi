@@ -71,6 +71,25 @@ sealed interface MatrixAspect {
     data class SpeedLimit(val kmh: Int, val flashing: Boolean = false) : MatrixAspect
 }
 
+/** Driving through an average speed check: shown as a bar for as long as the section lasts. */
+data class SectionCheck(
+    val lengthMeters: Int,
+    val limitKmh: Int?,
+    /** Average so far; null in the first seconds. */
+    val averageKmh: Int?,
+    val remainingMeters: Int,
+) {
+    val progress: Float get() =
+        if (lengthMeters <=
+            0
+        ) {
+            1f
+        } else {
+            (1f - remainingMeters.toFloat() / lengthMeters).coerceIn(0f, 1f)
+        }
+    val tooFast: Boolean get() = averageKmh != null && limitKmh != null && averageKmh > limitKmh
+}
+
 data class MatrixBoardInfo(val aspects: List<MatrixAspect>, val advice: String?)
 
 data class RerouteOffer(val savedMinutes: Int, val reason: String, val viaRoad: String)

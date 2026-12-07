@@ -13,6 +13,7 @@ import com.ritmo.core.model.Lane
 import com.ritmo.core.model.MatrixBoardInfo
 import com.ritmo.core.model.ReportType
 import com.ritmo.core.model.RerouteOffer
+import com.ritmo.core.model.SectionCheck
 import com.ritmo.core.model.SpeedInfo
 import com.ritmo.core.model.ToastMessage
 
@@ -23,6 +24,9 @@ data class InstructionParams(val instruction: Instruction, val onClick: (() -> U
 
 /** Warning about something ahead, shown under the instruction ("Flitser over 400 m"). */
 data class HazardNoticeParams(val hazard: Hazard, val speed: SpeedInfo)
+
+/** The bar while driving through an average speed check. */
+data class SectionCheckParams(val check: SectionCheck)
 
 /**
  * Trip summary: remaining time, distance, arrival and the stop action.
@@ -122,6 +126,7 @@ data class NavigationHudParams(
     val actions: NavigationHudActions,
     /** Extra content for debug builds (demo step control), placed under the instruction. */
     val debugContent: (@Composable () -> Unit)? = null,
+    val sectionCheck: SectionCheck? = null,
 )
 
 /** All replaceable components, each with a default implementation. */
@@ -136,6 +141,7 @@ data class ThemeSlots(
     val currentSpeed: Slot<CurrentSpeedParams> = DefaultSlots.currentSpeed,
     val laneGuidance: Slot<LaneGuidanceParams> = DefaultSlots.laneGuidance,
     val matrixBoard: Slot<MatrixBoardParams> = DefaultSlots.matrixBoard,
+    val sectionCheck: Slot<SectionCheckParams> = DefaultSlots.sectionCheck,
     val rerouteAdvice: Slot<RerouteAdviceParams> = DefaultSlots.rerouteAdvice,
     val toast: Slot<ToastParams> = DefaultSlots.toast,
     val actionButton: Slot<ActionButtonParams> = DefaultSlots.actionButton,
@@ -156,6 +162,7 @@ data class ThemeSlots(
                 "currentSpeed",
                 "laneGuidance",
                 "matrixBoard",
+                "sectionCheck",
                 "rerouteAdvice",
                 "toast",
                 "actionButton",
