@@ -57,6 +57,8 @@ data class NavigationScreenState(
     val overview: RouteOverview? = null,
     /** Live traffic around the car as GeoJSON for the map layer. */
     val trafficGeoJson: String? = null,
+    /** No action needed soon: the instruction is folded small next to the speed. */
+    val instructionCollapsed: Boolean = false,
     /** Just reported: the sheet shows subtypes, undo and a countdown. */
     val reportDone: ReportDone? = null,
     /** Reports and gantries ahead, drawn on the map at their place. */
@@ -76,6 +78,7 @@ data class NavigationActions(
     val onStop: () -> Unit = {},
     val onEta: () -> Unit = {},
     val onAddStop: (() -> Unit)? = null,
+    val onToggleInstruction: () -> Unit = {},
     val onCloseOverview: () -> Unit = {},
     val onAcceptReroute: () -> Unit = {},
     val onDismissReroute: () -> Unit = {},
@@ -189,6 +192,7 @@ fun NavigationScreen(state: NavigationScreenState, actions: NavigationActions) {
                 lanes = nav.lanes,
                 matrixBoard = nav.matrixBoard,
                 sectionCheck = nav.sectionCheck,
+                instructionCollapsed = state.instructionCollapsed && nav.lanes.isEmpty(),
                 reroute = nav.reroute,
                 toast = state.toast,
                 spokenInstructions = state.spokenInstructions,
@@ -202,6 +206,7 @@ fun NavigationScreen(state: NavigationScreenState, actions: NavigationActions) {
                         onStop = actions.onStop,
                         onEta = actions.onEta,
                         onAddStop = actions.onAddStop,
+                        onToggleInstruction = actions.onToggleInstruction,
                         onAcceptReroute = actions.onAcceptReroute,
                         onDismissReroute = actions.onDismissReroute,
                         onUndoToast = actions.onUndoToast,

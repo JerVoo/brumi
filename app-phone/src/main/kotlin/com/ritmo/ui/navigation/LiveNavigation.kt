@@ -633,6 +633,13 @@ internal fun followZoom(onMotorway: Boolean, toManeuver: Double, maneuver: Maneu
     return if (turnAhead && toManeuver < near) base + 0.8 else base
 }
 
+/**
+ * Whether the instruction may fold small: only while the next real action is still far away
+ * (2 km on the motorway, 500 m elsewhere). Close to a turn or exit it is always shown large.
+ */
+internal fun instructionFoldable(onMotorway: Boolean, toManeuver: Double): Boolean =
+    toManeuver > if (onMotorway) 2_000.0 else 500.0
+
 /** The overview sheet covers the lower half, so the whole route has to fit in the top part. */
 private const val OVERVIEW_ZOOM_OUT = 0.8
 
@@ -651,6 +658,8 @@ fun LiveNavigationRoute(
     var follow by rememberSaveable { mutableStateOf(true) }
     var reportOpen by rememberSaveable { mutableStateOf(false) }
     var overviewOpen by rememberSaveable { mutableStateOf(false) }
+    // The instruction the driver unfolded by tapping; a new instruction folds again.
+    var unfolded by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(live.toast) {
         if (live.toast != null) {
             // A question needs time to read and answer while driving.
@@ -682,6 +691,8 @@ fun LiveNavigationRoute(
     }
     val update = live.update ?: return LoadingNavigation(live.error, stop)
     val nav = update.state.copy(reroute = live.reroute)
+    val foldable = instructionFoldable(nav.onMotorway, update.distanceToManeuverMeters)
+    val instructionKey = nav.instruction.let { "${it.maneuver}|${it.road}|${it.exitNumber}" }
     NavigationScreen(
         state =
             NavigationScreenState(
@@ -716,6 +727,7 @@ fun LiveNavigationRoute(
                 trafficGeoJson = live.trafficGeoJson,
                 reportDone = live.reportDone,
                 mapMarks = live.mapMarks,
+                instructionCollapsed = foldable && unfolded != instructionKey,
                 overview =
                     if (overviewOpen) {
                         RouteOverview.of(
@@ -749,6 +761,9 @@ fun LiveNavigationRoute(
                 onLocate = { follow = true },
                 onEta = { overviewOpen = true },
                 onAddStop = onAddStop,
+                onToggleInstruction = {
+                    if (foldable) unfolded = if (unfolded == instructionKey) null else instructionKey
+                },
                 onCloseOverview = { overviewOpen = false },
                 onMapMoved = { follow = false },
                 onOpenMenu = onOpenMenu,
