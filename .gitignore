@@ -24,6 +24,7 @@ google-services.json
 service-account*.json
 .env
 .env.*
+!.env.example
 
 # Claude Code local settings
 .claude/settings.local.json
@@ -31,3 +32,10 @@ service-account*.json
 # OS
 .DS_Store
 Thumbs.db
+
+# Deploy data (built on the server)
+deploy/server/
+deploy/valhalla/
+deploy/photon/*
+!deploy/photon/Dockerfile
+!deploy/photon/entrypoint.sh
