@@ -1,0 +1,38 @@
+{
+  "id": "schatkaart",
+  "name": "Schatkaart",
+  "group": "Materiaal en sfeer",
+  "day": "schatkaart-dag",
+  "night": "schatkaart-nacht",
+  "fonts": {
+    "display": "im-fell-sc",
+    "body": "im-fell",
+    "displayWeight": 800
+  },
+  "shapes": {
+    "panel": {
+      "type": "rounded",
+      "size": 6.0
+    },
+    "control": {
+      "type": "rounded",
+      "size": 4.0
+    },
+    "badge": {
+      "type": "rounded",
+      "size": 4.0
+    },
+    "chip": {
+      "type": "rounded",
+      "size": 4.0
+    }
+  },
+  "borderWidth": 2.0,
+  "effect": {
+    "type": "hard",
+    "color": "#403B2814",
+    "dx": 3.0,
+    "dy": 4.0
+  },
+  "mapDecor": "classic"
+}

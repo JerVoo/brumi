@@ -1,0 +1,37 @@
+{
+  "id": "klei",
+  "name": "Klei",
+  "group": "Games en speels",
+  "day": "klei-dag",
+  "night": "klei-nacht",
+  "fonts": {
+    "display": "chewy",
+    "body": "nunito",
+    "displayWeight": 800
+  },
+  "shapes": {
+    "panel": {
+      "type": "rounded",
+      "size": 30.0
+    },
+    "control": {
+      "type": "rounded",
+      "size": 24.0
+    },
+    "badge": {
+      "type": "rounded",
+      "size": 8.0
+    },
+    "chip": {
+      "type": "pill"
+    }
+  },
+  "borderWidth": 0.0,
+  "effect": {
+    "type": "hard",
+    "color": "#FFD9B48A",
+    "dx": 0.0,
+    "dy": 7.0
+  },
+  "mapDecor": "classic"
+}

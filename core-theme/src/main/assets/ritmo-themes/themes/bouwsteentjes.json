@@ -1,0 +1,37 @@
+{
+  "id": "bouwsteentjes",
+  "name": "Bouwsteentjes",
+  "group": "Games en speels",
+  "day": "bouwsteentjes-dag",
+  "night": "bouwsteentjes-nacht",
+  "fonts": {
+    "display": "lilita-one",
+    "body": "nunito",
+    "displayWeight": 800
+  },
+  "shapes": {
+    "panel": {
+      "type": "rounded",
+      "size": 6.0
+    },
+    "control": {
+      "type": "rounded",
+      "size": 6.0
+    },
+    "badge": {
+      "type": "rounded",
+      "size": 6.0
+    },
+    "chip": {
+      "type": "rounded",
+      "size": 6.0
+    }
+  },
+  "borderWidth": 0.0,
+  "effect": {
+    "type": "inset",
+    "color": "#C8C8C8",
+    "size": 2
+  },
+  "mapDecor": "classic"
+}

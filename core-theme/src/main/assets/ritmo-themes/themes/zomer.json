@@ -1,0 +1,37 @@
+{
+  "id": "zomer",
+  "name": "Zomer",
+  "group": "Seizoenen en feestdagen",
+  "day": "zomer-dag",
+  "night": "zomer-nacht",
+  "fonts": {
+    "display": "pacifico",
+    "body": "nunito",
+    "displayWeight": 800
+  },
+  "shapes": {
+    "panel": {
+      "type": "rounded",
+      "size": 22.0
+    },
+    "control": {
+      "type": "rounded",
+      "size": 18.0
+    },
+    "badge": {
+      "type": "rounded",
+      "size": 8.0
+    },
+    "chip": {
+      "type": "pill"
+    }
+  },
+  "borderWidth": 2.0,
+  "effect": {
+    "type": "hard",
+    "color": "#FFFFD166",
+    "dx": 0.0,
+    "dy": 6.0
+  },
+  "mapDecor": "classic"
+}

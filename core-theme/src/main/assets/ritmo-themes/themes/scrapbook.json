@@ -1,0 +1,42 @@
+{
+  "id": "scrapbook",
+  "name": "Scrapbook",
+  "group": "Materiaal en sfeer",
+  "day": "scrapbook-dag",
+  "night": "scrapbook-nacht",
+  "fonts": {
+    "display": "caveat",
+    "body": "courier-prime",
+    "displayWeight": 800
+  },
+  "shapes": {
+    "panel": {
+      "type": "rounded",
+      "size": 4.0
+    },
+    "control": {
+      "type": "rounded",
+      "size": 4.0
+    },
+    "badge": {
+      "type": "rounded",
+      "size": 4.0
+    },
+    "chip": {
+      "type": "rounded",
+      "size": 4.0
+    }
+  },
+  "borderWidth": 0.0,
+  "effect": {
+    "type": "shadow",
+    "color": "#40000000",
+    "size": 5.0
+  },
+  "mapDecor": "classic",
+  "texture": {
+    "type": "dots",
+    "color": "#2EB8915F",
+    "size": 10
+  }
+}

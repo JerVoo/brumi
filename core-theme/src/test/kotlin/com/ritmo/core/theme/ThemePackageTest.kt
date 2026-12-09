@@ -24,28 +24,22 @@ class ThemePackageTest {
     private val themes = TestThemes.all
 
     @Test
-    fun `catalogue contains the classic themes, the four early themes and the internal test theme`() {
-        assertEquals(
-            listOf(
-                "klassiek-licht",
-                "klassiek-donker",
-                "klassiek-nacht",
-                "pixel-rpg",
-                "retro-arcade",
-                "steampunk",
-                "cyberpunk",
-                "test-pixel",
-            ),
-            themes.map { it.id },
-        )
-        assertTrue(themes.single { it.id == "test-pixel" }.internal)
+    fun `catalogue starts with the classic themes and has all prototype themes`() {
+        val ids = themes.map { it.id }
+        assertEquals(listOf("klassiek-licht", "klassiek-donker", "klassiek-nacht"), ids.take(3))
+        // The 43 themes of the prototype (prototypes/telefoon.html), each once.
+        assertEquals(43, ids.size)
+        assertEquals(ids.size, ids.toSet().size)
+        listOf("pixel-rpg", "retro-arcade", "steampunk", "cyberpunk", "kerst", "halloween", "e-ink").forEach {
+            assertTrue("$it missing", it in ids)
+        }
     }
 
     @Test
-    fun `internal themes are hidden when not included`() {
-        val release = ThemeRegistry(TestThemes.source, includeInternal = false)
-        assertTrue(release.themes.none { it.internal })
-        assertEquals("klassiek-licht", release["test-pixel"].id)
+    fun `an unknown or removed theme falls back to klassiek licht`() {
+        val registry = ThemeRegistry(TestThemes.source, includeInternal = false)
+        assertTrue(registry.themes.none { it.internal })
+        assertEquals("klassiek-licht", registry["test-pixel"].id)
     }
 
     @Test
@@ -102,25 +96,13 @@ class ThemePackageTest {
     }
 
     @Test
-    fun `test theme overrides at least four slots and has a texture`() {
-        val test = themes.single { it.id == "test-pixel" }
-        assertTrue(
-            test.overriddenSlots.containsAll(listOf("navigationHud", "vehicle", "instructionBanner", "mapMarker")),
-        )
-        assertTrue(test.texture != null)
-        assertNotSame(DefaultSlots.vehicle, test.slots.vehicle)
-        assertNotSame(DefaultSlots.navigationHud, test.slots.navigationHud)
-        assertNotSame(DefaultSlots.instructionBanner, test.slots.instructionBanner)
-        assertNotSame(DefaultSlots.mapMarker, test.slots.mapMarker)
-    }
-
-    @Test
-    fun `klassiek licht and donker use the default slots, the other themes replace components`() {
+    fun `klassiek licht and donker use the default slots, the early themes replace components`() {
         themes.filter { it.id in listOf("klassiek-licht", "klassiek-donker") }.forEach { theme ->
             assertSame(DefaultSlots.vehicle, theme.slots.vehicle)
             assertTrue(theme.overriddenSlots.isEmpty())
         }
-        themes.filter { it.id !in listOf("klassiek-licht", "klassiek-donker") }.forEach { theme ->
+        val early = listOf("klassiek-nacht", "pixel-rpg", "retro-arcade", "steampunk", "cyberpunk")
+        themes.filter { it.id in early }.forEach { theme ->
             assertTrue("${theme.id} should replace components", theme.overriddenSlots.size >= 3)
             assertNotSame("${theme.id} vehicle", DefaultSlots.vehicle, theme.slots.vehicle)
         }

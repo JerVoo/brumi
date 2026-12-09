@@ -1,0 +1,37 @@
+{
+  "id": "origami",
+  "name": "Origami",
+  "group": "Kunst en stijl",
+  "day": "origami-dag",
+  "night": "origami-nacht",
+  "fonts": {
+    "display": "outfit",
+    "body": "outfit",
+    "displayWeight": 800
+  },
+  "shapes": {
+    "panel": {
+      "type": "rounded",
+      "size": 4.0
+    },
+    "control": {
+      "type": "rounded",
+      "size": 2.0
+    },
+    "badge": {
+      "type": "rounded",
+      "size": 2.0
+    },
+    "chip": {
+      "type": "rounded",
+      "size": 2.0
+    }
+  },
+  "borderWidth": 1.0,
+  "effect": {
+    "type": "shadow",
+    "color": "#40000000",
+    "size": 6.0
+  },
+  "mapDecor": "classic"
+}

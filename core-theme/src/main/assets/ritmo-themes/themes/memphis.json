@@ -1,0 +1,43 @@
+{
+  "id": "memphis",
+  "name": "Memphis",
+  "group": "Kunst en stijl",
+  "day": "memphis-dag",
+  "night": "memphis-nacht",
+  "fonts": {
+    "display": "rubik",
+    "body": "rubik",
+    "displayWeight": 800
+  },
+  "shapes": {
+    "panel": {
+      "type": "rounded",
+      "size": 4.0
+    },
+    "control": {
+      "type": "rounded",
+      "size": 30.0
+    },
+    "badge": {
+      "type": "rounded",
+      "size": 8.0
+    },
+    "chip": {
+      "type": "rounded",
+      "size": 30.0
+    }
+  },
+  "borderWidth": 3.0,
+  "effect": {
+    "type": "hard",
+    "color": "#FF845EC2",
+    "dx": 8.0,
+    "dy": 8.0
+  },
+  "mapDecor": "classic",
+  "texture": {
+    "type": "dots",
+    "color": "#2E1A1A1A",
+    "size": 20
+  }
+}

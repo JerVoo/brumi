@@ -1,0 +1,38 @@
+{
+  "id": "stripboek",
+  "name": "Stripboek",
+  "group": "Games en speels",
+  "day": "stripboek-dag",
+  "night": "stripboek-nacht",
+  "fonts": {
+    "display": "bangers",
+    "body": "comic-neue",
+    "displayWeight": 800
+  },
+  "shapes": {
+    "panel": {
+      "type": "rounded",
+      "size": 4.0
+    },
+    "control": {
+      "type": "rounded",
+      "size": 4.0
+    },
+    "badge": {
+      "type": "rounded",
+      "size": 4.0
+    },
+    "chip": {
+      "type": "rounded",
+      "size": 4.0
+    }
+  },
+  "borderWidth": 3.0,
+  "effect": {
+    "type": "hard",
+    "color": "#FF111111",
+    "dx": 6.0,
+    "dy": 6.0
+  },
+  "mapDecor": "classic"
+}

@@ -1,0 +1,37 @@
+{
+  "id": "golden-hour",
+  "name": "Golden hour",
+  "group": "Wereld en licht",
+  "day": "golden-hour-dag",
+  "night": "golden-hour-nacht",
+  "fonts": {
+    "display": "dm-serif",
+    "body": "dm-sans",
+    "displayWeight": 800
+  },
+  "shapes": {
+    "panel": {
+      "type": "rounded",
+      "size": 22.0
+    },
+    "control": {
+      "type": "rounded",
+      "size": 18.0
+    },
+    "badge": {
+      "type": "rounded",
+      "size": 8.0
+    },
+    "chip": {
+      "type": "pill"
+    }
+  },
+  "borderWidth": 0.0,
+  "effect": {
+    "type": "hard",
+    "color": "#388A4A3A",
+    "dx": 10.0,
+    "dy": 12.0
+  },
+  "mapDecor": "classic"
+}

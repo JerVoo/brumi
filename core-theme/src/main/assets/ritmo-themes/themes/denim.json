@@ -1,0 +1,40 @@
+{
+  "id": "denim",
+  "name": "Denim",
+  "group": "Materiaal en sfeer",
+  "day": "denim-dag",
+  "night": "denim-nacht",
+  "fonts": {
+    "display": "oswald",
+    "body": "oswald",
+    "displayWeight": 800
+  },
+  "shapes": {
+    "panel": {
+      "type": "rounded",
+      "size": 10.0
+    },
+    "control": {
+      "type": "rounded",
+      "size": 8.0
+    },
+    "badge": {
+      "type": "rounded",
+      "size": 8.0
+    },
+    "chip": {
+      "type": "rounded",
+      "size": 8.0
+    }
+  },
+  "borderWidth": 2.0,
+  "effect": {
+    "type": "none"
+  },
+  "mapDecor": "classic",
+  "texture": {
+    "type": "scanlines",
+    "color": "#2E3A5E95",
+    "size": 6
+  }
+}
