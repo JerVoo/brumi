@@ -5,6 +5,8 @@ import app.brumi.BuildConfig
 import app.brumi.core.data.network.JsonHttp
 import app.brumi.core.data.network.RemoteConfig
 import app.brumi.core.data.network.ServiceEndpoints
+import app.brumi.core.data.update.GitHubUpdateCheck
+import app.brumi.core.data.update.UpdateCheck
 import app.brumi.core.theme.ThemeRegistry
 import dagger.Module
 import dagger.Provides
@@ -44,4 +46,18 @@ object ThemeModule {
                 brumiUrl = BuildConfig.BRUMI_URL,
             ),
         )
+
+    /** Release builds look for a newer GitHub release at start; debug builds never do. */
+    @Provides
+    @Singleton
+    fun updateCheck(http: JsonHttp): UpdateCheck =
+        if (BuildConfig.DEBUG) {
+            object : UpdateCheck {
+                override suspend fun newerThan(installed: String) = null
+            }
+        } else {
+            GitHubUpdateCheck(GITHUB_REPO, http)
+        }
+
+    private const val GITHUB_REPO = "JerVoo/brumi"
 }

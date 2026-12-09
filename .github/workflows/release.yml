@@ -2,7 +2,8 @@ name: Release
 
 # Called by CI after every merge to main, with the tag it just made; a tag like v0.2.0 pushed by hand also builds a signed App Bundle and APK and publishes a GitHub release with the APK. The upload key comes from repository secrets:
 # BRUMI_KEYSTORE_BASE64 (the .jks file as base64), BRUMI_KEYSTORE_PASSWORD, BRUMI_KEY_ALIAS, BRUMI_KEY_PASSWORD.
-# Optional: BRUMI_SERVER_URL (the Brumi server, https). Without the keystore secret the job stops with a clear message.
+# And BRUMI_SERVER_URL (the Brumi server, https): without it the app has no reports, no traffic and no own search
+# and routing addresses. Without either secret the job stops with a clear message.
 
 on:
   push:
@@ -41,10 +42,15 @@ jobs:
           echo "BRUMI_VERSION_CODE=$(git rev-list --count HEAD)" >> "$GITHUB_ENV"
           echo "BRUMI_VERSION_NAME=${RELEASE_TAG#v}" >> "$GITHUB_ENV"
 
-      - name: Upload key from secrets
+      - name: Server address and upload key from secrets
         env:
           KEYSTORE: ${{ secrets.BRUMI_KEYSTORE_BASE64 }}
+          SERVER_URL: ${{ secrets.BRUMI_SERVER_URL }}
         run: |
+          if [ -z "$SERVER_URL" ]; then
+            echo "::error::Secret BRUMI_SERVER_URL ontbreekt; zonder server werkt zoeken, verkeer en melden niet in de release."
+            exit 1
+          fi
           if [ -z "$KEYSTORE" ]; then
             echo "::error::Secret BRUMI_KEYSTORE_BASE64 ontbreekt; zie docs/ontwikkelplan.md (Upload-sleutel)."
             exit 1
