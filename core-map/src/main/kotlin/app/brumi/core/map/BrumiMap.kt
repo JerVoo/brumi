@@ -361,14 +361,15 @@ private fun BrumiMap(
             }
         }
         // The vehicle stays on its place on the map while the driver drags or pans the map.
-        if (showVehicle && m != null && vehicleAt != null) {
-            // While following, the map turns with the heading and the vehicle points up; otherwise it keeps its heading.
+        if (showVehicle && !following && m != null && vehicleAt != null) {
+            // The map keeps its own heading here, so the vehicle turns to its last heading.
             val mapBearing by remember(m) { derivedStateOf { tick().let { m.cameraPosition.bearing } } }
-            val turn = if (following) 0f else (vehicleBearing - mapBearing).toFloat()
             AtPoint(m, vehicleAt, tick, bottom = false) {
-                theme.slots.vehicle(VehicleParams(bearing = turn), Modifier)
+                theme.slots.vehicle(VehicleParams(bearing = (vehicleBearing - mapBearing).toFloat()), Modifier)
             }
         } else if (showVehicle && camera.follow) {
+            // While following, the vehicle stays at the anchor and the map glides underneath it. Drawing it at the
+            // new position instead would make it jump ahead at every fix while the camera is still on its way.
             Box(
                 Modifier.layout { measurable, constraints ->
                     val p = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
