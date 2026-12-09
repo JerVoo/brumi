@@ -1,0 +1,133 @@
+package app.brumi.core.navigation
+
+import app.brumi.core.model.GeoPoint
+import app.brumi.core.model.Lane
+import app.brumi.core.model.LaneDirection
+import app.brumi.core.model.LanePoint
+import app.brumi.core.model.Maneuver
+import app.brumi.core.model.Place
+import app.brumi.core.model.Route
+import app.brumi.core.model.RouteManeuver
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalTime
+
+class NavigationEngineTest {
+    // An L-shaped route: 1 km north, then 500 m east.
+    private val start = GeoPoint(52.0, 5.0)
+    private val corner = GeoPoint(52.0 + 1_000 / 111_195.0, 5.0)
+    private val end = GeoPoint(corner.lat, 5.0 + 500 / (111_195.0 * Math.cos(Math.toRadians(corner.lat))))
+    private val route =
+        Route(
+            points = listOf(start, GeoPoint((start.lat + corner.lat) / 2, 5.0), corner, end),
+            maneuvers =
+                listOf(
+                    RouteManeuver(Maneuver.STRAIGHT, 0, "Stationsweg", lengthMeters = 1_000.0, durationSeconds = 72.0),
+                    RouteManeuver(Maneuver.RIGHT, 2, "N201", lengthMeters = 500.0, durationSeconds = 36.0),
+                    RouteManeuver(Maneuver.ARRIVE, 3, ""),
+                ),
+            lengthMeters = 1_500.0,
+            durationSeconds = 108.0,
+            destination = Place("Werk", "", end),
+        )
+    private val engine = NavigationEngine(route, now = { LocalTime.of(8, 30) })
+
+    @Test
+    fun `at the start the next instruction is the right turn with the arrival after it`() {
+        val u = engine.update(LocationFix(start, 13.9))
+        assertEquals(Maneuver.RIGHT, u.state.instruction.maneuver)
+        assertEquals("N201", u.state.instruction.road)
+        assertEquals(1_000, u.state.instruction.distanceMeters)
+        assertEquals(Maneuver.ARRIVE, u.state.instruction.thenManeuver)
+        assertEquals(50, u.state.speed.currentKmh)
+        assertEquals("08:31", u.state.eta.arrivalTime)
+        assertFalse(u.offRoute)
+    }
+
+    @Test
+    fun `halfway along the first leg the distance and progress update`() {
+        val u = engine.update(LocationFix(GeoPoint((start.lat + corner.lat) / 2 + 0.00001, 5.00005), 13.9))
+        assertEquals(500, u.state.instruction.distanceMeters)
+        assertEquals(1f / 3f, u.state.progress, 0.02f)
+        assertEquals(
+            1_000.0,
+            u.state.eta.remainingMeters
+                .toDouble(),
+            5.0,
+        )
+    }
+
+    @Test
+    fun `after the turn the instruction is the arrival`() {
+        engine.update(LocationFix(start, 13.9))
+        engine.update(LocationFix(corner, 13.9))
+        val u = engine.update(LocationFix(corner.lerp(end, 0.5), 13.9))
+        assertEquals(Maneuver.ARRIVE, u.state.instruction.maneuver)
+        assertEquals("Werk", u.state.instruction.road)
+        assertNull(u.state.instruction.thenManeuver)
+    }
+
+    @Test
+    fun `leaving the route is detected after several fixes`() {
+        val away = GeoPoint(start.lat, 5.01)
+        assertFalse(engine.update(LocationFix(away, 10.0)).offRoute)
+        assertFalse(engine.update(LocationFix(away, 10.0)).offRoute)
+        assertTrue(engine.update(LocationFix(away, 10.0)).offRoute)
+    }
+
+    @Test
+    fun `arrival is detected near the destination`() {
+        assertTrue(engine.update(LocationFix(end, 0.0)).arrived)
+    }
+
+    @Test
+    fun `simulator drives the whole route and ends at the destination`() =
+        runBlocking {
+            val fixes = RouteSimulator(route, speedUp = 1.0, tickMillis = 0).fixes().toList()
+            assertTrue(fixes.size > 10)
+            assertTrue(fixes.last().point.distanceTo(end) < 1.0)
+            assertTrue(NavigationEngine(route).update(fixes.last()).arrived)
+        }
+
+    @Test
+    fun `lanes appear only shortly before a turn with a choice`() {
+        val lanes =
+            listOf(
+                Lane(listOf(LaneDirection.THROUGH), recommended = false),
+                Lane(listOf(LaneDirection.RIGHT), recommended = true),
+            )
+        engine.setLanes(listOf(LanePoint(GeoPoint(corner.lat - 30 / 111_195.0, 5.0), lanes)))
+        assertTrue(
+            engine
+                .update(LocationFix(start, 13.9))
+                .state.lanes
+                .isEmpty(),
+        )
+        val near = GeoPoint(corner.lat - 300 / 111_195.0, 5.0)
+        assertEquals(lanes, engine.update(LocationFix(near, 13.9)).state.lanes)
+    }
+
+    @Test
+    fun `lanes without a choice are not shown`() {
+        val all = listOf(Lane(listOf(LaneDirection.RIGHT), true), Lane(listOf(LaneDirection.RIGHT), true))
+        engine.setLanes(listOf(LanePoint(corner, all)))
+        val near = GeoPoint(corner.lat - 200 / 111_195.0, 5.0)
+        assertTrue(
+            engine
+                .update(LocationFix(near, 13.9))
+                .state.lanes
+                .isEmpty(),
+        )
+    }
+
+    @Test
+    fun `distances are rounded like spoken guidance`() {
+        assertEquals(340, NavigationEngine.roundDistance(338.0))
+        assertEquals(4_800, NavigationEngine.roundDistance(4_769.0))
+    }
+}

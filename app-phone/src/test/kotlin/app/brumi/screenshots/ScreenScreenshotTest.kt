@@ -1,0 +1,365 @@
+package app.brumi.screenshots
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
+import app.brumi.core.data.history.RecentDestination
+import app.brumi.core.data.search.PlaceCategory
+import app.brumi.core.model.DayNightMode
+import app.brumi.core.model.GeoPoint
+import app.brumi.core.model.Hazard
+import app.brumi.core.model.MatrixAspect
+import app.brumi.core.model.MatrixBoardInfo
+import app.brumi.core.model.Place
+import app.brumi.core.model.ReportType
+import app.brumi.core.model.ToastMessage
+import app.brumi.core.navigation.DemoNavigation
+import app.brumi.core.theme.BrumiTheme
+import app.brumi.core.theme.ThemeRegistry
+import app.brumi.core.theme.slots.MapMarkerParams
+import app.brumi.core.theme.slots.MatrixBoardParams
+import app.brumi.core.theme.slots.ReportTooltipParams
+import app.brumi.core.theme.slots.SpeedSignParams
+import app.brumi.trip.TripSummary
+import app.brumi.ui.ChosenLocation
+import app.brumi.ui.arrival.ArrivalActions
+import app.brumi.ui.arrival.ArrivalScreen
+import app.brumi.ui.arrival.ArrivalState
+import app.brumi.ui.history.HistoryActions
+import app.brumi.ui.history.HistoryScreen
+import app.brumi.ui.home.HomeActions
+import app.brumi.ui.home.HomeScreen
+import app.brumi.ui.home.HomeUiState
+import app.brumi.ui.menu.MenuActions
+import app.brumi.ui.menu.MenuScreen
+import app.brumi.ui.menu.MenuUiState
+import app.brumi.ui.navigation.NavigationActions
+import app.brumi.ui.navigation.NavigationScreen
+import app.brumi.ui.navigation.NavigationScreenState
+import app.brumi.ui.navigation.OverviewRow
+import app.brumi.ui.navigation.ReportDone
+import app.brumi.ui.navigation.RouteOverview
+import app.brumi.ui.onboarding.OnboardingScreen
+import app.brumi.ui.search.SearchMode
+import app.brumi.ui.search.SearchScreen
+import app.brumi.ui.search.SearchUiState
+import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Assume
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.ParameterizedRobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * Renders every phone screen in every theme, in day and night, portrait and landscape.
+ * A new theme that breaks a screen shows up here (see docs/ontwikkelplan.md, fase 1).
+ *
+ * Record new reference images with `gradlew recordRoborazziDebug`; CI runs `verifyRoborazziDebug`.
+ */
+@RunWith(ParameterizedRobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], application = android.app.Application::class)
+class ScreenScreenshotTest(private val themeId: String, private val night: Boolean, private val landscape: Boolean) {
+    private val registry by lazy {
+        ThemeRegistry.fromAssets(ApplicationProvider.getApplicationContext(), includeInternal = true)
+    }
+
+    private val variant = "${themeId}_${if (night) "nacht" else "dag"}_${if (landscape) "liggend" else "staand"}"
+
+    private fun shoot(screen: String, content: @Composable () -> Unit) {
+        // The other themes (tokens from the prototype, no own screen code): the main screens only.
+        Assume.assumeTrue(themeId in FULL || screen in GALLERY)
+        RuntimeEnvironment.setQualifiers(if (landscape) "w891dp-h411dp-land-xxhdpi" else "w411dp-h891dp-port-xxhdpi")
+        captureRoboImage("src/test/screenshots/$screen/$variant.png") {
+            BrumiTheme(registry[themeId], night) { content() }
+        }
+    }
+
+    /** What the map draws at a place: the nearest report with its tooltip, another report and a gantry. */
+    @Test
+    fun mapMarks() =
+        shoot("kaart-markeringen") {
+            val t = BrumiTheme.current
+            val jam = Hazard(ReportType.STOPPED_VEHICLE, "Stilstaand voertuig", 450)
+            Column(
+                Modifier.fillMaxSize().background(t.map.land).padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(24.dp),
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    t.slots.reportTooltip(ReportTooltipParams(jam), Modifier)
+                    t.slots.mapMarker(MapMarkerParams(jam), Modifier)
+                }
+                t.slots.mapMarker(MapMarkerParams(Hazard(ReportType.SPEED_CAMERA, "Flitser", 1_200)), Modifier)
+                t.slots.speedSign(SpeedSignParams(80, size = 30.dp), Modifier)
+                t.slots.matrixBoard(
+                    MatrixBoardParams(
+                        MatrixBoardInfo(
+                            listOf(MatrixAspect.SpeedLimit(70), MatrixAspect.MoveLeft, MatrixAspect.LaneClosed),
+                            null,
+                        ),
+                    ),
+                    Modifier.scale(0.55f),
+                )
+            }
+        }
+
+    @Test
+    fun onboarding() = shoot("onboarding") { OnboardingScreen(onAllow = {}, onLater = {}) }
+
+    @Test
+    fun home() =
+        shoot("start") {
+            HomeScreen(HomeUiState(recent = SAMPLE_RECENT, showTraffic = true), HomeActions())
+        }
+
+    @Test
+    fun homeEmpty() =
+        shoot("start-leeg") {
+            HomeScreen(
+                HomeUiState(recent = emptyList(), showTraffic = false, toast = ToastMessage("Verkeer verborgen")),
+                HomeActions(),
+            )
+        }
+
+    @Test
+    fun homeChosenLocation() =
+        shoot("start-gekozen-locatie") {
+            val point = GeoPoint(52.0907, 5.1214)
+            HomeScreen(
+                HomeUiState(
+                    recent = SAMPLE_RECENT,
+                    showTraffic = false,
+                    chosen = ChosenLocation(point, Place("Domplein 9", "3512 JC Utrecht, Nederland", point)),
+                ),
+                HomeActions(),
+            )
+        }
+
+    @Test
+    fun homeResume() =
+        shoot("start-hervatten") {
+            HomeScreen(
+                HomeUiState(
+                    recent = SAMPLE_RECENT,
+                    showTraffic = false,
+                    resume = Place("Werk", "Stationsweg 12, Houten", GeoPoint(52.03, 5.17)),
+                ),
+                HomeActions(),
+            )
+        }
+
+    @Test
+    fun arrival() =
+        shoot("aankomst") {
+            ArrivalScreen(
+                ArrivalState(
+                    summary =
+                        TripSummary(
+                            destination = Place("Werk", "Stationsweg 12, 3991 AB Houten", GeoPoint(52.03, 5.17)),
+                            arrivalTime = "08:42",
+                            drivenMeters = 21_400,
+                            drivingMinutes = 19,
+                            reportsMade = 2,
+                        ),
+                    parking =
+                        listOf(
+                            Place("P+R Houten", "Stationsplein, Houten", GeoPoint(52.032, 5.168)),
+                            Place("Parkeergarage Het Rond", "Het Rond, Houten", GeoPoint(52.028, 5.17)),
+                        ),
+                    rating = 4,
+                ),
+                ArrivalActions(),
+            )
+        }
+
+    @Test
+    fun history() =
+        shoot("geschiedenis") {
+            HistoryScreen(SAMPLE_RECENT, HistoryActions())
+        }
+
+    @Test
+    fun searchCategory() =
+        shoot("zoeken-tanken") {
+            val origin = GeoPoint(52.09, 5.12)
+            SearchScreen(
+                query = "",
+                state =
+                    SearchUiState(
+                        results =
+                            listOf(
+                                Place("Esso", "Briljantlaan 15, 3523 CD Utrecht", GeoPoint(52.075, 5.13)),
+                                Place("Shell Waterlinieweg", "Waterlinieweg, Utrecht", GeoPoint(52.087, 5.15)),
+                                Place("Tango", "Europalaan 2, Utrecht", GeoPoint(52.07, 5.11)),
+                            ),
+                        origin = origin,
+                    ),
+                onQuery = {},
+                onBack = {},
+                onPick = {},
+                mode = SearchMode(category = PlaceCategory.FUEL),
+            )
+        }
+
+    @Test
+    fun navigationCity() = shoot("navigatie-stad") { Navigation(4) }
+
+    @Test
+    fun navigationMatrix() = shoot("navigatie-matrixbord") { Navigation(1) }
+
+    @Test
+    fun navigationFolded() = shoot("navigatie-ingeklapt") { Navigation(1, collapsed = true) }
+
+    @Test
+    fun reportDone() =
+        shoot("melden-subtype") { Navigation(0, reportDone = ReportDone(ReportType.SPEED_CAMERA, "x", "Mobiel")) }
+
+    @Test
+    fun navigationSection() = shoot("navigatie-trajectcontrole") { Navigation(5) }
+
+    @Test
+    fun navigationQuestion() =
+        shoot("navigatie-vraag") { Navigation(4, toast = ToastMessage("Flitser nog aanwezig?", "Staat er nog", "Weg")) }
+
+    @Test
+    fun navigationHazardReroute() = shoot("navigatie-flitser-omleiding") { Navigation(2) }
+
+    @Test
+    fun navigationExitLanes() = shoot("navigatie-afrit-rijstroken") { Navigation(3) }
+
+    @Test
+    fun navigationReport() = shoot("melden") { Navigation(0, reportOpen = true) }
+
+    /** In Germany the camera, police and average-speed tiles are gone and the camera warning is hidden. */
+    @Test
+    fun navigationReportGermany() = shoot("melden-duitsland") { Navigation(2, reportOpen = true, germany = true) }
+
+    @Test
+    fun navigationOverview() = shoot("route-overzicht") { Navigation(4, overview = SAMPLE_OVERVIEW) }
+
+    @Test
+    fun menu() =
+        shoot("menu") {
+            MenuScreen(
+                MenuUiState(
+                    themes = registry.themes,
+                    selectedThemeId = themeId,
+                    dayNightMode = DayNightMode.SUN,
+                    spokenInstructions = true,
+                    avoidMotorways = false,
+                    askReportConfirmation = true,
+                    navigating = true,
+                    home = Place("Thuis", "Biltstraat 120, Utrecht", GeoPoint(52.093, 5.135)),
+                ),
+                MenuActions(),
+            )
+        }
+
+    @Composable
+    private fun Navigation(
+        step: Int,
+        reportOpen: Boolean = false,
+        overview: RouteOverview? = null,
+        germany: Boolean = false,
+        toast: ToastMessage? = null,
+        reportDone: ReportDone? = null,
+        collapsed: Boolean = false,
+    ) {
+        NavigationScreen(
+            NavigationScreenState(
+                nav = DemoNavigation.steps[step],
+                spokenInstructions = true,
+                showTraffic = true,
+                reportOpen = reportOpen,
+                overview = overview,
+                enforcementRestricted = germany,
+                reportDone = reportDone,
+                instructionCollapsed = collapsed,
+                autoClose = false,
+                toast =
+                    toast
+                        ?: if (step == 0 &&
+                            !reportOpen &&
+                            reportDone == null
+                        ) {
+                            ToastMessage("Route naar Werk gestart")
+                        } else {
+                            null
+                        },
+            ),
+            NavigationActions(onAddStop = {}),
+        )
+    }
+
+    companion object {
+        private val SAMPLE_RECENT =
+            listOf(
+                RecentDestination(1, "Werk", "Stationsweg 12, Houten", 52.03, 5.17, 1_765_000_000_000, 21_400),
+                RecentDestination(2, "Sportschool", "Kanaalweg 3, Utrecht", 52.08, 5.10, 1_764_900_000_000, 6_200),
+            )
+
+        private val SAMPLE_OVERVIEW =
+            RouteOverview(
+                destination = "Werk",
+                eta = DemoNavigation.steps[4].eta,
+                rows =
+                    listOf(
+                        OverviewRow("Sla linksaf", "Stationsweg", 300, "left"),
+                        OverviewRow("Neem op de rotonde de tweede afslag", "N201", 1_200, "roundabout"),
+                        OverviewRow("Neem afrit 16", "richting Houten", 4_600, "exit_right"),
+                        OverviewRow("Werk", "Bestemming", 6_100, "arrive"),
+                    ),
+            )
+
+        @JvmStatic
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0} nacht={1} liggend={2}")
+        fun params(): List<Array<Any>> {
+            val themes = FULL
+            val full =
+                themes.flatMap { theme ->
+                    listOf(false, true).flatMap { night ->
+                        listOf(false, true).map { land -> arrayOf<Any>(theme, night, land) }
+                    }
+                }
+            // Read from the catalogue file: the test parameters are made before the app exists.
+            val catalogue = java.io.File("../core-theme/src/main/assets/brumi-themes/index.json").readText()
+            val others =
+                Regex(""""([a-z0-9-]+)"""")
+                    .findAll(catalogue)
+                    .map { it.groupValues[1] }
+                    .filter {
+                        it !=
+                            "themes" &&
+                            it !in FULL
+                    }.toList()
+            return full +
+                others.flatMap { theme -> listOf(false, true).map { night -> arrayOf<Any>(theme, night, false) } }
+        }
+
+        /** Themes with their own screen parts: every screen, day and night, portrait and landscape. */
+        private val FULL =
+            listOf(
+                "klassiek-licht",
+                "klassiek-donker",
+                "klassiek-nacht",
+                "pixel-rpg",
+                "retro-arcade",
+                "steampunk",
+                "cyberpunk",
+            )
+
+        /** Screens shot for every other theme (portrait). */
+        private val GALLERY = setOf("start", "navigatie-stad", "melden")
+    }
+}

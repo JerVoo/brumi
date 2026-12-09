@@ -1,0 +1,271 @@
+package app.brumi.server.traffic
+
+import app.brumi.server.BBox
+import app.brumi.server.LatLon
+import app.brumi.server.RouteLine
+import app.brumi.server.headingDifference
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonObject
+import org.slf4j.LoggerFactory
+import java.io.InputStream
+import java.net.URI
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
+import java.time.Duration
+import java.util.concurrent.atomic.AtomicReference
+import java.util.zip.GZIPInputStream
+import java.util.zip.ZipInputStream
+
+@Serializable
+data class TrafficEvent(
+    val id: String,
+    val type: String,
+    val description: String,
+    val alongMeters: Double,
+    val lengthMeters: Double,
+    val lat: Double,
+    val lon: Double,
+)
+
+@Serializable
+data class LaneAspect(val aspect: String, val speed: Int? = null, val flashing: Boolean = false)
+
+/** All signs above the carriageway at one gantry, left lane first. */
+@Serializable
+data class MatrixPortal(val alongMeters: Double, val lat: Double, val lon: Double, val road: String, val lanes: List<LaneAspect>)
+
+@Serializable
+data class JamStretch(
+    val startAlongMeters: Double,
+    val endAlongMeters: Double,
+    val speedKmh: Int,
+    /** "druk" or "file". */
+    val level: String,
+    val delaySeconds: Int,
+)
+
+@Serializable
+data class TrafficAlong(
+    val events: List<TrafficEvent>,
+    val matrixSigns: List<MatrixPortal>,
+    val jams: List<JamStretch>,
+    val delaySeconds: Int,
+    val updatedAt: Long,
+)
+
+/** Everything known about the traffic right now. */
+data class TrafficSnapshot(
+    val situations: List<Situation> = emptyList(),
+    val signs: List<MsiSign> = emptyList(),
+    val displays: Map<String, MsiDisplay> = emptyMap(),
+    val sites: Map<String, MeasurementSite> = emptyMap(),
+    val speeds: Map<String, Double> = emptyMap(),
+    val updatedAt: Long = 0,
+)
+
+/**
+ * Live traffic for the Netherlands from NDW open data: incidents, roadworks and closures, matrix signs and
+ * measured speeds (for queues). Belgium, Luxembourg and Germany follow with their own feeds.
+ */
+class TrafficService(
+    private val clock: () -> Long = System::currentTimeMillis,
+) {
+    private val state = AtomicReference(TrafficSnapshot())
+    val snapshot: TrafficSnapshot get() = state.get()
+
+    fun update(change: (TrafficSnapshot) -> TrafficSnapshot) {
+        state.updateAndGet { change(it).copy(updatedAt = clock()) }
+    }
+
+    fun along(route: RouteLine): TrafficAlong {
+        val s = snapshot
+        val events =
+            s.situations.mapNotNull { sit ->
+                val first = route.project(sit.line.first())
+                val last = route.project(sit.line.last())
+                val onRoute = first.offset < CORRIDOR && (sit.line.size == 1 || last.offset < CORRIDOR)
+                val sameWay = sit.line.size == 1 || last.along >= first.along
+                if (!onRoute || !sameWay) return@mapNotNull null
+                val p = sit.line.first()
+                TrafficEvent(sit.id, sit.type, sit.description, first.along, (last.along - first.along).coerceAtLeast(0.0), p.lat, p.lon)
+            }.sortedBy { it.alongMeters }
+
+        val portals =
+            s.signs
+                .asSequence()
+                .mapNotNull { sign ->
+                    if (sign.position !in route.bbox.grow(SIGN_CORRIDOR)) return@mapNotNull null
+                    val p = route.project(sign.position)
+                    if (p.offset > SIGN_CORRIDOR || headingDifference(p.bearing, sign.bearing) > 45) null else sign to p.along
+                }.groupBy { (sign, _) -> Triple(sign.road, sign.carriageway, sign.km) }
+                .mapNotNull { (key, group) ->
+                    val lanes =
+                        group
+                            .sortedBy { it.first.lane }
+                            .map { (sign, _) -> s.displays[sign.id]?.let { LaneAspect(it.aspect, it.speed, it.flashing) } ?: LaneAspect("blank") }
+                    // Only gantries that ask something of the driver: a limit, a closed lane or "move over".
+                    if (lanes.none { it.aspect == "speedlimit" || it.aspect.startsWith("lane_closed") }) return@mapNotNull null
+                    val at = group.first().first.position
+                    MatrixPortal(group.minOf { it.second }, at.lat, at.lon, key.first, lanes)
+                }.sortedBy { it.alongMeters }
+
+        val jams = jams(route, s)
+        return TrafficAlong(events, portals, jams, jams.sumOf { it.delaySeconds }, s.updatedAt)
+    }
+
+    /** Slow measurement sites on the route, joined into stretches. */
+    private fun jams(route: RouteLine, s: TrafficSnapshot): List<JamStretch> {
+        val box = route.bbox.grow(CORRIDOR)
+        val slow =
+            s.speeds
+                .mapNotNull { (id, speed) ->
+                    val site = s.sites[id] ?: return@mapNotNull null
+                    if (site.road?.startsWith("A") != true || speed >= BUSY_KMH || site.position !in box) return@mapNotNull null
+                    val p = route.project(site.position)
+                    val sameWay = site.heading == null || headingDifference(site.heading, p.bearing) < 70
+                    if (p.offset > CORRIDOR || !sameWay) null else p.along to speed
+                }.sortedBy { it.first }
+        val out = mutableListOf<JamStretch>()
+        var start = 0
+        while (start < slow.size) {
+            var end = start
+            while (end + 1 < slow.size && slow[end + 1].first - slow[end].first < JOIN_METERS) end++
+            val part = slow.subList(start, end + 1)
+            val from = part.first().first - SITE_REACH
+            val to = part.last().first + SITE_REACH
+            val speed = part.map { it.second }.average()
+            val length = to - from
+            val delay = (length / (speed.coerceAtLeast(5.0) / 3.6) - length / (FREE_FLOW_KMH / 3.6)).coerceAtLeast(0.0)
+            out += JamStretch(from.coerceAtLeast(0.0), to, speed.toInt(), if (speed < JAM_KMH) "file" else "druk", delay.toInt())
+            start = end + 1
+        }
+        return out
+    }
+
+    /** GeoJSON for the traffic layer on the map: situations as lines, slow sites as points. */
+    fun area(box: BBox): String {
+        val s = snapshot
+        val features = mutableListOf<kotlinx.serialization.json.JsonObject>()
+        s.situations.filter { sit -> sit.line.any { it in box } }.forEach { sit ->
+            features +=
+                feature(
+                    if (sit.line.size > 1) "LineString" else "Point",
+                    sit.line,
+                    mapOf("type" to sit.type, "level" to if (sit.type == "file") "file" else "melding", "text" to sit.description),
+                )
+        }
+        s.speeds.forEach { (id, speed) ->
+            val site = s.sites[id] ?: return@forEach
+            if (site.road?.startsWith("A") == true && speed < BUSY_KMH && site.position in box) {
+                features += feature("Point", listOf(site.position), mapOf("level" to if (speed < JAM_KMH) "file" else "druk"))
+            }
+        }
+        return buildJsonObject {
+            put("type", "FeatureCollection")
+            put("features", JsonArray(features))
+        }.toString()
+    }
+
+    private fun feature(type: String, points: List<LatLon>, props: Map<String, String>) =
+        buildJsonObject {
+            put("type", "Feature")
+            putJsonObject("properties") { props.forEach { (k, v) -> put(k, v) } }
+            putJsonObject("geometry") {
+                put("type", type)
+                fun pos(p: LatLon) =
+                    buildJsonArray {
+                        add(JsonPrimitive(p.lon))
+                        add(JsonPrimitive(p.lat))
+                    }
+                put("coordinates", if (type == "Point") pos(points.first()) else buildJsonArray { points.forEach { add(pos(it)) } })
+            }
+        }
+
+    companion object {
+        const val CORRIDOR = 40.0
+        const val SIGN_CORRIDOR = 30.0
+        const val BUSY_KMH = 70.0
+        const val JAM_KMH = 35.0
+        const val FREE_FLOW_KMH = 100.0
+        const val JOIN_METERS = 1_500.0
+
+        /** Half the usual distance between loop detectors on a motorway. */
+        const val SITE_REACH = 250.0
+    }
+}
+
+/** Fetches the NDW feeds on a schedule and feeds them into the [TrafficService]. */
+class NdwImporter(
+    private val traffic: TrafficService,
+    private val baseUrl: String = "https://opendata.ndw.nu",
+) {
+    private val log = LoggerFactory.getLogger(NdwImporter::class.java)
+    private val http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(20)).followRedirects(HttpClient.Redirect.NORMAL).build()
+
+    private fun open(file: String): InputStream {
+        val request =
+            HttpRequest
+                .newBuilder(URI("$baseUrl/$file"))
+                .header("User-Agent", "Brumi/0.1 (navigation server)")
+                .timeout(Duration.ofMinutes(5))
+                .build()
+        val response = http.send(request, HttpResponse.BodyHandlers.ofInputStream())
+        if (response.statusCode() != 200) throw IllegalStateException("NDW $file: ${response.statusCode()}")
+        val body = response.body().buffered()
+        return if (file.endsWith(".gz")) GZIPInputStream(body, 1 shl 16) else body
+    }
+
+    fun refreshLive() {
+        val now = System.currentTimeMillis()
+        val situations = open("actueel_beeld.xml.gz").use { Ndw.situations(it, now) }
+        val displays = open("Matrixsignaalinformatie.xml.gz").use { Ndw.msiDisplays(it) }
+        val speeds = open("trafficspeed.xml.gz").use { Ndw.speeds(it) }
+        traffic.update { it.copy(situations = situations, displays = displays, speeds = speeds) }
+        log.info("NDW live: {} situations, {} signs shown, {} speeds", situations.size, displays.size, speeds.size)
+    }
+
+    fun refreshStatic() {
+        val sites = open("measurement_current.xml.gz").use { Ndw.sites(it) }
+        var shp: ByteArray? = null
+        var dbf: ByteArray? = null
+        ZipInputStream(open("ndw_msi_shapefiles_latest.zip")).use { zip ->
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                when {
+                    entry.name.endsWith(".shp") -> shp = zip.readBytes()
+                    entry.name.endsWith(".dbf") -> dbf = zip.readBytes()
+                }
+            }
+        }
+        val signs = if (shp != null && dbf != null) Ndw.msiSigns(shp!!, dbf!!) else emptyList()
+        traffic.update { it.copy(sites = sites, signs = signs) }
+        log.info("NDW static: {} measurement sites, {} matrix signs", sites.size, signs.size)
+    }
+
+    /** Live feeds every minute, the site tables once a day. */
+    fun start(scope: CoroutineScope) {
+        scope.launch(Dispatchers.IO) {
+            while (isActive) {
+                runCatching { refreshStatic() }.onFailure { log.warn("NDW static import failed", it) }
+                delay(Duration.ofHours(24).toMillis())
+            }
+        }
+        scope.launch(Dispatchers.IO) {
+            while (isActive) {
+                runCatching { refreshLive() }.onFailure { log.warn("NDW live import failed", it) }
+                delay(60_000)
+            }
+        }
+    }
+}

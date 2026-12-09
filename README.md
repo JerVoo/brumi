@@ -106,7 +106,7 @@ the instruction card, the vehicle, the buttons or the report pop-ups. Each theme
 ### Theme engine
 
 A theme is data, not code. Each theme in
-[`core-theme/src/main/assets/ritmo-themes`](core-theme/src/main/assets/ritmo-themes) is a JSON package. It sets:
+[`core-theme/src/main/assets/brumi-themes`](core-theme/src/main/assets/brumi-themes) is a JSON package. It sets:
 - design tokens: colours, fonts, shapes, borders, shadows and textures
 - a map style
 - icons
@@ -149,10 +149,10 @@ Configuration goes in `local.properties` or environment variables, never in the 
 
 | Key | Purpose |
 |---|---|
-| `RITMO_SERVER_URL` | Brumi server (reports, traffic, routing and search addresses) |
-| `RITMO_TILES_URL`, `RITMO_GLYPHS_URL` | Map tiles and fonts (default: OpenFreeMap) |
-| `RITMO_PHOTON_URL`, `RITMO_VALHALLA_URL` | Search and routing fallbacks before the server's config arrives |
-| `RITMO_KEYSTORE_PATH`, `RITMO_KEYSTORE_PASSWORD`, `RITMO_KEY_ALIAS`, `RITMO_KEY_PASSWORD` | Release signing |
+| `BRUMI_SERVER_URL` | Brumi server (reports, traffic, routing and search addresses) |
+| `BRUMI_TILES_URL`, `BRUMI_GLYPHS_URL` | Map tiles and fonts (default: OpenFreeMap) |
+| `BRUMI_PHOTON_URL`, `BRUMI_VALHALLA_URL` | Search and routing fallbacks before the server's config arrives |
+| `BRUMI_KEYSTORE_PATH`, `BRUMI_KEYSTORE_PASSWORD`, `BRUMI_KEY_ALIAS`, `BRUMI_KEY_PASSWORD` | Release signing |
 
 To test Android Auto, use the [Desktop Head Unit](https://developer.android.com/training/cars/testing/dhu). Turn
 on developer mode in Android Auto and start the head unit server.

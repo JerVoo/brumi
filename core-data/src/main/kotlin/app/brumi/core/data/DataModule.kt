@@ -1,0 +1,107 @@
+package app.brumi.core.data
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.preferencesDataStoreFile
+import androidx.room.Room
+import app.brumi.core.data.history.BrumiDatabase
+import app.brumi.core.data.history.RecentDestinationDao
+import app.brumi.core.data.network.JsonHttp
+import app.brumi.core.data.network.ServiceEndpoints
+import app.brumi.core.data.road.BrumiReports
+import app.brumi.core.data.road.BrumiTraffic
+import app.brumi.core.data.road.RoadReports
+import app.brumi.core.data.road.TrafficFeed
+import app.brumi.core.data.routing.BrumiConditionalLimits
+import app.brumi.core.data.routing.LaneSource
+import app.brumi.core.data.routing.Router
+import app.brumi.core.data.routing.SpeedLimits
+import app.brumi.core.data.routing.ValhallaLanes
+import app.brumi.core.data.routing.ValhallaRouter
+import app.brumi.core.data.routing.ValhallaSpeedLimits
+import app.brumi.core.data.search.LinkResolver
+import app.brumi.core.data.search.PhotonPlaceSearch
+import app.brumi.core.data.search.PlaceSearch
+import app.brumi.core.data.settings.SettingsRepository
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
+import javax.inject.Singleton
+
+@Module
+@InstallIn(SingletonComponent::class)
+object DataModule {
+    @Provides
+    @Singleton
+    fun settingsStore(
+        @ApplicationContext context: Context,
+    ): DataStore<Preferences> =
+        PreferenceDataStoreFactory.create(produceFile = { context.preferencesDataStoreFile("settings") })
+
+    @Provides
+    @Singleton
+    fun database(
+        @ApplicationContext context: Context,
+    ): BrumiDatabase =
+        Room.databaseBuilder(context, BrumiDatabase::class.java, "brumi.db").build()
+
+    @Provides
+    @Singleton
+    fun jsonHttp(): JsonHttp = JsonHttp()
+
+    @Provides
+    @Singleton
+    fun placeSearch(
+        endpoints: ServiceEndpoints,
+        http: JsonHttp,
+    ): PlaceSearch = PhotonPlaceSearch(endpoints.photonUrl, http)
+
+    @Provides
+    @Singleton
+    fun router(endpoints: ServiceEndpoints, http: JsonHttp): Router = ValhallaRouter(endpoints.valhallaUrl, http)
+
+    @Provides
+    @Singleton
+    fun speedLimits(
+        endpoints: ServiceEndpoints,
+        http: JsonHttp,
+    ): SpeedLimits =
+        ValhallaSpeedLimits(
+            endpoints.valhallaUrl,
+            http,
+            endpoints.brumiUrl.takeIf { it.isNotBlank() }?.let { BrumiConditionalLimits(it, http) },
+        )
+
+    @Provides
+    @Singleton
+    fun lanes(
+        endpoints: ServiceEndpoints,
+        http: JsonHttp,
+    ): LaneSource = ValhallaLanes(endpoints.valhallaUrl, http)
+
+    @Provides
+    @Singleton
+    fun linkResolver(search: PlaceSearch): LinkResolver = LinkResolver(search)
+
+    @Provides
+    fun recentDestinationDao(db: BrumiDatabase): RecentDestinationDao = db.recentDestinations()
+
+    @Provides
+    @Singleton
+    fun roadReports(
+        endpoints: ServiceEndpoints,
+        http: JsonHttp,
+        settings: SettingsRepository,
+    ): RoadReports = BrumiReports(endpoints.brumiUrl, http, settings)
+
+    @Provides
+    @Singleton
+    fun trafficFeed(
+        endpoints: ServiceEndpoints,
+        http: JsonHttp,
+    ): TrafficFeed = BrumiTraffic(endpoints.brumiUrl, http)
+}

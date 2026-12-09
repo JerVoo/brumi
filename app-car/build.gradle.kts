@@ -1,11 +1,11 @@
 plugins {
-    id("ritmo.android.library")
-    id("ritmo.android.compose")
-    id("ritmo.hilt")
+    id("brumi.android.library")
+    id("brumi.android.compose")
+    id("brumi.hilt")
 }
 
 android {
-    namespace = "com.ritmo.car"
+    namespace = "app.brumi.car"
 }
 
 dependencies {

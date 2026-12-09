@@ -1,10 +1,10 @@
 plugins {
-    id("ritmo.android.library")
-    id("ritmo.hilt")
+    id("brumi.android.library")
+    id("brumi.hilt")
 }
 
 android {
-    namespace = "com.ritmo.core.data"
+    namespace = "app.brumi.core.data"
 }
 
 dependencies {

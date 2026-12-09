@@ -1,12 +1,12 @@
 plugins {
-    id("ritmo.android.library")
-    id("ritmo.android.compose")
-    id("ritmo.screenshot")
-    id("ritmo.serialization")
+    id("brumi.android.library")
+    id("brumi.android.compose")
+    id("brumi.screenshot")
+    id("brumi.serialization")
 }
 
 android {
-    namespace = "com.ritmo.core.theme"
+    namespace = "app.brumi.core.theme"
 }
 
 dependencies {

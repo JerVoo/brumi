@@ -1,9 +1,9 @@
 plugins {
-    id("ritmo.android.library")
+    id("brumi.android.library")
 }
 
 android {
-    namespace = "com.ritmo.core.navigation"
+    namespace = "app.brumi.core.navigation"
 }
 
 dependencies {

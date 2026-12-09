@@ -15,7 +15,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Ritmo"
+rootProject.name = "Brumi"
 
 include(
     ":app-phone",

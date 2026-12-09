@@ -1,0 +1,245 @@
+package app.brumi.core.navigation
+
+import app.brumi.core.model.EtaInfo
+import app.brumi.core.model.GeoPoint
+import app.brumi.core.model.Instruction
+import app.brumi.core.model.Lane
+import app.brumi.core.model.LanePoint
+import app.brumi.core.model.Maneuver
+import app.brumi.core.model.MapMark
+import app.brumi.core.model.Route
+import app.brumi.core.model.RouteManeuver
+import app.brumi.core.model.SpeedInfo
+import app.brumi.core.model.SpeedProfile
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+/** A position from GPS or the simulator. */
+data class LocationFix(
+    val point: GeoPoint,
+    val speedMps: Double,
+    val bearing: Double? = null,
+)
+
+/** Result of one engine step. [snapped] and [bearing] are used to place the vehicle and camera. */
+data class NavigationUpdate(
+    val state: NavigationUiState,
+    val snapped: GeoPoint,
+    val bearing: Double,
+    val offRoute: Boolean,
+    val arrived: Boolean,
+    val distanceAlongMeters: Double,
+    /** Index in [Route.maneuvers] of the next maneuver, and the exact distance to it (for voice guidance). */
+    val maneuverIndex: Int = 0,
+    val distanceToManeuverMeters: Double = 0.0,
+    val speedMps: Double = 0.0,
+)
+
+data class UpcomingManeuver(
+    val maneuver: RouteManeuver,
+    val distanceMeters: Double,
+)
+
+/**
+ * Follows a [Route]: places each fix on the route and works out the next instruction, the remaining
+ * distance and time, and whether the driver has left the route or arrived.
+ * Pure Kotlin so it is unit-tested and shared by the phone and Android Auto.
+ */
+class NavigationEngine(
+    val route: Route,
+    private val now: () -> LocalTime = { LocalTime.now() },
+) {
+    private val cumulative: DoubleArray =
+        DoubleArray(route.points.size).also { c ->
+            for (i in 1 until route.points.size) c[i] = c[i - 1] + route.points[i - 1].distanceTo(route.points[i])
+        }
+    private val total = cumulative.last()
+    private var segment = 0
+    private var offRouteCount = 0
+
+    /** Speed limits along the route; arrives a moment after the route itself, until then no sign is shown. */
+    @Volatile
+    var speedProfile: SpeedProfile? = null
+
+    /** The next change of the speed limit within [reach] metres, as a mark at its place on the route. */
+    fun upcomingLimit(along: Double, reach: Double = LIMIT_SIGN_REACH): MapMark.LimitChange? {
+        val (at, limit) = speedProfile?.nextChange(along, reach) ?: return null
+        return MapMark.LimitChange(pointAlong(at), limit)
+    }
+
+    private fun pointAlong(meters: Double): GeoPoint {
+        val i = cumulative.indexOfFirst { it >= meters }.let { if (it <= 0) return route.points[maxOf(it, 0)] else it }
+        val a = route.points[i - 1]
+        val b = route.points[i]
+        val span = cumulative[i] - cumulative[i - 1]
+        val f = if (span > 0) (meters - cumulative[i - 1]) / span else 0.0
+        return GeoPoint(a.lat + (b.lat - a.lat) * f, a.lon + (b.lon - a.lon) * f)
+    }
+
+    /** Extra travel time from jams still ahead (live traffic); added to the arrival time. */
+    var delayAhead: (alongMeters: Double) -> Int = { 0 }
+
+    /** Lane layouts placed on the route (distance along it); also arrive a moment after the route. */
+    @Volatile
+    private var laneSpots: List<Pair<Double, List<Lane>>> = emptyList()
+
+    fun setLanes(points: List<LanePoint>) {
+        laneSpots =
+            points
+                .mapNotNull { lp ->
+                    var best: Snap? = null
+                    for (i in 0 until route.points.lastIndex) {
+                        val s = project(lp.point, i)
+                        if (best == null || s.offsetMeters < best.offsetMeters) best = s
+                    }
+                    best?.takeIf { it.offsetMeters < LANE_SNAP_METERS }?.let { it.along to lp.lanes }
+                }.sortedBy { it.first }
+    }
+
+    /**
+     * Lanes for the next maneuver, only when there is a choice to make: shown from [LANES_TOWN_METERS]
+     * (motorway [LANES_MOTORWAY_METERS]) before it, using the junction just before the maneuver point.
+     */
+    private fun lanesFor(next: RouteManeuver, toNext: Double, maneuverAlong: Double, motorway: Boolean): List<Lane> {
+        if (next.maneuver == Maneuver.STRAIGHT || next.maneuver == Maneuver.ARRIVE) return emptyList()
+        if (toNext > if (motorway) LANES_MOTORWAY_METERS else LANES_TOWN_METERS) return emptyList()
+        val lanes =
+            laneSpots
+                .filter { it.first in (maneuverAlong - LANE_BEFORE_METERS)..(maneuverAlong + LANE_AFTER_METERS) }
+                .minByOrNull { kotlin.math.abs(it.first - maneuverAlong) }
+                ?.second ?: return emptyList()
+        val choice = lanes.size >= 2 && lanes.any { it.recommended } && lanes.any { !it.recommended }
+        return if (choice) lanes else emptyList()
+    }
+
+    fun update(fix: LocationFix): NavigationUpdate {
+        val snap = snap(fix.point)
+        segment = snap.segment
+        offRouteCount = if (snap.offsetMeters > OFF_ROUTE_METERS) offRouteCount + 1 else 0
+        val along = snap.along
+        val remaining = max(0.0, total - along)
+
+        val next = route.maneuvers.firstOrNull { it.shapeIndex > segment } ?: route.maneuvers.last()
+        val nextIndex = route.maneuvers.indexOf(next)
+        val after = route.maneuvers.getOrNull(nextIndex + 1)
+        val current = route.maneuvers.lastOrNull { it.shapeIndex <= segment }
+        val maneuverAlong = cumulative[next.shapeIndex.coerceIn(0, cumulative.lastIndex)]
+        val toNext = max(0.0, maneuverAlong - along)
+        val showThen = after != null && next.maneuver != Maneuver.ARRIVE && next.lengthMeters <= THEN_WITHIN_METERS
+
+        val delaySeconds = delayAhead(along)
+        val remainingSeconds = (if (total > 0) route.durationSeconds * remaining / total else 0.0) + delaySeconds
+        val arrival = now().plusSeconds(remainingSeconds.toLong()).format(TIME)
+        val state =
+            NavigationUiState(
+                destinationName = route.destination.name,
+                instruction =
+                    Instruction(
+                        maneuver = next.maneuver,
+                        distanceMeters = roundDistance(toNext),
+                        road = if (next.maneuver == Maneuver.ARRIVE) route.destination.name else next.road,
+                        towards = next.towards,
+                        thenManeuver = if (showThen) after.maneuver else null,
+                        thenRoad = if (showThen) after.road.ifBlank { null } else null,
+                        exitNumber = next.exitNumber,
+                    ),
+                lanes = lanesFor(next, toNext, maneuverAlong, current?.onMotorway ?: false),
+                speed =
+                    SpeedInfo(
+                        limitKmh = speedProfile?.limitAt(along),
+                        currentKmh = (fix.speedMps * 3.6).roundToInt(),
+                    ),
+                eta =
+                    EtaInfo(
+                        remainingMinutes = (remainingSeconds / 60).roundToInt(),
+                        remainingMeters = remaining.roundToInt(),
+                        arrivalTime = arrival,
+                        delayMinutes = (delaySeconds + 30) / 60,
+                    ),
+                progress = if (total > 0) (along / total).toFloat() else 1f,
+                onMotorway = current?.onMotorway ?: false,
+            )
+        val a = route.points[segment]
+        val b = route.points[(segment + 1).coerceAtMost(route.points.lastIndex)]
+        return NavigationUpdate(
+            state = state,
+            snapped = if (offRouteCount > 0) fix.point else snap.point,
+            bearing = if (a != b) a.bearingTo(b) else fix.bearing ?: 0.0,
+            offRoute = offRouteCount >= OFF_ROUTE_FIXES,
+            arrived = remaining < ARRIVED_METERS,
+            distanceAlongMeters = along,
+            maneuverIndex = nextIndex,
+            distanceToManeuverMeters = toNext,
+            speedMps = fix.speedMps,
+        )
+    }
+
+    /** The maneuvers still ahead with their distance, for the route overview. Plain "go straight" steps are left out. */
+    fun upcoming(alongMeters: Double): List<UpcomingManeuver> =
+        route.maneuvers
+            .filter { it.maneuver != Maneuver.STRAIGHT }
+            .map { UpcomingManeuver(it, cumulative[it.shapeIndex.coerceIn(0, cumulative.lastIndex)] - alongMeters) }
+            .filter { it.distanceMeters > 0 || it.maneuver.maneuver == Maneuver.ARRIVE }
+
+    private data class Snap(val segment: Int, val point: GeoPoint, val along: Double, val offsetMeters: Double)
+
+    /** Nearest point on the route, searched in a window ahead of the last known segment. */
+    private fun snap(p: GeoPoint): Snap {
+        var best: Snap? = null
+        val from = (segment - 2).coerceAtLeast(0)
+        val to = (segment + SEARCH_WINDOW).coerceAtMost(route.points.lastIndex - 1)
+        for (i in from..max(from, to)) {
+            val s = project(p, i)
+            if (best == null || s.offsetMeters < best.offsetMeters) best = s
+        }
+        // Lost: search the whole route.
+        if (best == null || best.offsetMeters > OFF_ROUTE_METERS * 4) {
+            for (i in 0 until route.points.lastIndex) {
+                val s = project(p, i)
+                if (best == null || s.offsetMeters < best.offsetMeters) best = s
+            }
+        }
+        return best ?: Snap(0, route.points.first(), 0.0, p.distanceTo(route.points.first()))
+    }
+
+    /** Projects [p] on segment [i] in a local flat approximation (accurate enough for road segments). */
+    private fun project(p: GeoPoint, i: Int): Snap {
+        val a = route.points[i]
+        val b = route.points[i + 1]
+        val k = cos(Math.toRadians(a.lat))
+        val bx = (b.lon - a.lon) * k
+        val by = b.lat - a.lat
+        val px = (p.lon - a.lon) * k
+        val py = p.lat - a.lat
+        val len2 = bx * bx + by * by
+        val t = if (len2 == 0.0) 0.0 else ((px * bx + py * by) / len2).coerceIn(0.0, 1.0)
+        val point = a.lerp(b, t)
+        return Snap(i, point, cumulative[i] + (cumulative[i + 1] - cumulative[i]) * t, p.distanceTo(point))
+    }
+
+    companion object {
+        const val LIMIT_SIGN_REACH = 1_000.0
+
+        const val OFF_ROUTE_METERS = 50.0
+        const val OFF_ROUTE_FIXES = 3
+        const val ARRIVED_METERS = 25.0
+        const val THEN_WITHIN_METERS = 1_000.0
+        const val LANES_TOWN_METERS = 400.0
+        const val LANES_MOTORWAY_METERS = 1_500.0
+        private const val LANE_SNAP_METERS = 20.0
+        private const val LANE_BEFORE_METERS = 120.0
+        private const val LANE_AFTER_METERS = 15.0
+        private const val SEARCH_WINDOW = 60
+        private val TIME = DateTimeFormatter.ofPattern("HH:mm")
+
+        /** Rounds like spoken guidance: 10 m steps below 1 km, 100 m steps above. */
+        fun roundDistance(m: Double): Int =
+            when {
+                m < 1_000 -> ((m / 10).roundToInt() * 10)
+                else -> ((m / 100).roundToInt() * 100)
+            }
+    }
+}
