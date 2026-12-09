@@ -1,0 +1,90 @@
+{
+  "id": "winterwonderland-dag",
+  "dark": false,
+  "colors": {
+    "background": "#F3F8FC",
+    "panel": "#FFFFFF",
+    "panelAlt": "#F3F8FC",
+    "onPanel": "#12324F",
+    "border": "#A9CDE6",
+    "accent": "#C8102E",
+    "onAccent": "#FFFFFF",
+    "danger": "#C8102E",
+    "onDanger": "#FFFFFF",
+    "positive": "#1B7A52",
+    "positiveText": "#1B7A52",
+    "warning": "#E3F1FB",
+    "onWarning": "#12324F",
+    "scrim": "#59000000",
+    "onPanelMuted": "#597084",
+    "accentDeep": "#A40D26",
+    "onAccentMuted": "#F7DBE0",
+    "control": "#FFFFFF",
+    "controlBorder": "#A9CDE6",
+    "warningBorder": "#7A92A5",
+    "reportIcon": "#C8102E",
+    "locateIcon": "#C8102E",
+    "speedNumber": "#12324F"
+  },
+  "map": {
+    "land": "#F3F8FC",
+    "field": "#E6EFF6",
+    "park": "#DDEBE3",
+    "water": "#CFE6F5",
+    "block": "#E8EEF3",
+    "minorRoad": "#D5E3EE",
+    "majorRoad": "#B9CFE0",
+    "motorway": "#9DB8CC",
+    "motorwayEdge": "#7C98AE",
+    "laneMarking": "#FFFFFF",
+    "median": "#DDEBE3",
+    "route": "#C8102E",
+    "routeAlternative": "#DE8495",
+    "busy": "#F29A2E",
+    "jam": "#8A0F25",
+    "vehicle": "#C8102E",
+    "vehicleInner": "#FFFFFF",
+    "label": "#3E6584",
+    "tree": "#2F7A5C",
+    "gantry": "#3E6584",
+    "hazard": "#C8102E"
+  },
+  "reportColors": {
+    "flitser": "#D7261E",
+    "file": "#E8590C",
+    "ongeluk": "#7B2CBF",
+    "werk": "#FF7A00",
+    "politie": "#1A4FB5",
+    "gevaar": "#F2B705",
+    "traject": "#1A6DE0",
+    "stil": "#0E7C86",
+    "wegdek": "#8B5A2B",
+    "dicht": "#C8102E",
+    "pech": "#5A6B7B"
+  },
+  "badge": {
+    "shape": "circle",
+    "fill": "@report",
+    "stroke": "#FFFFFF",
+    "strokeWidth": 2.5,
+    "glyph": "@contrast",
+    "glyphScale": 0.6
+  },
+  "reportTile": {
+    "background": "@report",
+    "content": "@contrast",
+    "border": "@report"
+  },
+  "speedSign": {
+    "fill": "#FFFFFF",
+    "ring": "#D7261E",
+    "text": "#1B1F24"
+  },
+  "matrix": {
+    "background": "#0B0B0C",
+    "cell": "#000000",
+    "red": "#E5322B",
+    "white": "#F2F2F2",
+    "frame": "#0B0B0C"
+  }
+}

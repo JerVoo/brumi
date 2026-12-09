@@ -1,0 +1,31 @@
+{
+  "id": "kalligrafie",
+  "name": "Kalligrafie",
+  "group": "Kunst en stijl",
+  "day": "kalligrafie-dag",
+  "night": "kalligrafie-nacht",
+  "fonts": {
+    "display": "cormorant",
+    "body": "cormorant",
+    "displayWeight": 800
+  },
+  "shapes": {
+    "panel": {
+      "type": "straight"
+    },
+    "control": {
+      "type": "straight"
+    },
+    "badge": {
+      "type": "straight"
+    },
+    "chip": {
+      "type": "straight"
+    }
+  },
+  "borderWidth": 1.5,
+  "effect": {
+    "type": "none"
+  },
+  "mapDecor": "classic"
+}

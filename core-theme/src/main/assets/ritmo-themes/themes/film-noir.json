@@ -1,0 +1,31 @@
+{
+  "id": "film-noir",
+  "name": "Film noir",
+  "group": "Kunst en stijl",
+  "day": "film-noir-dag",
+  "night": "film-noir-dag",
+  "fonts": {
+    "display": "playfair",
+    "body": "special-elite",
+    "displayWeight": 800
+  },
+  "shapes": {
+    "panel": {
+      "type": "straight"
+    },
+    "control": {
+      "type": "straight"
+    },
+    "badge": {
+      "type": "straight"
+    },
+    "chip": {
+      "type": "straight"
+    }
+  },
+  "borderWidth": 1.0,
+  "effect": {
+    "type": "none"
+  },
+  "mapDecor": "classic"
+}

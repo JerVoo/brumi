@@ -1,0 +1,39 @@
+{
+  "id": "stoepkrijt",
+  "name": "Stoepkrijt",
+  "group": "Materiaal en sfeer",
+  "day": "stoepkrijt-dag",
+  "night": "stoepkrijt-nacht",
+  "fonts": {
+    "display": "gochi-hand",
+    "body": "gochi-hand",
+    "displayWeight": 800
+  },
+  "shapes": {
+    "panel": {
+      "type": "rounded",
+      "size": 16.0
+    },
+    "control": {
+      "type": "rounded",
+      "size": 12.0
+    },
+    "badge": {
+      "type": "rounded",
+      "size": 8.0
+    },
+    "chip": {
+      "type": "pill"
+    }
+  },
+  "borderWidth": 3.0,
+  "effect": {
+    "type": "none"
+  },
+  "mapDecor": "classic",
+  "texture": {
+    "type": "dots",
+    "color": "#2E6C6D73",
+    "size": 9
+  }
+}

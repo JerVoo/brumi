@@ -1,0 +1,31 @@
+{
+  "id": "bauhaus",
+  "name": "Bauhaus",
+  "group": "Kunst en stijl",
+  "day": "bauhaus-dag",
+  "night": "bauhaus-nacht",
+  "fonts": {
+    "display": "jost",
+    "body": "jost",
+    "displayWeight": 800
+  },
+  "shapes": {
+    "panel": {
+      "type": "straight"
+    },
+    "control": {
+      "type": "straight"
+    },
+    "badge": {
+      "type": "straight"
+    },
+    "chip": {
+      "type": "straight"
+    }
+  },
+  "borderWidth": 3.0,
+  "effect": {
+    "type": "none"
+  },
+  "mapDecor": "classic"
+}
