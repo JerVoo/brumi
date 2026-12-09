@@ -1,0 +1,840 @@
+package app.brumi.core.theme.slots
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.brumi.core.model.Format
+import app.brumi.core.model.MatrixAspect
+import app.brumi.core.theme.BrumiTheme
+import app.brumi.core.theme.components.ReportBadge
+import app.brumi.core.theme.components.SurfaceRole
+import app.brumi.core.theme.components.ThemedIcon
+import app.brumi.core.theme.components.themedSurface
+import app.brumi.core.theme.tokens.ReportTileStyle
+
+/** Standard implementations of every slot, following the classic designs (ontwerpen/Main, KlassiekDonker). */
+object DefaultSlots {
+    val navigationHud: Slot<NavigationHudParams> = { p, m -> DefaultNavigationHud(p, m) }
+    val instructionBanner: Slot<InstructionParams> = { p, m -> DefaultInstructionBanner(p, m) }
+    val hazardNotice: Slot<HazardNoticeParams> = { p, m -> DefaultHazardNotice(p, m) }
+    val sectionCheck: Slot<SectionCheckParams> = { p, m -> DefaultSectionCheck(p, m) }
+    val tripPanel: Slot<TripPanelParams> = { p, m -> DefaultTripPanel(p, m) }
+    val mapControls: Slot<MapControlsParams> = { p, m -> DefaultMapControls(p, m) }
+    val speedSign: Slot<SpeedSignParams> = { p, m -> DefaultSpeedSign(p, m) }
+    val currentSpeed: Slot<CurrentSpeedParams> = { p, m -> DefaultCurrentSpeed(p, m) }
+    val laneGuidance: Slot<LaneGuidanceParams> = { p, m -> DefaultLaneGuidance(p, m) }
+    val matrixBoard: Slot<MatrixBoardParams> = { p, m -> DefaultMatrixBoard(p, m) }
+    val rerouteAdvice: Slot<RerouteAdviceParams> = { p, m -> DefaultRerouteAdvice(p, m) }
+    val toast: Slot<ToastParams> = { p, m -> DefaultToast(p, m) }
+    val actionButton: Slot<ActionButtonParams> = { p, m -> DefaultActionButton(p, m) }
+    val reportTile: Slot<ReportTileParams> = { p, m -> DefaultReportTile(p, m) }
+    val vehicle: Slot<VehicleParams> = { p, m -> DefaultVehicle(p, m) }
+    val mapMarker: Slot<MapMarkerParams> = { p, m -> DefaultMapMarker(p, m) }
+    val reportTooltip: Slot<ReportTooltipParams> = { p, m -> DefaultReportTooltip(p, m) }
+    val compactInstruction: Slot<CompactInstructionParams> = { p, m -> DefaultCompactInstruction(p, m) }
+}
+
+/** Small panel: manoeuvre icon, "Afrit 16 · Houten", "over 2,4 km". */
+@Composable
+private fun DefaultCompactInstruction(p: CompactInstructionParams, modifier: Modifier) {
+    val t = BrumiTheme.current
+    val i = p.instruction
+    Row(
+        modifier
+            .widthIn(max = 300.dp)
+            .heightIn(min = 50.dp)
+            .themedSurface(withEffect = false)
+            .clickable(role = Role.Button, onClickLabel = "Instructie vergroten", onClick = p.onExpand)
+            .padding(start = 10.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        ThemedIcon(i.maneuver.iconKey, t.colors.onPanel, size = 24.dp)
+        Column {
+            Text(
+                t.typography.transform(Format.roadLine(i)),
+                style = t.typography.title.copy(fontSize = 14.sp),
+                color = t.colors.onPanel,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                "over ${Format.distance(i.distanceMeters)}",
+                style = t.typography.caption,
+                color = t.colors.onPanelMuted,
+            )
+        }
+    }
+}
+
+/** Makes a component clickable only when an action is given. */
+fun Modifier.clickableIf(onClick: (() -> Unit)?): Modifier =
+    if (onClick != null) clickable(role = Role.Button, onClick = onClick) else this
+
+// ---------------------------------------------------------------------------------------------------------
+// Navigation HUD
+// ---------------------------------------------------------------------------------------------------------
+
+/**
+ * Standard arrangement: instruction and warning at the top, map buttons on the right, speed at the bottom
+ * left and the trip panel docked to the bottom edge. In landscape everything except the map buttons and
+ * the speed moves into a card on the left (ontwerpen/LiggendKlassiek).
+ */
+@Composable
+private fun DefaultNavigationHud(p: NavigationHudParams, modifier: Modifier) {
+    if (p.landscape) LandscapeHud(p, modifier) else PortraitHud(p, modifier)
+}
+
+@Composable
+private fun PortraitHud(p: NavigationHudParams, modifier: Modifier) {
+    val t = BrumiTheme.current
+    Box(modifier.fillMaxSize()) {
+        Column(
+            Modifier
+                .align(Alignment.TopStart)
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            if (!p.instructionCollapsed) {
+                t.slots.instructionBanner(
+                    InstructionParams(p.instruction, onClick = p.actions.onToggleInstruction),
+                    Modifier.fillMaxWidth(),
+                )
+            }
+            HudWarnings(p)
+        }
+        t.slots.mapControls(p.controlsParams(), Modifier.align(Alignment.CenterEnd).padding(end = 12.dp))
+        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth()) {
+            HudBottomItems(
+                p,
+                Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+                compact = p.instructionCollapsed,
+            )
+            t.slots.tripPanel(p.tripParams(docked = true), Modifier.fillMaxWidth())
+        }
+    }
+}
+
+@Composable
+private fun LandscapeHud(p: NavigationHudParams, modifier: Modifier) {
+    val t = BrumiTheme.current
+    Row(
+        modifier.fillMaxSize().safeDrawingPadding().padding(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(
+            Modifier.width(320.dp).fillMaxHeight().themedSurface(),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            t.slots.instructionBanner(InstructionParams(p.instruction), Modifier.fillMaxWidth())
+            Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                HudWarnings(p)
+            }
+            Spacer(Modifier.weight(1f))
+            t.slots.tripPanel(p.tripParams(docked = false), Modifier.fillMaxWidth())
+        }
+        Box(Modifier.weight(1f).fillMaxHeight()) {
+            t.slots.mapControls(p.controlsParams(), Modifier.align(Alignment.TopEnd))
+            HudBottomItems(p, Modifier.align(Alignment.BottomStart).padding(end = 76.dp))
+        }
+    }
+}
+
+/** Hazard warning, matrix board and debug content, in this order. */
+@Composable
+internal fun ColumnScope.HudWarnings(p: NavigationHudParams) {
+    val t = BrumiTheme.current
+    p.sectionCheck?.let { t.slots.sectionCheck(SectionCheckParams(it), Modifier.fillMaxWidth()) }
+    p.hazard?.let { t.slots.hazardNotice(HazardNoticeParams(it, p.speed), Modifier) }
+    p.matrixBoard?.let { t.slots.matrixBoard(MatrixBoardParams(it), Modifier.align(Alignment.CenterHorizontally)) }
+    p.debugContent?.invoke()
+}
+
+/** Toast, reroute advice, then the row with speed sign, current speed and lanes. */
+@Composable
+internal fun HudBottomItems(
+    p: NavigationHudParams,
+    modifier: Modifier,
+    /** Show the folded instruction in the speed row (when there are no lanes to show). */
+    compact: Boolean = false,
+) {
+    val t = BrumiTheme.current
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        p.toast?.let {
+            t.slots.toast(
+                ToastParams(it, onUndo = p.actions.onUndoToast, onSecondary = p.actions.onToastSecondary),
+                Modifier.widthIn(max = 420.dp),
+            )
+        }
+        p.reroute?.let {
+            t.slots.rerouteAdvice(
+                RerouteAdviceParams(it, p.actions.onAcceptReroute, p.actions.onDismissReroute),
+                Modifier.widthIn(max = 420.dp),
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            p.speed.limitKmh?.let { t.slots.speedSign(SpeedSignParams(it), Modifier) }
+            t.slots.currentSpeed(CurrentSpeedParams(p.speed), Modifier)
+            if (p.lanes.isNotEmpty()) {
+                t.slots.laneGuidance(LaneGuidanceParams(p.lanes), Modifier)
+            } else if (compact) {
+                t.slots.compactInstruction(
+                    CompactInstructionParams(p.instruction, p.actions.onToggleInstruction),
+                    Modifier,
+                )
+            }
+        }
+    }
+}
+
+internal fun NavigationHudParams.controlsParams() =
+    MapControlsParams(
+        spokenInstructions = spokenInstructions,
+        onReport = actions.onReport,
+        onToggleSound = actions.onToggleSound,
+        onLocate = actions.onLocate,
+        onMenu = actions.onMenu,
+        onAddStop = actions.onAddStop,
+    )
+
+internal fun NavigationHudParams.tripParams(docked: Boolean) =
+    TripPanelParams(
+        eta = eta,
+        progress = progress,
+        docked = docked,
+        onStop = actions.onStop,
+        onReport = actions.onReport,
+        onMenu = actions.onMenu,
+        onEta = actions.onEta,
+    )
+
+// ---------------------------------------------------------------------------------------------------------
+// Instruction, warning, trip panel, map controls
+// ---------------------------------------------------------------------------------------------------------
+
+/** Accent banner with the manoeuvre, distance and road, and a darker band with what comes next. */
+@Composable
+private fun DefaultInstructionBanner(p: InstructionParams, modifier: Modifier) {
+    val t = BrumiTheme.current
+    val i = p.instruction
+    Column(modifier.themedSurface(SurfaceRole.Accent, border = false).clickableIf(p.onClick)) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            ThemedIcon(i.maneuver.iconKey, t.colors.onAccent, size = 44.dp)
+            Column(Modifier.weight(1f)) {
+                Text(Format.distance(i.distanceMeters), style = t.typography.display, color = t.colors.onAccent)
+                Text(
+                    t.typography.transform(Format.roadLine(i)),
+                    style = t.typography.title.copy(fontSize = 18.sp),
+                    color = t.colors.onAccent,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        SlotText.thenLine(t, i)?.let {
+            Text(
+                t.typography.transform(it),
+                style = t.typography.caption.copy(fontSize = 14.sp),
+                color = t.colors.onAccentMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .background(
+                            t.colors.accentDeep,
+                        ).padding(horizontal = 18.dp, vertical = 8.dp),
+            )
+        }
+    }
+}
+
+/** Pill under the banner: report icon and "Flitser over 400 m". */
+@Composable
+private fun DefaultHazardNotice(p: HazardNoticeParams, modifier: Modifier) {
+    val t = BrumiTheme.current
+    Row(
+        modifier
+            .themedSurface(SurfaceRole.Warning, shape = t.shapes.chipShape, withEffect = false)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        ThemedIcon(p.hazard.type.key, t.colors.onWarning, size = 18.dp)
+        Text(
+            t.typography.transform(SlotText.hazard(t, p.hazard, p.speed.limitKmh, p.speed.currentKmh)),
+            style = t.typography.label.copy(fontSize = 14.sp),
+            color = t.colors.onWarning,
+        )
+    }
+}
+
+/** A chip with icon, label and distance, and a line down to the point on the road. */
+@Composable
+private fun DefaultReportTooltip(p: ReportTooltipParams, modifier: Modifier) {
+    val t = BrumiTheme.current
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(
+            Modifier
+                .themedSurface(SurfaceRole.Warning, shape = t.shapes.chipShape, withEffect = false)
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            ThemedIcon(p.hazard.type.key, t.colors.onWarning, size = 16.dp)
+            Text(
+                t.typography.transform("${p.hazard.label} · ${Format.distance(p.hazard.distanceMeters)}"),
+                style = t.typography.label.copy(fontSize = 13.sp),
+                color = t.colors.onWarning,
+                maxLines = 1,
+            )
+        }
+        Box(Modifier.width(2.dp).height(TOOLTIP_STEM).background(t.map.hazard))
+    }
+}
+
+private val TOOLTIP_STEM = 34.dp
+
+/**
+ * Average speed check, as in the prototype: icon, "Trajectcontrole · 4,2 km", the running average against the
+ * maximum and the distance left, with a progress bar. Over the limit the average turns to the danger colour.
+ */
+@Composable
+private fun DefaultSectionCheck(p: SectionCheckParams, modifier: Modifier) {
+    val t = BrumiTheme.current
+    val c = p.check
+    Column(
+        modifier.themedSurface().padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            ThemedIcon("traject", t.colors.onPanel, size = 24.dp)
+            Column {
+                Text(
+                    t.typography.transform(SlotText.sectionTitle(c)),
+                    style = t.typography.label,
+                    color = t.colors.onPanel,
+                )
+                // One text with coloured parts, so wide theme fonts simply wrap.
+                Text(
+                    buildAnnotatedString {
+                        c.averageKmh?.let {
+                            withStyle(
+                                SpanStyle(
+                                    color = if (c.tooFast) t.colors.danger else t.colors.onPanel,
+                                    fontWeight = t.typography.label.fontWeight,
+                                ),
+                            ) { append(t.typography.transform("Gemiddeld $it km/u")) }
+                        }
+                        append(t.typography.transform(SlotText.sectionRest(c)))
+                    },
+                    style = t.typography.caption,
+                    color = t.colors.onPanelMuted,
+                )
+            }
+        }
+        Box(Modifier.fillMaxWidth().height(6.dp).background(t.colors.border, t.shapes.chipShape)) {
+            Box(
+                Modifier
+                    .fillMaxWidth(c.progress)
+                    .height(6.dp)
+                    .background(if (c.tooFast) t.colors.danger else t.colors.accent, t.shapes.chipShape),
+            )
+        }
+    }
+}
+
+/** Bottom sheet with remaining time, distance and arrival, and the Stop button. */
+@Composable
+private fun DefaultTripPanel(p: TripPanelParams, modifier: Modifier) {
+    val t = BrumiTheme.current
+    val surface =
+        if (p.docked) {
+            modifier.themedSurface(shape = t.shapes.sheetShape, border = false).navigationBarsPadding()
+        } else {
+            modifier
+        }
+    Column(
+        surface.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = if (p.docked) 20.dp else 16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        if (p.docked) {
+            Box(
+                Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .size(width = 40.dp, height = 5.dp)
+                    .clip(t.shapes.chipShape)
+                    .background(t.colors.controlBorder),
+            )
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            EtaTexts(p, Modifier.weight(1f))
+            t.slots.actionButton(
+                ActionButtonParams(
+                    t.spec.word("stop", "Stop"),
+                    null,
+                    p.onStop,
+                    ButtonEmphasis.Danger,
+                    prominent = true,
+                ),
+                Modifier,
+            )
+        }
+    }
+}
+
+/** "12 min" in the positive colour with distance and arrival below; tapping opens the route overview. */
+@Composable
+internal fun EtaTexts(p: TripPanelParams, modifier: Modifier, uppercase: Boolean = false) {
+    val t = BrumiTheme.current
+    val minutes = SlotText.minutes(t, p.eta.remainingMinutes)
+    val detail = "${Format.distance(p.eta.remainingMeters)} · aankomst ${p.eta.arrivalTime}"
+    Column(modifier.clickableIf(p.onEta), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(
+                t.typography.transform(if (uppercase) minutes.uppercase() else minutes),
+                style = t.typography.number.copy(fontSize = 26.sp, lineHeight = 30.sp),
+                color = t.colors.positiveText,
+            )
+            if (p.eta.delayMinutes > 0) {
+                Text("+${p.eta.delayMinutes} min", style = t.typography.label, color = t.colors.danger)
+            }
+        }
+        Text(
+            t.typography.transform(if (uppercase) detail.uppercase() else detail),
+            style = t.typography.caption.copy(fontSize = 14.sp),
+            color = t.colors.onPanelMuted,
+        )
+    }
+}
+
+/** Column of square map buttons: report, stop on the way, sound, re-centre, menu. */
+@Composable
+private fun DefaultMapControls(p: MapControlsParams, modifier: Modifier) {
+    val t = BrumiTheme.current
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        t.slots.actionButton(
+            ActionButtonParams(
+                null,
+                "report",
+                p.onReport,
+                contentDescription = "Melding maken",
+                iconTint = t.colors.reportIcon,
+            ),
+            Modifier,
+        )
+        p.onAddStop?.let {
+            t.slots.actionButton(
+                ActionButtonParams(null, "pin_add", it, contentDescription = "Tussenstop toevoegen"),
+                Modifier,
+            )
+        }
+        t.slots.actionButton(
+            ActionButtonParams(
+                null,
+                if (p.spokenInstructions) "volume" else "volume_off",
+                p.onToggleSound,
+                contentDescription = if (p.spokenInstructions) "Geluid uitzetten" else "Geluid aanzetten",
+            ),
+            Modifier,
+        )
+        t.slots.actionButton(
+            ActionButtonParams(
+                null,
+                "locate",
+                p.onLocate,
+                contentDescription = "Kaart centreren",
+                iconTint = t.colors.locateIcon,
+            ),
+            Modifier,
+        )
+        t.slots.actionButton(ActionButtonParams(null, "menu", p.onMenu, contentDescription = "Menu"), Modifier)
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Speed, lanes, matrix board
+// ---------------------------------------------------------------------------------------------------------
+
+@Composable
+private fun DefaultSpeedSign(p: SpeedSignParams, modifier: Modifier) {
+    val t = BrumiTheme.current
+    val style = t.variant.speedSign
+    val fontSize = with(LocalDensity.current) { (p.size * 0.36f).toSp() }
+    Box(
+        modifier.size(p.size).semantics { contentDescription = "Maximumsnelheid ${p.limitKmh}" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.size(p.size)) {
+            val ring = size.minDimension * 0.1f
+            val r = size.minDimension / 2
+            style.glow?.let { glow ->
+                drawCircle(glow.copy(alpha = 0.25f), r)
+                drawCircle(glow.copy(alpha = 0.35f), r * 0.94f)
+            }
+            drawCircle(style.fill, r - ring / 2)
+            drawCircle(style.ring, radius = r - ring / 2, style = Stroke(ring))
+            style.innerRing?.let { drawCircle(it, radius = r - ring * 1.4f, style = Stroke(ring * 0.5f)) }
+        }
+        Text(
+            "${p.limitKmh}",
+            style = t.typography.number.copy(fontSize = fontSize, lineHeight = fontSize),
+            color = style.text,
+        )
+    }
+}
+
+@Composable
+private fun DefaultCurrentSpeed(p: CurrentSpeedParams, modifier: Modifier) {
+    val t = BrumiTheme.current
+    val over = p.speed.isOverLimit
+    Column(
+        modifier
+            .themedSurface(if (over) SurfaceRole.Danger else SurfaceRole.Control, shape = t.shapes.controlShape)
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .semantics { contentDescription = "Huidige snelheid ${p.speed.currentKmh} kilometer per uur" },
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            "${p.speed.currentKmh}",
+            style = t.typography.number.copy(fontSize = 22.sp, lineHeight = 24.sp),
+            color = if (over) t.colors.onDanger else t.colors.speedNumber,
+        )
+        Text(
+            t.typography.transform("km/u"),
+            style = t.typography.caption.copy(fontSize = 11.sp, lineHeight = 13.sp),
+            color = if (over) t.colors.onDanger else t.colors.onPanelMuted,
+        )
+    }
+}
+
+@Composable
+private fun DefaultLaneGuidance(p: LaneGuidanceParams, modifier: Modifier) {
+    val t = BrumiTheme.current
+    Row(
+        modifier
+            .themedSurface(SurfaceRole.Control, shape = t.shapes.controlShape)
+            .padding(horizontal = 8.dp, vertical = 6.dp)
+            .semantics { contentDescription = "Rijstroken" },
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        p.lanes.forEach { lane ->
+            val boxModifier =
+                if (lane.recommended) {
+                    Modifier.themedSurface(
+                        SurfaceRole.Accent,
+                        shape = t.shapes.badgeShape,
+                        border = false,
+                        withEffect = false,
+                    )
+                } else {
+                    Modifier.alpha(0.4f)
+                }
+            Box(Modifier.size(width = 34.dp, height = 38.dp).then(boxModifier), contentAlignment = Alignment.Center) {
+                val tint = if (lane.recommended) t.colors.onAccent else t.colors.onPanel
+                lane.directions.forEach { d -> ThemedIcon(d.iconKey, tint, size = 28.dp) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DefaultMatrixBoard(p: MatrixBoardParams, modifier: Modifier) {
+    val t = BrumiTheme.current
+    val style = t.variant.matrix
+    Column(
+        modifier.themedSurface().padding(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(
+            Modifier
+                .themedSurface(shape = t.shapes.badgeShape, border = false, withEffect = false, color = style.frame)
+                .padding(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            p.board.aspects.forEach { aspect ->
+                MatrixCell(aspect, style.cell, style.red, style.white, t.typography.number)
+            }
+        }
+        p.board.advice?.let { Text(t.typography.transform(it), style = t.typography.label, color = t.colors.onPanel) }
+    }
+}
+
+@Composable
+private fun MatrixCell(aspect: MatrixAspect, cell: Color, red: Color, white: Color, numberStyle: TextStyle) {
+    val fontSize = with(LocalDensity.current) { 17.dp.toSp() }
+    Box(Modifier.size(46.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.size(46.dp)) {
+            drawRect(cell)
+            val s = size.minDimension
+            val w = s * 0.09f
+            val c = center
+            val k = s * 0.28f
+            when (aspect) {
+                MatrixAspect.LaneClosed -> {
+                    drawLine(red, Offset(c.x - k, c.y - k), Offset(c.x + k, c.y + k), w, StrokeCap.Round)
+                    drawLine(red, Offset(c.x + k, c.y - k), Offset(c.x - k, c.y + k), w, StrokeCap.Round)
+                }
+                MatrixAspect.MoveLeft, MatrixAspect.MoveRight -> {
+                    val dir = if (aspect == MatrixAspect.MoveLeft) -1f else 1f
+                    val tip = Offset(c.x + dir * k, c.y + k)
+                    drawLine(white, Offset(c.x - dir * k, c.y - k), tip, w, StrokeCap.Round)
+                    drawLine(white, tip, Offset(tip.x - dir * k * 0.9f, tip.y), w, StrokeCap.Round)
+                    drawLine(white, tip, Offset(tip.x, tip.y - k * 0.9f), w, StrokeCap.Round)
+                }
+                MatrixAspect.EndOfRestrictions ->
+                    drawLine(white, Offset(c.x - k, c.y + k), Offset(c.x + k, c.y - k), w, StrokeCap.Round)
+                is MatrixAspect.SpeedLimit -> drawCircle(red, radius = s * 0.4f, style = Stroke(w * 0.8f))
+                MatrixAspect.Blank -> Unit
+            }
+        }
+        if (aspect is MatrixAspect.SpeedLimit) {
+            Text("${aspect.kmh}", style = numberStyle.copy(fontSize = fontSize, lineHeight = fontSize), color = white)
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Reroute, toast, buttons, report tiles
+// ---------------------------------------------------------------------------------------------------------
+
+@Composable
+private fun DefaultRerouteAdvice(p: RerouteAdviceParams, modifier: Modifier) {
+    val t = BrumiTheme.current
+    Column(modifier.themedSurface().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(
+            t.typography.transform("${p.offer.savedMinutes} min sneller via ${p.offer.viaRoad}"),
+            style = t.typography.title,
+            color = t.colors.onPanel,
+        )
+        Text(t.typography.transform(p.offer.reason), style = t.typography.caption, color = t.colors.onPanelMuted)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            t.slots.actionButton(ActionButtonParams("Blijven", null, p.onDismiss), Modifier.weight(1f))
+            t.slots.actionButton(
+                ActionButtonParams("Kies route", null, p.onAccept, ButtonEmphasis.Primary),
+                Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun DefaultToast(p: ToastParams, modifier: Modifier) {
+    val t = BrumiTheme.current
+    Row(
+        modifier.themedSurface().heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            t.typography.transform(p.message.text),
+            style = t.typography.label,
+            color = t.colors.onPanel,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        val secondary = p.message.secondaryLabel
+        if (secondary != null && p.onSecondary != null) {
+            Text(
+                t.typography.transform(secondary),
+                style = t.typography.label.copy(textDecoration = TextDecoration.Underline),
+                color = t.colors.onPanel,
+                modifier =
+                    Modifier
+                        .clickable(
+                            role = Role.Button,
+                            onClick = p.onSecondary,
+                        ).padding(start = 12.dp, top = 12.dp, bottom = 12.dp),
+            )
+        }
+        val undo = p.message.undoLabel
+        if (undo != null && p.onUndo != null) {
+            Text(
+                t.typography.transform(undo),
+                style = t.typography.label.copy(textDecoration = TextDecoration.Underline),
+                color = t.colors.onPanel,
+                modifier =
+                    Modifier
+                        .clickable(
+                            role = Role.Button,
+                            onClick = p.onUndo,
+                        ).padding(start = 12.dp, top = 12.dp, bottom = 12.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun DefaultActionButton(p: ActionButtonParams, modifier: Modifier) {
+    val t = BrumiTheme.current
+    val role =
+        when {
+            p.selected -> SurfaceRole.Accent
+            p.emphasis == ButtonEmphasis.Primary -> SurfaceRole.Accent
+            p.emphasis == ButtonEmphasis.Danger -> SurfaceRole.Danger
+            else -> SurfaceRole.Control
+        }
+    val ink =
+        when (role) {
+            SurfaceRole.Accent -> t.colors.onAccent
+            SurfaceRole.Danger -> t.colors.onDanger
+            else -> t.colors.onPanel
+        }
+    val a11y = Modifier.semantics { p.contentDescription?.let { contentDescription = it } }
+    if (p.label == null) {
+        Box(
+            modifier
+                .size(52.dp)
+                .themedSurface(role, shape = t.shapes.controlShape)
+                .clickable(role = Role.Button, onClick = p.onClick)
+                .then(a11y),
+            contentAlignment = Alignment.Center,
+        ) {
+            p.iconKey?.let { ThemedIcon(it, p.iconTint ?: ink, size = 24.dp) }
+        }
+    } else {
+        Row(
+            modifier
+                .heightIn(min = 48.dp)
+                .themedSurface(
+                    role,
+                    shape = if (p.prominent) t.shapes.chipShape else t.shapes.controlShape,
+                    withEffect = false,
+                ).clickable(role = Role.Button, onClick = p.onClick)
+                .padding(horizontal = 22.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        ) {
+            p.iconKey?.let { ThemedIcon(it, p.iconTint ?: ink, size = 22.dp) }
+            Text(
+                t.typography.transform(p.label),
+                style = t.typography.label.copy(fontSize = 16.sp),
+                color = ink,
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+@Composable
+private fun DefaultReportTile(p: ReportTileParams, modifier: Modifier) {
+    val t = BrumiTheme.current
+    val variant = t.variant
+    val style: ReportTileStyle = variant.reportTile
+    val reportColor = variant.reportColor(p.type)
+    val bg = style.background.resolve(reportColor, variant.colors)
+    val ink = style.content.resolve(reportColor, variant.colors)
+    val borderColor = style.border.resolve(reportColor, variant.colors)
+    Row(
+        modifier
+            .heightIn(min = 84.dp)
+            .themedSurface(shape = t.shapes.controlShape, border = false, withEffect = false, color = bg)
+            .border(t.spec.borderWidth.coerceAtLeast(2.dp), borderColor, t.shapes.controlShape)
+            .clickable(role = Role.Button, onClick = p.onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        ReportBadge(p.type, size = 46.dp)
+        Text(
+            t.typography.transform(p.type.label),
+            style = t.typography.title.copy(fontFamily = t.typography.display.fontFamily),
+            color = ink,
+        )
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Map: vehicle and hazard marker
+// ---------------------------------------------------------------------------------------------------------
+
+/** White disc with an arrow in the route colour and a soft halo. */
+@Composable
+private fun DefaultVehicle(p: VehicleParams, modifier: Modifier) {
+    val map = BrumiTheme.map
+    Canvas(modifier.size(p.size).rotate(p.bearing).semantics { contentDescription = "Jouw positie" }) {
+        val r = size.minDimension / 2
+        drawCircle(map.vehicle.copy(alpha = 0.18f), r)
+        drawCircle(map.vehicleInner, r * 0.58f)
+        drawArrow(map.vehicle, r * 0.4f)
+    }
+}
+
+/** Arrow pointing up, centred, as in the designs (`M0 -10 L8 8 L0 4 L-8 8 Z`). */
+internal fun DrawScope.drawArrow(color: Color, u: Float) {
+    val c = center
+    val arrow =
+        Path().apply {
+            moveTo(c.x, c.y - u)
+            lineTo(c.x + u * 0.8f, c.y + u * 0.8f)
+            lineTo(c.x, c.y + u * 0.4f)
+            lineTo(c.x - u * 0.8f, c.y + u * 0.8f)
+            close()
+        }
+    drawPath(arrow, color)
+}
+
+/** Disc in the hazard colour with the report icon, on the road. */
+@Composable
+private fun DefaultMapMarker(p: MapMarkerParams, modifier: Modifier) {
+    val t = BrumiTheme.current
+    val map = t.map
+    Box(modifier.size(30.dp).semantics { contentDescription = p.hazard.label }, contentAlignment = Alignment.Center) {
+        Canvas(Modifier.size(30.dp)) {
+            val r = size.minDimension / 2
+            drawCircle(map.hazard, r - 2.dp.toPx())
+            drawCircle(map.land, r - 2.dp.toPx(), style = Stroke(3.dp.toPx()))
+        }
+        ThemedIcon(p.hazard.type.key, map.land, size = 16.dp)
+    }
+}

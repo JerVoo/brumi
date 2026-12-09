@@ -1,4 +1,4 @@
-# One host name for the app: /valhalla -> routing, /photon -> search, the rest -> Ritmo server.
+# One host name for the app: /valhalla -> routing, /photon -> search, the rest -> Brumi server.
 # No access log: routes and searches of drivers are not stored (privacy rule).
 {
 	admin off

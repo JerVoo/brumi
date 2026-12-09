@@ -1,5 +1,5 @@
 # Theme packages are parsed with kotlinx.serialization; keep generated serializers.
 -keepattributes *Annotation*, InnerClasses
--keep,includedescriptorclasses class com.ritmo.**$$serializer { *; }
--keepclassmembers class com.ritmo.** { *** Companion; }
--keepclasseswithmembers class com.ritmo.** { kotlinx.serialization.KSerializer serializer(...); }
+-keep,includedescriptorclasses class app.brumi.**$$serializer { *; }
+-keepclassmembers class app.brumi.** { *** Companion; }
+-keepclasseswithmembers class app.brumi.** { kotlinx.serialization.KSerializer serializer(...); }
