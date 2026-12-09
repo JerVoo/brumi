@@ -12,13 +12,13 @@ import androidx.car.app.navigation.NavigationManager
 import androidx.car.app.navigation.NavigationManagerCallback
 import androidx.car.app.navigation.model.Destination
 import androidx.car.app.navigation.model.NavigationTemplate
-import androidx.car.app.navigation.model.RoutingInfo
 import androidx.car.app.navigation.model.Trip
 import androidx.car.app.versioning.CarAppApiLevels
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import com.ritmo.core.model.ToastMessage
+import com.ritmo.core.theme.slots.NavigationHudActions
 import kotlinx.coroutines.launch
 
 /**
@@ -77,6 +77,22 @@ class CarNavigationScreen(
         )
     }
 
+    /** The buttons of the theme's navigation display on the car screen. */
+    private val hudActions =
+        NavigationHudActions(
+            onReport = { screenManager.push(CarReportScreen(carContext, bridge, map)) },
+            onToggleSound = {
+                bridge.toggleSound()
+                invalidate()
+            },
+            onLocate = { map.recenter() },
+            onMenu = {
+                screenManager.push(CarMenuScreen(carContext, bridge, map, navigating = true))
+            },
+            onStop = { bridge.stop() },
+            onAddStop = { screenManager.push(CarFindScreen(carContext, bridge, map, stop = true)) },
+        )
+
     private fun endTrip() {
         if (finished) return
         finished = true
@@ -86,40 +102,21 @@ class CarNavigationScreen(
 
     override fun onGetTemplate(): Template {
         map.mode = CarMapMode.Navigate
-        val t = trip
-        val u = t?.update
-        val info =
-            if (u == null) {
-                RoutingInfo.Builder().setLoading(true).build()
-            } else {
-                val s = u.state
-                RoutingInfo
-                    .Builder()
-                    .setCurrentStep(
-                        CarGuidance.step(s.instruction, icons, s.lanes),
-                        CarGuidance.distance(s.instruction.distanceMeters),
-                    ).apply { CarGuidance.thenStep(s.instruction, icons)?.let(::setNextStep) }
-                    .build()
-            }
+        map.hudActions = hudActions
+        // The instruction, lanes, speed and arrival are drawn by the theme on the map (CarMapRenderer), like on the
+        // phone; the host's own cards would not follow the theme. Clusters and the notification still get the
+        // step and estimate through NavigationManager (sendToCluster).
         val b =
             NavigationTemplate
                 .Builder()
-                .setNavigationInfo(info)
+                // Melden, sound and the menu are in the theme's display; the host wants one button of its own,
+                // which opens the menu (also the way in for a rotary knob).
                 .setActionStrip(
                     ActionStrip
                         .Builder()
-                        .addAction(
-                            action("Melden", "report") { screenManager.push(CarReportScreen(carContext, bridge, map)) },
-                        ).addAction(
-                            // Icons only: with three titled buttons the last fell off an 800 px wide screen.
-                            iconAction(if (bridge.spoken.value) "volume" else "volume_off") {
-                                bridge.toggleSound()
-                                invalidate()
-                            },
-                        ).addAction(menuAction(navigating = true))
+                        .addAction(menuAction(navigating = true))
                         .build(),
                 ).setMapActionStrip(mapActions())
-        u?.let { b.setDestinationTravelEstimate(CarGuidance.estimate(it.state.eta)) }
         return b.build()
     }
 

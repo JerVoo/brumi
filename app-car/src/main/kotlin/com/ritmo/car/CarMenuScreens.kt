@@ -14,6 +14,56 @@ import kotlinx.coroutines.launch
 /** Marker of the navigation screen, to come back to it after adding a stop. */
 internal const val NAV_MARKER = "navigation"
 
+/** Builds a host list from the same items the theme draws, for knobs and older hosts. */
+internal fun RitmoCarScreen.hostList(
+    title: String,
+    items: List<CarListItem>?,
+    emptyMessage: String,
+): Template {
+    val b =
+        ListTemplate
+            .Builder()
+            .setTitle(title)
+            .setHeaderAction(Action.BACK)
+    if (items == null) return b.setLoading(true).build()
+    val list = ItemList.Builder().setNoItemsMessage(emptyMessage)
+    items.forEach { item ->
+        val r =
+            Row
+                .Builder()
+                .setTitle(if (item.selected) "${item.title} ✓" else item.title)
+                .setOnClickListener(item.onClick)
+        item.text?.let(r::addText)
+        item.iconKey?.let { icons.glyph(it) }?.let { r.setImage(it, Row.IMAGE_TYPE_ICON) }
+        list.addItem(r.build())
+    }
+    return b.setSingleList(list.build()).build()
+}
+
+/** A list screen drawn by the theme, with the host's list as fallback. */
+abstract class CarItemsScreen(
+    carContext: CarContext,
+    bridge: CarBridge,
+    map: CarMapRenderer,
+) : CarPanelScreen(carContext, bridge, map) {
+    protected abstract val title: String
+    protected open val emptyMessage: String = "Niets gevonden"
+
+    /** Null while loading. */
+    protected abstract fun items(): List<CarListItem>?
+
+    override fun panel(): CarPanel =
+        CarPanel.Items(
+            this,
+            title,
+            items(),
+            emptyMessage,
+            onBack = { screenManager.pop() },
+        )
+
+    override fun hostTemplate(): Template = hostList(title, items(), emptyMessage)
+}
+
 /**
  * The menu, as on the phone: stops, sound, theme and stopping the trip while driving; the theme on the start
  * screen. What the car needs while driving, nothing more.
@@ -23,58 +73,50 @@ class CarMenuScreen(
     bridge: CarBridge,
     map: CarMapRenderer,
     private val navigating: Boolean,
-) : RitmoCarScreen(carContext, bridge, map) {
-    override fun onGetTemplate(): Template {
-        val items = ItemList.Builder()
+) : CarItemsScreen(carContext, bridge, map) {
+    override val title = "Menu"
 
-        fun row(
-            title: String,
-            iconKey: String,
-            text: String? = null,
-            browsable: Boolean = false,
-            onClick: () -> Unit,
-        ) {
-            val r =
-                Row
-                    .Builder()
-                    .setTitle(title)
-                    .setOnClickListener(onClick)
-                    .setBrowsable(browsable)
-            text?.let(r::addText)
-            icons.glyph(iconKey)?.let { r.setImage(it, Row.IMAGE_TYPE_ICON) }
-            items.addItem(r.build())
-        }
-        if (navigating) {
-            row("Tussenstop toevoegen", "pin_add", "Tanken, laden, parkeren of zoeken", browsable = true) {
-                screenManager.push(CarStopScreen(carContext, bridge, map))
-            }
-            val stops = bridge.stops.value
-            if (stops.isNotEmpty()) {
-                row("Tussenstop verwijderen", "trash", stops.joinToString(", ") { it.name }) {
-                    bridge.clearStops()
-                    CarToast.makeText(carContext, "Tussenstop verwijderd", CarToast.LENGTH_SHORT).show()
-                    screenManager.pop()
+    override fun items(): List<CarListItem> =
+        buildList {
+            if (navigating) {
+                add(
+                    CarListItem("Melden", "Wat zie je op de weg?", "report") {
+                        screenManager.push(CarReportScreen(carContext, bridge, map))
+                    },
+                )
+                add(
+                    CarListItem("Tussenstop toevoegen", "Tanken, laden, parkeren of zoeken", "pin_add") {
+                        screenManager.push(CarFindScreen(carContext, bridge, map, stop = true))
+                    },
+                )
+                val stops = bridge.stops.value
+                if (stops.isNotEmpty()) {
+                    add(
+                        CarListItem("Tussenstop verwijderen", stops.joinToString(", ") { it.name }, "trash") {
+                            bridge.clearStops()
+                            CarToast.makeText(carContext, "Tussenstop verwijderd", CarToast.LENGTH_SHORT).show()
+                            screenManager.pop()
+                        },
+                    )
                 }
+                val spoken = bridge.spoken.value
+                add(
+                    CarListItem(
+                        if (spoken) "Geluid uit" else "Geluid aan",
+                        iconKey = if (spoken) "volume_off" else "volume",
+                    ) {
+                        bridge.toggleSound()
+                        screenManager.pop()
+                    },
+                )
             }
-            val spoken = bridge.spoken.value
-            row(if (spoken) "Geluid uit" else "Geluid aan", if (spoken) "volume_off" else "volume") {
-                bridge.toggleSound()
-                screenManager.pop()
-            }
+            add(
+                CarListItem("Thema", bridge.theme.value.name, "star") {
+                    screenManager.push(CarThemeScreen(carContext, bridge, map))
+                },
+            )
+            if (navigating) add(CarListItem("Navigatie stoppen", iconKey = "stop") { bridge.stop() })
         }
-        row("Thema", "star", bridge.theme.value.name, browsable = true) {
-            screenManager.push(CarThemeScreen(carContext, bridge, map))
-        }
-        if (navigating) {
-            row("Navigatie stoppen", "stop") { bridge.stop() }
-        }
-        return ListTemplate
-            .Builder()
-            .setTitle("Menu")
-            .setHeaderAction(Action.BACK)
-            .setSingleList(items.build())
-            .build()
-    }
 }
 
 /** The theme for phone and car; the car switches at once. */
@@ -82,100 +124,87 @@ class CarThemeScreen(
     carContext: CarContext,
     bridge: CarBridge,
     map: CarMapRenderer,
-) : RitmoCarScreen(carContext, bridge, map) {
-    override fun onGetTemplate(): Template {
-        val themes = bridge.themes
-        val items = ItemList.Builder()
-        themes.forEach { items.addItem(Row.Builder().setTitle(it.name).build()) }
-        val current = themes.indexOfFirst { it.id == bridge.theme.value.id }.coerceAtLeast(0)
-        items.setSelectedIndex(current).setOnSelectedListener { i ->
-            bridge.selectTheme(themes[i].id)
-            invalidate()
-        }
-        return ListTemplate
-            .Builder()
-            .setTitle("Thema")
-            .setHeaderAction(Action.BACK)
-            .setSingleList(items.build())
-            .build()
+) : CarItemsScreen(carContext, bridge, map) {
+    override val title = "Thema"
+
+    init {
+        // The choice is stored first; mark it once the theme has really changed.
+        lifecycleScope.launch { bridge.theme.collect { refresh() } }
     }
+
+    override fun items(): List<CarListItem> =
+        bridge.themes.map { theme ->
+            CarListItem(theme.name, selected = theme.id == bridge.theme.value.id) {
+                bridge.selectTheme(theme.id)
+            }
+        }
 }
 
-/** A stop on the way: a category along the route, or search. */
-class CarStopScreen(
+/**
+ * Search in the theme: places by category (along the route while driving, nearby otherwise) or an address.
+ * Only typing or speaking an address uses the host's own search screen: the car allows text input nowhere else.
+ * [stop] adds the place as a stop to the trip instead of planning a route to it.
+ */
+class CarFindScreen(
     carContext: CarContext,
     bridge: CarBridge,
     map: CarMapRenderer,
-) : RitmoCarScreen(carContext, bridge, map) {
-    override fun onGetTemplate(): Template {
-        val items = ItemList.Builder()
-        bridge.stopCategories.forEach { c ->
-            val r =
-                Row
-                    .Builder()
-                    .setTitle(c.label)
-                    .addText("Langs de route")
-                    .setBrowsable(true)
-                    .setOnClickListener { screenManager.push(CarStopResultsScreen(carContext, bridge, map, c)) }
-            icons.glyph(c.iconKey)?.let { r.setImage(it, Row.IMAGE_TYPE_ICON) }
-            items.addItem(r.build())
-        }
-        val search =
-            Row
-                .Builder()
-                .setTitle("Zoeken")
-                .setBrowsable(true)
-                .setOnClickListener { screenManager.push(CarSearchScreen(carContext, bridge, map, stop = true)) }
-        icons.glyph("search")?.let { search.setImage(it, Row.IMAGE_TYPE_ICON) }
-        items.addItem(search.build())
-        return ListTemplate
-            .Builder()
-            .setTitle("Tussenstop")
-            .setHeaderAction(Action.BACK)
-            .setSingleList(items.build())
-            .build()
-    }
+    private val stop: Boolean,
+) : CarItemsScreen(carContext, bridge, map) {
+    override val title = if (stop) "Tussenstop" else "Zoeken"
+
+    override fun items(): List<CarListItem> =
+        listOf(
+            CarListItem("Adres of plaats", "Typen of inspreken", "search") {
+                screenManager.push(CarSearchScreen(carContext, bridge, map, stop))
+            },
+        ) +
+            bridge.stopCategories.map { c ->
+                CarListItem(c.label, if (stop) "Langs de route" else "In de buurt", c.iconKey) {
+                    screenManager.push(
+                        CarPlacesScreen(
+                            carContext,
+                            bridge,
+                            map,
+                            c.label,
+                            c.iconKey,
+                            stop,
+                            "Niets gevonden in de buurt",
+                        ) {
+                            bridge.alongRoute(c)
+                        },
+                    )
+                }
+            }
 }
 
-/** Places of one category ahead on the route, nearest along the way first. */
-class CarStopResultsScreen(
+/** Found places in the theme's list; a tap plans the route, or adds a stop when [stop]. */
+class CarPlacesScreen(
     carContext: CarContext,
     bridge: CarBridge,
     map: CarMapRenderer,
-    private val category: CarStopCategory,
-) : RitmoCarScreen(carContext, bridge, map) {
+    override val title: String,
+    private val iconKey: String,
+    private val stop: Boolean,
+    override val emptyMessage: String,
+    load: suspend () -> List<Place>,
+) : CarItemsScreen(carContext, bridge, map) {
     private var places: List<Place>? = null
 
     init {
         lifecycleScope.launch {
-            places = runCatching { bridge.alongRoute(category) }.getOrDefault(emptyList())
-            invalidate()
+            places = runCatching { load() }.getOrDefault(emptyList())
+            refresh()
         }
     }
 
-    override fun onGetTemplate(): Template {
-        val b =
-            ListTemplate
-                .Builder()
-                .setTitle(category.label)
-                .setHeaderAction(Action.BACK)
-        val list = places ?: return b.setLoading(true).build()
-        val items = ItemList.Builder().setNoItemsMessage("Niets gevonden langs de route")
-        list.take(MAX_ROWS).forEach { p ->
-            items.addItem(
-                Row
-                    .Builder()
-                    .setTitle(p.name)
-                    .addText(withDistance(p))
-                    .setOnClickListener { addStop(p) }
-                    .build(),
-            )
+    override fun items(): List<CarListItem>? =
+        places?.take(MAX_ROWS)?.map { p ->
+            CarListItem(p.name, distanceText(p), iconKey) { if (stop) addStop(p) else openPlace(p) }
         }
-        return b.setSingleList(items.build()).build()
-    }
 
     private companion object {
-        const val MAX_ROWS = 6
+        const val MAX_ROWS = 12
     }
 }
 
