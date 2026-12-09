@@ -9,6 +9,7 @@ import android.location.LocationManager
 import android.os.Looper
 import androidx.core.content.ContextCompat
 import app.brumi.core.model.GeoPoint
+import app.brumi.core.navigation.FixFilter
 import app.brumi.core.navigation.LocationFix
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.channels.awaitClose
@@ -58,6 +59,9 @@ class LocationSource
         /**
          * Position updates about once a second, starting with the last known position so a car that stands
          * still still gets its first instruction. Ends at once without permission.
+         *
+         * Listens to GPS and, where the phone has one, the fused provider; the network provider only when neither is
+         * there. Fixes go through a [FixFilter], so imprecise or impossible positions do not make the vehicle jump.
          */
         @SuppressLint("MissingPermission")
         fun fixes(): Flow<LocationFix> =
@@ -66,26 +70,35 @@ class LocationSource
                     close()
                     return@callbackFlow
                 }
+                val filter = FixFilter()
                 val listener =
                     LocationListener { l ->
-                        val point = GeoPoint(l.latitude, l.longitude)
-                        last = point
-                        trySend(
-                            LocationFix(point, l.speed.toDouble(), if (l.hasBearing()) l.bearing.toDouble() else null),
-                        )
+                        val fix =
+                            LocationFix(
+                                point = GeoPoint(l.latitude, l.longitude),
+                                speedMps = l.speed.toDouble(),
+                                bearing = if (l.hasBearing()) l.bearing.toDouble() else null,
+                                accuracyMeters = if (l.hasAccuracy()) l.accuracy.toDouble() else null,
+                                timeMillis = l.elapsedRealtimeNanos / 1_000_000,
+                            )
+                        if (filter.accept(fix)) {
+                            last = fix.point
+                            trySend(fix)
+                        }
                     }
                 lastKnown()?.let { trySend(LocationFix(it, speedMps = 0.0)) }
-                manager
-                    .getProviders(true)
-                    .filter {
-                        it == LocationManager.GPS_PROVIDER ||
-                            it == LocationManager.NETWORK_PROVIDER ||
-                            it == LocationManager.FUSED_PROVIDER
-                    }.forEach {
-                        manager.requestLocationUpdates(it, 1_000L, 0f, listener, Looper.getMainLooper())
-                    }
+                providers().forEach {
+                    manager.requestLocationUpdates(it, 1_000L, 0f, listener, Looper.getMainLooper())
+                }
                 awaitClose { manager.removeUpdates(listener) }
             }
+
+        private fun providers(): List<String> {
+            val enabled = manager.getProviders(true)
+            val precise =
+                listOf(LocationManager.GPS_PROVIDER, LocationManager.FUSED_PROVIDER).filter { it in enabled }
+            return precise.ifEmpty { listOf(LocationManager.NETWORK_PROVIDER).filter { it in enabled } }
+        }
 
         data class StartPoint(val point: GeoPoint, val isDemo: Boolean)
 
