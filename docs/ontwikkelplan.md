@@ -589,3 +589,9 @@ Uitgaande van één ervaren Android-ontwikkelaar voltijds plus een backend-ontwi
 Ook: zoeken werkte niet in v0.1.4 omdat de CI-secret `BRUMI_SERVER_URL` ontbrak (de app viel terug op de publieke Photon, die niet meer reageert). De release-workflow stopt nu met een melding als die secret ontbreekt.
 
 **2026-12-09** — Issue #18: de automatische tag na een merge faalde omdat de runner geen git-identiteit heeft voor een annotated tag. De job zet nu `github-actions[bot]` als tagger. `v0.1.5` is met de hand getagd.
+
+**2026-12-09** — GPS tijdens echte ritten:
+- De positie versprong doordat GPS-, netwerk- en fused-posities ongefilterd door elkaar liepen, en doordat één afwijkende positie de auto al naast de route zette.
+- Nu luistert de app naar GPS en fused, en alleen naar het netwerk als die er niet zijn. Een `FixFilter` laat geen oudere, veel onnauwkeurigere of onmogelijke posities door (bij een echte sprong, zoals na een tunnel, volgt hij na drie posities).
+- Onnauwkeurige posities tellen niet mee voor "van de route af", en de auto blijft op de route tot hij er echt af is.
+- De kaart beweegt vloeiend: lineaire animaties die even lang duren als de tijd tussen twee posities, en een rijrichting die 30 m vooruit op de route kijkt.

@@ -1,5 +1,6 @@
 package app.brumi.core.map
 
+import android.os.SystemClock
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -181,6 +182,9 @@ private fun BrumiMap(
     val tick = { cameraTick }
     // Whether this map has been put anywhere yet; a fresh map without one starts at zoom 0 (the whole world).
     var positioned by remember { mutableStateOf(false) }
+    // When the camera last moved to a followed position; sets the length of the next move.
+    // Not state: reading or writing it must not cause a recomposition.
+    val lastFollow = remember { LongArray(1) }
 
     DisposableEffect(lifecycle, mapView) {
         val observer =
@@ -297,7 +301,13 @@ private fun BrumiMap(
                     .tilt(camera.tilt)
                     .padding(left, top, right, bottom)
                     .build()
-            m.easeCamera(CameraUpdateFactory.newCameraPosition(position), 900, false)
+            // Linear, and as long as the time since the previous position: each move runs straight into the next,
+            // so the map glides instead of stopping briefly at every fix.
+            val now = SystemClock.elapsedRealtime()
+            val interval = if (lastFollow[0] == 0L) FOLLOW_DEFAULT_MILLIS else now - lastFollow[0]
+            lastFollow[0] = now
+            val duration = (interval * FOLLOW_OVERLAP).toLong().coerceIn(FOLLOW_MIN_MILLIS, FOLLOW_MAX_MILLIS)
+            m.easeCamera(CameraUpdateFactory.newCameraPosition(position), duration.toInt(), false)
         }
         AndroidView({ mapView }, Modifier.fillMaxSize())
         val m = map
@@ -415,6 +425,12 @@ private fun AtPoint(
 }
 
 private const val MARK_MARGIN = 200f
+
+/** Camera moves while following: a little longer than the time between fixes, so they join up. */
+private const val FOLLOW_OVERLAP = 1.1
+private const val FOLLOW_DEFAULT_MILLIS = 1_000L
+private const val FOLLOW_MIN_MILLIS = 300L
+private const val FOLLOW_MAX_MILLIS = 1_600L
 private val LIMIT_SIGN_SIZE = 30.dp
 
 /** Half a marker: the tooltip's line ends on top of it. */
