@@ -20,9 +20,11 @@ import androidx.car.app.model.SearchTemplate
 import androidx.car.app.model.Template
 import androidx.car.app.navigation.model.PlaceListNavigationTemplate
 import androidx.car.app.navigation.model.RoutePreviewNavigationTemplate
+import androidx.car.app.versioning.CarAppApiLevels
 import androidx.lifecycle.lifecycleScope
 import com.ritmo.core.model.Format
 import com.ritmo.core.model.Place
+import com.ritmo.core.model.ReportType
 import com.ritmo.core.model.Route
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
@@ -73,15 +75,11 @@ abstract class RitmoCarScreen(
     protected fun menuAction(navigating: Boolean): Action =
         iconAction("menu") { screenManager.push(CarMenuScreen(carContext, bridge, map, navigating)) }
 
-    /** Pan, centre and zoom buttons on the map, as on the phone. */
-    protected fun mapActions(): ActionStrip =
-        ActionStrip
-            .Builder()
-            .addAction(Action.PAN)
-            .addAction(iconAction("locate") { map.recenter() })
-            .addAction(iconAction("zoom_in") { map.zoom(1.0) })
-            .addAction(iconAction("zoom_out") { map.zoom(-1.0) })
-            .build()
+    /**
+     * Only the host's pan button: without it the host passes no drags and pinches on the map, and a knob could
+     * not move the map. Centre and zoom are the theme's own buttons on the map (CarMapRenderer).
+     */
+    protected fun mapActions(): ActionStrip = ActionStrip.Builder().addAction(Action.PAN).build()
 
     /** "12 km · Utrecht": the car wants a distance with every place. */
     protected fun withDistance(place: Place): CharSequence {
@@ -94,48 +92,85 @@ abstract class RitmoCarScreen(
         return text
     }
 
-    protected fun openPlace(place: Place) {
+    /** "12 km · Utrecht" as plain text, for the theme's own lists. */
+    internal fun distanceText(place: Place): String {
+        val meters =
+            bridge.position.value
+                .distanceTo(place.point)
+                .toInt()
+        return "${Format.distance(meters)} · ${place.detail.ifBlank { place.name }}"
+    }
+
+    internal fun openPlace(place: Place) {
         screenManager.push(CarRoutePreviewScreen(carContext, bridge, map, place))
     }
 }
 
-/** Start screen: Thuis, Werk and recent destinations next to the map, search and report in the action strip. */
+/** Start screen: Thuis, Werk and recent destinations next to the map, search and menu in the action strip. */
 class CarHomeScreen(
     carContext: CarContext,
     bridge: CarBridge,
     map: CarMapRenderer,
-) : RitmoCarScreen(carContext, bridge, map) {
+) : CarPanelScreen(carContext, bridge, map) {
     private var places: List<CarPlace>? = null
 
     init {
         lifecycleScope.launch {
             bridge.shortcuts.collect {
                 places = it
-                invalidate()
+                refresh()
             }
         }
     }
 
-    override fun onGetTemplate(): Template {
+    private fun hostActions(): List<Action> =
+        listOf(
+            action("Zoeken", "search") { search() },
+            menuAction(navigating = false),
+        )
+
+    private fun search() = screenManager.push(CarFindScreen(carContext, bridge, map, stop = false))
+
+    override fun hostAction(): Action = iconAction("search") { search() }
+
+    override fun buttons(): List<CarButton> =
+        listOf(
+            CarButton("Zoeken", "search") { search() },
+            CarButton(
+                null,
+                "menu",
+                "Menu",
+            ) { screenManager.push(CarMenuScreen(carContext, bridge, map, navigating = false)) },
+        )
+
+    override fun panel(): CarPanel {
+        map.mode = CarMapMode.Browse
+        return CarPanel.Items(
+            owner = this,
+            title = "Ritmo",
+            items =
+                places?.take(MAX_ROWS)?.map { p ->
+                    CarListItem(p.label, distanceText(p.place), p.iconKey) { openPlace(p.place) }
+                },
+            emptyMessage = EMPTY,
+            onBack = null,
+        )
+    }
+
+    override fun hostTemplate(): Template {
         map.mode = CarMapMode.Browse
         val b =
             PlaceListNavigationTemplate
                 .Builder()
                 .setTitle("Ritmo")
                 .setHeaderAction(Action.APP_ICON)
-                .setActionStrip(
-                    ActionStrip
-                        .Builder()
-                        .addAction(
-                            action("Zoeken", "search") { screenManager.push(CarSearchScreen(carContext, bridge, map)) },
-                        ).addAction(menuAction(navigating = false))
-                        .build(),
-                ).setMapActionStrip(mapActions())
+                .setActionStrip(ActionStrip.Builder().apply { hostActions().forEach(::addAction) }.build())
+                .setMapActionStrip(mapActions())
         val list = places
         if (list == null) {
             b.setLoading(true)
         } else {
-            val items = ItemList.Builder().setNoItemsMessage("Nog geen bestemmingen. Zoek een adres.")
+            val items = ItemList.Builder().setNoItemsMessage(EMPTY)
             list.take(MAX_ROWS).forEach { p ->
                 val row =
                     Row
@@ -153,6 +188,7 @@ class CarHomeScreen(
 
     private companion object {
         const val MAX_ROWS = 6
+        const val EMPTY = "Nog geen bestemmingen. Zoek een adres."
     }
 }
 
@@ -188,7 +224,18 @@ class CarSearchScreen(
                 object : SearchTemplate.SearchCallback {
                     override fun onSearchTextChanged(searchText: String) = Unit
 
-                    override fun onSearchSubmitted(searchText: String) = find(searchText)
+                    override fun onSearchSubmitted(searchText: String) {
+                        // A host that passes taps: the results in the theme's list; otherwise in this screen.
+                        if (map.hostLevel() >= CarAppApiLevels.LEVEL_5) {
+                            screenManager.push(
+                                CarPlacesScreen(carContext, bridge, map, searchText, "pin", stop, "Niets gevonden") {
+                                    bridge.search(searchText)
+                                },
+                            )
+                        } else {
+                            find(searchText)
+                        }
+                    }
                 },
             ).setHeaderAction(Action.BACK)
             .setSearchHint(if (stop) "Tussenstop zoeken" else "Waar wil je heen?")
@@ -222,7 +269,7 @@ class CarRoutePreviewScreen(
     bridge: CarBridge,
     map: CarMapRenderer,
     private val place: Place,
-) : RitmoCarScreen(carContext, bridge, map) {
+) : CarPanelScreen(carContext, bridge, map) {
     private var choices: List<CarRouteChoice>? = null
     private var selected = 0
     private var error: String? = null
@@ -237,11 +284,47 @@ class CarRoutePreviewScreen(
             } catch (e: Exception) {
                 error = e.message ?: "Route lukt niet"
             }
-            invalidate()
+            refresh()
         }
     }
 
-    override fun onGetTemplate(): Template {
+    private fun select(i: Int) {
+        val list = choices ?: return
+        selected = i
+        bridge.choose(list[i].route)
+        map.mode = CarMapMode.Preview(list.map { it.route }, i)
+        refresh()
+    }
+
+    override fun buttons(): List<CarButton> =
+        if (bridge.canSimulate && choices != null) {
+            listOf(CarButton("Simuleer", "route") { startTrip(simulate = true) })
+        } else {
+            emptyList()
+        }
+
+    override fun panel(): CarPanel {
+        val list = choices
+        val err = error
+        val items =
+            when {
+                err != null -> listOf(CarListItem(err, iconKey = "back") { screenManager.pop() })
+                list == null -> null
+                else ->
+                    list.mapIndexed { i, c ->
+                        val minutes = (c.route.durationSeconds / 60).toInt()
+                        CarListItem(
+                            c.label,
+                            "${Format.minutes(minutes)} · ${Format.distance(c.route.lengthMeters.toInt())}",
+                            iconKey = "route",
+                            selected = i == selected,
+                        ) { select(i) }
+                    } + CarListItem("Start", iconKey = "straight", primary = true) { startTrip(simulate = false) }
+            }
+        return CarPanel.Items(this, place.name, items, "Geen route", onBack = { screenManager.pop() })
+    }
+
+    override fun hostTemplate(): Template {
         error?.let { msg ->
             return MessageTemplate
                 .Builder(msg)
@@ -315,13 +398,23 @@ class CarRoutePreviewScreen(
     }
 }
 
-/** Report: the report types as large tiles in the theme's colours; one tap reports here and goes back. */
+/** Report: the report types in the theme's own tiles; one tap reports here and goes back. */
 class CarReportScreen(
     carContext: CarContext,
     bridge: CarBridge,
     map: CarMapRenderer,
-) : RitmoCarScreen(carContext, bridge, map) {
-    override fun onGetTemplate(): Template {
+) : CarPanelScreen(carContext, bridge, map) {
+    private fun report(type: ReportType) {
+        bridge.report(type)
+        CarToast.makeText(carContext, "${type.label} gemeld. Bedankt!", CarToast.LENGTH_SHORT).show()
+        // Straight back to the trip, also when reporting from the menu.
+        screenManager.popTo(NAV_MARKER)
+    }
+
+    override fun panel(): CarPanel =
+        CarPanel.Report(this, "Melden", bridge.reportTypes(), ::report, onBack = { screenManager.pop() })
+
+    override fun hostTemplate(): Template {
         val items = ItemList.Builder()
         bridge.reportTypes().forEach { type ->
             items.addItem(
@@ -329,11 +422,8 @@ class CarReportScreen(
                     .Builder()
                     .setTitle(type.label)
                     .setImage(icons.report(type), GridItem.IMAGE_TYPE_LARGE)
-                    .setOnClickListener {
-                        bridge.report(type)
-                        CarToast.makeText(carContext, "${type.label} gemeld. Bedankt!", CarToast.LENGTH_SHORT).show()
-                        screenManager.pop()
-                    }.build(),
+                    .setOnClickListener { report(type) }
+                    .build(),
             )
         }
         return GridTemplate

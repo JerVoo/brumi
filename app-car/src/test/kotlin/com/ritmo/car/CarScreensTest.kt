@@ -7,7 +7,6 @@ import androidx.car.app.model.SearchTemplate
 import androidx.car.app.navigation.model.NavigationTemplate
 import androidx.car.app.navigation.model.PlaceListNavigationTemplate
 import androidx.car.app.navigation.model.RoutePreviewNavigationTemplate
-import androidx.car.app.navigation.model.RoutingInfo
 import androidx.car.app.testing.TestCarContext
 import androidx.test.core.app.ApplicationProvider
 import com.ritmo.core.map.MapSource
@@ -21,7 +20,6 @@ import com.ritmo.core.model.ToastMessage
 import com.ritmo.core.navigation.DemoNavigation
 import com.ritmo.core.navigation.NavigationUpdate
 import com.ritmo.core.theme.ThemeRegistry
-import com.ritmo.core.theme.ThemeSpec
 import com.ritmo.core.theme.packages.ThemeFileSource
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -65,38 +63,39 @@ class CarScreensTest {
     }
 
     @Test
-    fun `navigation shows the maneuver, distance and arrival`() {
+    fun `navigation leaves instruction and arrival to the theme on the map`() {
         bridge.tripFlow.value = bridge.trip(DemoNavigation.steps[0])
-        val screen = CarNavigationScreen(car, bridge, renderer())
+        val map = renderer()
+        val screen = CarNavigationScreen(car, bridge, map)
         ShadowLooper.idleMainLooper()
         val t = screen.onGetTemplate() as NavigationTemplate
-        val info = t.navigationInfo as RoutingInfo
-        assertTrue(
-            info.currentStep!!
-                .cue
-                .toString()
-                .isNotBlank(),
-        )
-        assertTrue(info.currentStep!!.maneuver!!.icon != null)
-        assertTrue(t.destinationTravelEstimate != null)
-        val actions = t.actionStrip!!.actions
-        // Melden, then sound and menu as icons.
-        assertEquals(listOf("Melden", "", ""), actions.map { it.title?.toString().orEmpty() })
-        assertTrue(actions.drop(1).all { it.icon != null })
-        // Pan, centre, zoom in and zoom out on the map, as on the phone.
-        assertEquals(4, t.mapActionStrip!!.actions.size)
+        // The theme draws them on the map (the host's cards would not follow the theme).
+        assertEquals(null, t.navigationInfo)
+        assertEquals(null, t.destinationTravelEstimate)
+        assertEquals(CarMapMode.Navigate, map.mode)
+        // Melden, sound and menu are the theme's; the host keeps the one button it requires (the menu) and the
+        // pan button that lets the map be dragged.
+        assertEquals(1, t.actionStrip!!.actions.size)
+        assertTrue(t.actionStrip!!.actions[0].icon != null)
+        assertEquals(listOf(androidx.car.app.model.Action.TYPE_PAN), t.mapActionStrip!!.actions.map { it.type })
         assertTrue(bridge.attached)
     }
 
     @Test
-    fun `lanes come with an image`() {
-        val withLanes = DemoNavigation.steps.first { it.lanes.isNotEmpty() }
-        bridge.tripFlow.value = bridge.trip(withLanes)
-        val screen = CarNavigationScreen(car, bridge, renderer())
+    fun `the theme's buttons on the car map work`() {
+        bridge.tripFlow.value = bridge.trip(DemoNavigation.steps[0])
+        val map = renderer()
+        val screen = CarNavigationScreen(car, bridge, map)
         ShadowLooper.idleMainLooper()
-        val step =
-            ((screen.onGetTemplate() as NavigationTemplate).navigationInfo as RoutingInfo)
-                .currentStep!!
+        screen.onGetTemplate()
+        map.hudActions.onStop()
+        assertEquals(null, bridge.tripFlow.value)
+    }
+
+    @Test
+    fun `lanes for the instrument cluster come with an image`() {
+        val withLanes = DemoNavigation.steps.first { it.lanes.isNotEmpty() }
+        val step = CarGuidance.step(withLanes.instruction, CarIcons(bridge.theme.value, night = true), withLanes.lanes)
         assertEquals(withLanes.lanes.size, step.lanes.size)
         assertTrue(step.lanesImage != null)
     }
@@ -129,10 +128,10 @@ class CarScreensTest {
     }
 
     @Test
-    fun `menu while driving offers stops, sound, theme and stop`() {
+    fun `menu while driving offers report, stops, sound, theme and stop`() {
         val t = CarMenuScreen(car, bridge, renderer(), navigating = true).onGetTemplate() as ListTemplate
         val titles = t.singleList!!.items.map { (it as Row).title.toString() }
-        assertEquals(listOf("Tussenstop toevoegen", "Geluid uit", "Thema", "Navigatie stoppen"), titles)
+        assertEquals(listOf("Melden", "Tussenstop toevoegen", "Geluid uit", "Thema", "Navigatie stoppen"), titles)
         val home = CarMenuScreen(car, bridge, renderer(), navigating = false).onGetTemplate() as ListTemplate
         assertEquals(listOf("Thema"), home.singleList!!.items.map { (it as Row).title.toString() })
     }
@@ -142,17 +141,55 @@ class CarScreensTest {
         val t = CarThemeScreen(car, bridge, renderer()).onGetTemplate() as ListTemplate
         val list = t.singleList!!
         assertEquals(bridge.themes.size, list.items.size)
-        list.onSelectedDelegate!!.sendSelected(
-            1,
-            object : androidx.car.app.OnDoneCallback {},
-        )
+        (list.items[1] as Row).onClickDelegate!!.sendClick(object : androidx.car.app.OnDoneCallback {})
         ShadowLooper.idleMainLooper()
         assertEquals(bridge.themes[1].id, bridge.selectedTheme)
     }
 
+    /** A host that passes taps on the map (car API level 5 and later): the theme draws the screens. */
+    private fun themedRenderer() =
+        renderer().apply {
+            hostLevelForTest =
+                androidx.car.app.versioning.CarAppApiLevels.LEVEL_5
+        }
+
+    @Test
+    fun `the theme draws the home list and the host keeps only its required buttons`() {
+        val map = themedRenderer()
+        val t = CarHomeScreen(car, bridge, map).also { ShadowLooper.idleMainLooper() }.onGetTemplate()
+        t as NavigationTemplate
+        val panel = map.panel as CarPanel.Items
+        assertEquals(listOf("Thuis", "Jaarbeurs"), panel.items!!.map { it.title })
+        assertEquals(1, t.actionStrip!!.actions.size)
+        assertEquals(1, t.mapActionStrip!!.actions.size)
+    }
+
+    @Test
+    fun `a theme chosen in the theme's own list is applied and marked`() {
+        val map = themedRenderer()
+        val screen = CarThemeScreen(car, bridge, map)
+        screen.onGetTemplate()
+        val panel = map.panel as CarPanel.Items
+        panel.items!![1].onClick()
+        ShadowLooper.idleMainLooper()
+        assertEquals(bridge.themes[1].id, bridge.selectedTheme)
+        screen.onGetTemplate()
+        assertEquals(listOf(false, true), (map.panel as CarPanel.Items).items!!.take(2).map { it.selected })
+    }
+
+    @Test
+    fun `the theme's report tiles report and leave germany out`() {
+        bridge.types = ReportType.reportable.filterNot { it.isEnforcement }
+        val map = themedRenderer()
+        CarReportScreen(car, bridge, map).onGetTemplate()
+        assertEquals(bridge.types, (map.panel as CarPanel.Report).types)
+    }
+
     @Test
     fun `stops along the route are listed`() {
-        val screen = CarStopResultsScreen(car, bridge, renderer(), bridge.stopCategories[0])
+        val c = bridge.stopCategories[0]
+        val screen =
+            CarPlacesScreen(car, bridge, renderer(), c.label, c.iconKey, stop = true, "Niets") { bridge.alongRoute(c) }
         ShadowLooper.idleMainLooper()
         val t = screen.onGetTemplate() as ListTemplate
         assertEquals("Tankstation", (t.singleList!!.items[0] as Row).title.toString())
@@ -164,6 +201,14 @@ class CarScreensTest {
         val images = t.singleList!!.items.map { (it as androidx.car.app.model.GridItem).image!! }
         // A tint would paint the coloured report badge in one colour (a white blob in the head unit).
         assertTrue(images.all { it.tint == null })
+    }
+
+    @Test
+    fun `search starts in the theme with categories and the address search`() {
+        val map = themedRenderer()
+        CarFindScreen(car, bridge, map, stop = false).onGetTemplate()
+        val titles = (map.panel as CarPanel.Items).items!!.map { it.title }
+        assertEquals(listOf("Adres of plaats", "Tanken"), titles)
     }
 
     @Test
@@ -188,7 +233,7 @@ class CarScreensTest {
                 ThemeFileSource { path -> File("../core-theme/src/main/assets/ritmo-themes", path).readText() },
                 includeInternal = true,
             )
-        override val theme: StateFlow<ThemeSpec> = MutableStateFlow(registry[null])
+        override val theme = MutableStateFlow(registry[null])
         override val mapSource =
             MapSource("https://example.invalid/tiles", "https://example.invalid/fonts/{fontstack}/{range}.pbf")
         override val position: StateFlow<GeoPoint> = MutableStateFlow(UTRECHT)
@@ -269,6 +314,7 @@ class CarScreensTest {
 
         override fun selectTheme(id: String) {
             selectedTheme = id
+            theme.value = registry.themes.first { it.id == id }
         }
 
         override val stops = MutableStateFlow<List<Place>>(emptyList())

@@ -9,8 +9,10 @@ import androidx.car.app.AppManager
 import androidx.car.app.CarContext
 import androidx.car.app.SurfaceCallback
 import androidx.car.app.SurfaceContainer
+import androidx.car.app.versioning.CarAppApiLevels
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -22,8 +24,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.ViewRootForTest
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -39,10 +45,13 @@ import com.ritmo.core.map.MapCamera
 import com.ritmo.core.map.ThemedMap
 import com.ritmo.core.map.overviewCamera
 import com.ritmo.core.model.GeoPoint
+import com.ritmo.core.model.Germany
 import com.ritmo.core.model.Route
 import com.ritmo.core.theme.RitmoTheme
-import com.ritmo.core.theme.slots.CurrentSpeedParams
-import com.ritmo.core.theme.slots.SpeedSignParams
+import com.ritmo.core.theme.slots.ActionButtonParams
+import com.ritmo.core.theme.slots.ButtonEmphasis
+import com.ritmo.core.theme.slots.NavigationHudActions
+import com.ritmo.core.theme.slots.NavigationHudParams
 
 /** What the car map shows: free browsing, the route choices before the trip, or the trip itself. */
 sealed interface CarMapMode {
@@ -68,11 +77,47 @@ class CarMapRenderer(
     private var browseCenter by mutableStateOf<GeoPoint?>(null)
     private var browseZoom by mutableStateOf(BROWSE_ZOOM)
     private var visible by mutableStateOf<Rect?>(null)
+
+    /** For tests: the car API level of a pretend host. */
+    internal var hostLevelForTest: Int? = null
+
+    /** The level agreed with the host; null while not yet agreed (the first screen can come before that). */
+    internal fun hostLevelOrNull(): Int? = hostLevelForTest ?: runCatching { carContext.carAppApiLevel }.getOrNull()
+
+    /** The level agreed with the host; unknown counts as the oldest. */
+    internal fun hostLevel(): Int = hostLevelOrNull() ?: CarAppApiLevels.LEVEL_1
+
+    /** A list or the report tiles the theme draws over the map (see [CarPanelScreen]). */
+    var panel by mutableStateOf<CarPanel?>(null)
+        private set
+
+    /** The buttons of the screen that shows [panel]. */
+    private var panelButtons by mutableStateOf<List<CarButton>>(emptyList())
+
+    fun showPanel(
+        p: CarPanel,
+        buttons: List<CarButton> = emptyList(),
+    ) {
+        panel = p
+        panelButtons = buttons
+    }
+
+    /** Removes the panel of [owner]; a panel another screen put up in the meantime stays. */
+    fun hidePanel(owner: Any) {
+        if (panel?.owner === owner) {
+            panel = null
+            panelButtons = emptyList()
+        }
+    }
+
+    /** The part that stays free when the host shows or hides its buttons; the theme's display lives here. */
+    private var stable by mutableStateOf<Rect?>(null)
     private var size by mutableStateOf(0 to 0)
     private var night by mutableStateOf(carContext.isDarkMode)
 
     private var display: VirtualDisplay? = null
     private var presentation: Presentation? = null
+    private var composeView: ComposeView? = null
     private val owner = PresentationOwner()
 
     fun register() {
@@ -82,6 +127,9 @@ class CarMapRenderer(
     /** While navigating: zoom steps on top of the automatic zoom, and where the driver panned to (null follows). */
     private var navZoomOffset by mutableStateOf(0.0)
     private var navPanCenter by mutableStateOf<GeoPoint?>(null)
+
+    /** What the buttons of the theme's navigation display do; set by the navigation screen. */
+    var hudActions by mutableStateOf(NavigationHudActions())
 
     /** Where the vehicle is while navigating, so panning starts there. */
     private var navPosition: GeoPoint? = null
@@ -127,6 +175,7 @@ class CarMapRenderer(
                 setContent { CarMap() }
             }
         p.setContentView(view)
+        composeView = view
         p.window?.decorView?.let {
             it.setViewTreeLifecycleOwner(owner)
             it.setViewTreeSavedStateRegistryOwner(owner)
@@ -141,6 +190,7 @@ class CarMapRenderer(
     }
 
     override fun onStableAreaChanged(stableArea: Rect) {
+        stable = stableArea
         if (visible == null) visible = stableArea
     }
 
@@ -163,6 +213,28 @@ class CarMapRenderer(
         if (navigating) navPanCenter = moved else browseCenter = moved
     }
 
+    /**
+     * A tap on the map: passed on to the composition, so the buttons the theme draws on the car screen work
+     * like on the phone (hosts from car API level 5 report taps).
+     */
+    override fun onClick(x: Float, y: Float) {
+        val root = composeView?.getChildAt(0) as? ViewRootForTest ?: return
+        topClickableAt(root.semanticsOwner.rootSemanticsNode, Offset(x, y))
+            ?.config
+            ?.get(SemanticsActions.OnClick)
+            ?.action
+            ?.invoke()
+    }
+
+    /** The last drawn (topmost) element under [point] that reacts to a click. */
+    private fun topClickableAt(
+        node: SemanticsNode,
+        point: Offset,
+    ): SemanticsNode? {
+        node.children.asReversed().forEach { child -> topClickableAt(child, point)?.let { return it } }
+        return node.takeIf { SemanticsActions.OnClick in it.config && it.boundsInRoot.contains(point) }
+    }
+
     override fun onScale(focusX: Float, focusY: Float, scaleFactor: Float) {
         zoom(Math.log(scaleFactor.toDouble()) / Math.log(2.0))
     }
@@ -174,6 +246,7 @@ class CarMapRenderer(
     private fun release() {
         presentation?.dismiss()
         presentation = null
+        composeView = null
         display?.release()
         display = null
     }
@@ -185,18 +258,35 @@ class CarMapRenderer(
         val trip by bridge.trip.collectAsState(null)
         RitmoTheme(spec, night) {
             CompositionLocalProvider(LocalMapSource provides bridge.mapSource) {
-                val area = visible
                 val (w, h) = size
+                val shown = panel
+                val density = LocalDensity.current.density
+                // The map's free part: right of the theme's panel when one is shown.
+                val area =
+                    visible?.let { v ->
+                        val s = stable
+                        if (shown != null && s != null) {
+                            Rect(
+                                maxOf(v.left, s.left + ((PANEL_WIDTH_DP + PANEL_GAP_DP) * density).toInt()),
+                                v.top,
+                                v.right,
+                                v.bottom,
+                            )
+                        } else {
+                            v
+                        }
+                    }
                 // The vehicle sits low in the part of the screen the template leaves free.
+                // While navigating the theme's display takes the left, as on a phone in landscape.
                 val anchor =
-                    if (area != null && w > 0 && h > 0) {
-                        MapAnchor(area.exactCenterX() / w, (area.top + area.height() * 0.72f) / h)
-                    } else {
-                        MapAnchor(0.5f, 0.7f)
+                    when {
+                        mode == CarMapMode.Navigate -> MapAnchor(0.66f, 0.8f)
+                        area != null && w > 0 && h > 0 ->
+                            MapAnchor(area.exactCenterX() / w, (area.top + area.height() * 0.72f) / h)
+                        else -> MapAnchor(0.5f, 0.7f)
                     }
                 val m = mode
                 val u = trip?.update
-                val density = LocalDensity.current.density
                 // A route overview fits the free area next to the route list, not the whole screen.
                 val previewAnchor =
                     if (area != null &&
@@ -225,12 +315,18 @@ class CarMapRenderer(
                             val pan = navPanCenter
                             if (pan != null) {
                                 // Panned away: north up and flat until "Centreren".
-                                MapCamera(pan, zoom = auto + navZoomOffset)
+                                MapCamera(pan, zoom = auto + navZoomOffset, vehicle = u.snapped)
                             } else {
                                 MapCamera(u.snapped, zoom = auto + navZoomOffset, bearing = u.bearing, tilt = 45.0)
                             }
                         }
-                        else -> MapCamera(browseCenter ?: position, zoom = browseZoom)
+                        // Panned away: the vehicle stays where it is on the map.
+                        else ->
+                            MapCamera(
+                                browseCenter ?: position,
+                                zoom = browseZoom,
+                                vehicle = browseCenter?.let { position },
+                            )
                     }
                 val previewRoutes = (m as? CarMapMode.Preview)?.routes.orEmpty()
                 Box(Modifier.fillMaxSize()) {
@@ -261,39 +357,125 @@ class CarMapRenderer(
                         traffic = trip?.traffic,
                         marks = if (m == CarMapMode.Navigate) trip?.marks.orEmpty() else emptyList(),
                     )
-                    if (m == CarMapMode.Navigate && u != null && area != null) SpeedCorner(area, u.state.speed)
+                    val room = stable ?: visible
+                    if (room != null) {
+                        val navigating = shown == null && m == CarMapMode.Navigate
+                        when {
+                            shown != null -> CarPanelView(shown, Modifier.inside(room))
+                            navigating && u != null -> NavigationDisplay(room, u)
+                        }
+                        MapButtons(room, navigating)
+                    }
                 }
             }
         }
     }
 
-    /** Limit and current speed in the lower left corner of the free area, in the theme's slots. */
+    /**
+     * The theme's own navigation display (instruction, lanes, warnings, speed, arrival, buttons), the same slot
+     * as on the phone in landscape, inside the part of the screen the host leaves free. Reroute advice and
+     * messages go through the host's alerts, which the driver can answer with the car's controls.
+     */
     @Composable
-    private fun SpeedCorner(
+    private fun NavigationDisplay(
         area: Rect,
-        speed: com.ritmo.core.model.SpeedInfo,
+        u: com.ritmo.core.navigation.NavigationUpdate,
     ) {
         val t = RitmoTheme.current
         val d = LocalDensity.current
-        Box(
-            Modifier
-                .fillMaxSize()
-                .padding(
-                    start = with(d) { area.left.toDp() } + 8.dp,
-                    top = with(d) { area.top.toDp() },
-                    end = with(d) { (size.first - area.right).toDp() },
-                    bottom = with(d) { (size.second - area.bottom).toDp() } + 8.dp,
-                ),
-        ) {
-            Row(
-                Modifier.align(Alignment.BottomStart),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
+        val spoken by bridge.spoken.collectAsState()
+        val s = u.state
+        // No speed cameras or police on the screen in Germany (StVO § 23 lid 1c).
+        val hazard = s.hazardAhead?.takeUnless { it.type.isEnforcement && Germany.enforcementRestricted(u.snapped) }
+        t.slots.navigationHud(
+            NavigationHudParams(
+                instruction = s.instruction,
+                hazard = hazard,
+                speed = s.speed,
+                eta = s.eta,
+                progress = s.progress,
+                lanes = s.lanes,
+                matrixBoard = s.matrixBoard,
+                sectionCheck = s.sectionCheck,
+                reroute = null,
+                toast = null,
+                spokenInstructions = spoken,
+                landscape = true,
+                actions = hudActions,
+            ),
+            Modifier.fillMaxSize().inside(area),
+        )
+    }
+
+    /**
+     * The map buttons in the theme's own button slot: the screen's buttons, then centre and zoom (as on the
+     * phone). While driving the theme's display has its own buttons; only "centre" appears, after panning.
+     */
+    @Composable
+    private fun MapButtons(
+        room: Rect,
+        navigating: Boolean,
+    ) {
+        val t = RitmoTheme.current
+        val moved = navPanCenter != null || navZoomOffset != 0.0
+        Box(Modifier.fillMaxSize().inside(room).padding(8.dp)) {
+            if (navigating) {
+                if (moved) {
+                    t.slots.actionButton(
+                        ActionButtonParams("Centreren", "locate", ::recenter, emphasis = ButtonEmphasis.Primary),
+                        Modifier.align(Alignment.TopCenter),
+                    )
+                }
+                return@Box
+            }
+            Column(
+                Modifier.align(Alignment.TopEnd),
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                speed.limitKmh?.let { t.slots.speedSign(SpeedSignParams(it, size = 44.dp), Modifier) }
-                t.slots.currentSpeed(CurrentSpeedParams(speed), Modifier)
+                val labelled = panelButtons.filter { it.label != null }
+                if (labelled.isNotEmpty()) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        labelled.forEach { b ->
+                            t.slots.actionButton(
+                                ActionButtonParams(
+                                    b.label,
+                                    b.iconKey,
+                                    b.onClick,
+                                    emphasis = if (b.primary) ButtonEmphasis.Primary else ButtonEmphasis.Secondary,
+                                ),
+                                Modifier,
+                            )
+                        }
+                    }
+                }
+                val icons =
+                    panelButtons.filter { it.label == null } +
+                        listOf(
+                            CarButton(null, "locate", "Centreren") { recenter() },
+                            CarButton(null, "zoom_in", "Inzoomen") { zoom(1.0) },
+                            CarButton(null, "zoom_out", "Uitzoomen") { zoom(-1.0) },
+                        )
+                icons.forEach { b ->
+                    t.slots.actionButton(
+                        ActionButtonParams(null, b.iconKey, b.onClick, contentDescription = b.description),
+                        Modifier,
+                    )
+                }
             }
         }
+    }
+
+    /** Keeps content inside [area] of the car screen. */
+    @Composable
+    private fun Modifier.inside(area: Rect): Modifier {
+        val d = LocalDensity.current
+        return padding(
+            start = with(d) { area.left.toDp() },
+            top = with(d) { area.top.toDp() },
+            end = with(d) { (size.first - area.right).coerceAtLeast(0).toDp() },
+            bottom = with(d) { (size.second - area.bottom).coerceAtLeast(0).toDp() },
+        )
     }
 
     /** Lifecycle and saved state for the composition in the presentation. */
