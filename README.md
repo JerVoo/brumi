@@ -15,6 +15,15 @@ speed cameras and community reports. It runs on your phone and in your car throu
 
 > **Status:** beta (0.1.0), not yet on Google Play. The app is in Dutch.
 
+## Download
+
+- **Latest build:** every merge to `main` publishes an APK as the pre-release
+  [Laatste build (main)](https://github.com/JerVoo/brumi/releases/tag/main-latest).
+- **Releases:** a version tag (`v0.2.0`) builds a signed production APK and App Bundle and publishes it under
+  [Releases](https://github.com/JerVoo/brumi/releases).
+
+Allow installing from unknown sources on your phone to install an APK.
+
 ## Screenshots
 
 <p align="center"><img src="docs/images/phone.png" alt="Home, search, route options, lane guidance, matrix signs and reporting"></p>
