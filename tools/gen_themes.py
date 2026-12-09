@@ -1,4 +1,4 @@
-# Usage: python tools/gen_themes.py prototypes/telefoon.html core-theme/src/main/assets/ritmo-themes
+# Usage: python tools/gen_themes.py prototypes/telefoon.html core-theme/src/main/assets/brumi-themes
 """Builds theme packages (themes/*.json, variants/*.json) from the theme data in prototypes/telefoon.html."""
 import colorsys
 import json

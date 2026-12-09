@@ -1,4 +1,4 @@
-# Ritmo-server
+# Brumi-server
 
 Backend voor meldingen (fase 8) en live verkeer (fase 7). Kotlin + Ktor, PostgreSQL met PostGIS.
 
@@ -26,7 +26,7 @@ bewaard, bij de melding zelf; een dag na het verlopen worden melding, stemmen en
 
 ```
 ../gradlew -p . test            # tests (PostGIS-tests via Docker, anders overgeslagen)
-../gradlew -p . installDist     # build/install/ritmo-server
+../gradlew -p . installDist     # build/install/brumi-server
 docker compose up --build       # met database; zet eerst een .env (zie docker-compose.yml)
 ```
 
@@ -35,7 +35,7 @@ Instellingen via omgevingsvariabelen, nooit in git: `DATABASE_URL`, `DATABASE_US
 `ROUTING_URL`, `SEARCH_URL`. Zonder `DATABASE_URL` blijven meldingen alleen in het geheugen.
 
 De debug-app praat met `http://10.0.2.2:8080` (de computer achter de emulator); een release-build alleen met
-`RITMO_SERVER_URL` uit `local.properties` of de omgeving. Zonder server staan melden en live verkeer uit.
+`BRUMI_SERVER_URL` uit `local.properties` of de omgeving. Zonder server staan melden en live verkeer uit.
 
 ## Bronnen
 

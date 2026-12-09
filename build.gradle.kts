@@ -16,7 +16,7 @@ tasks.register("checkThemeUsage") {
             Regex("""\b(RoundedCornerShape|CutCornerShape|CircleShape|RectangleShape)\b""") to "shape",
             Regex("""\bFontFamily\.""") to "font family",
             Regex("""\bIcons\.(Default|Filled|Outlined|Rounded|Sharp|TwoTone)\b""") to "material icon",
-            Regex("""\bMaterialTheme\.colorScheme\b""") to "Material colour (use RitmoTheme tokens)",
+            Regex("""\bMaterialTheme\.colorScheme\b""") to "Material colour (use BrumiTheme tokens)",
         )
         val problems = mutableListOf<String>()
         screenDirs.forEach { dir ->

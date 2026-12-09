@@ -1,7 +1,7 @@
 plugins {
-    id("ritmo.android.library")
+    id("brumi.android.library")
 }
 
 android {
-    namespace = "com.ritmo.data.reports"
+    namespace = "app.brumi.data.reports"
 }

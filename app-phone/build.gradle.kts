@@ -1,11 +1,11 @@
 import java.util.Properties
 
 plugins {
-    id("ritmo.android.application")
-    id("ritmo.android.compose")
-    id("ritmo.hilt")
-    id("ritmo.screenshot")
-    id("ritmo.serialization")
+    id("brumi.android.application")
+    id("brumi.android.compose")
+    id("brumi.hilt")
+    id("brumi.screenshot")
+    id("brumi.serialization")
 }
 
 // Release signing for sideloading. Values come from local.properties or environment variables, never from git.
@@ -21,40 +21,40 @@ val localProps =
 fun secret(name: String): String? = System.getenv(name) ?: localProps.getProperty(name)
 
 android {
-    namespace = "com.ritmo"
+    namespace = "app.brumi"
 
     defaultConfig {
-        applicationId = "com.ritmo"
+        applicationId = "app.brumi"
         // CI sets these: the commit count as version code (always rising), the tag as version name.
-        versionCode = System.getenv("RITMO_VERSION_CODE")?.toIntOrNull() ?: 1
-        versionName = System.getenv("RITMO_VERSION_NAME") ?: "0.1.0"
+        versionCode = System.getenv("BRUMI_VERSION_CODE")?.toIntOrNull() ?: 1
+        versionName = System.getenv("BRUMI_VERSION_NAME") ?: "0.1.0"
         // Map, search and routing servers. Defaults are public services until our own servers run (phase 2).
         buildConfigField(
             "String",
             "TILES_URL",
-            "\"${secret("RITMO_TILES_URL") ?: "https://tiles.openfreemap.org/planet"}\"",
+            "\"${secret("BRUMI_TILES_URL") ?: "https://tiles.openfreemap.org/planet"}\"",
         )
         buildConfigField(
             "String",
             "GLYPHS_URL",
-            "\"${secret("RITMO_GLYPHS_URL") ?: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf"}\"",
+            "\"${secret("BRUMI_GLYPHS_URL") ?: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf"}\"",
         )
-        buildConfigField("String", "PHOTON_URL", "\"${secret("RITMO_PHOTON_URL") ?: "https://photon.komoot.io"}\"")
+        buildConfigField("String", "PHOTON_URL", "\"${secret("BRUMI_PHOTON_URL") ?: "https://photon.komoot.io"}\"")
         buildConfigField(
             "String",
             "VALHALLA_URL",
-            "\"${secret("RITMO_VALHALLA_URL") ?: "https://valhalla1.openstreetmap.de"}\"",
+            "\"${secret("BRUMI_VALHALLA_URL") ?: "https://valhalla1.openstreetmap.de"}\"",
         )
     }
 
     signingConfigs {
-        val storePath = secret("RITMO_KEYSTORE_PATH")
+        val storePath = secret("BRUMI_KEYSTORE_PATH")
         if (storePath != null) {
             create("release") {
                 storeFile = file(storePath)
-                storePassword = secret("RITMO_KEYSTORE_PASSWORD")
-                keyAlias = secret("RITMO_KEY_ALIAS")
-                keyPassword = secret("RITMO_KEY_PASSWORD")
+                storePassword = secret("BRUMI_KEYSTORE_PASSWORD")
+                keyAlias = secret("BRUMI_KEY_ALIAS")
+                keyPassword = secret("BRUMI_KEY_PASSWORD")
             }
         }
     }
@@ -63,8 +63,8 @@ android {
         debug {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
-            // The Ritmo server (reports, traffic). In the emulator 10.0.2.2 is the computer running `server/`.
-            buildConfigField("String", "RITMO_URL", "\"${secret("RITMO_SERVER_URL") ?: "http://10.0.2.2:8080"}\"")
+            // The Brumi server (reports, traffic). In the emulator 10.0.2.2 is the computer running `server/`.
+            buildConfigField("String", "BRUMI_URL", "\"${secret("BRUMI_SERVER_URL") ?: "http://10.0.2.2:8080"}\"")
         }
         release {
             isMinifyEnabled = true
@@ -72,7 +72,7 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("release")
             // Empty until our own server runs: reports and live traffic are then switched off.
-            buildConfigField("String", "RITMO_URL", "\"${secret("RITMO_SERVER_URL") ?: ""}\"")
+            buildConfigField("String", "BRUMI_URL", "\"${secret("BRUMI_SERVER_URL") ?: ""}\"")
         }
     }
 
