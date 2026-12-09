@@ -66,7 +66,7 @@ class RitmoReports(
     override val available: Boolean = base.isNotEmpty()
 
     private fun check() {
-        if (!available) throw ServiceException("Geen Ritmo-server ingesteld")
+        if (!available) throw ServiceException("Geen Brumi-server ingesteld")
     }
 
     private suspend fun device() = mapOf(RitmoServer.DEVICE_HEADER to settings.deviceId())
@@ -130,12 +130,12 @@ class RitmoTraffic(
     override val available: Boolean = base.isNotEmpty()
 
     override suspend fun along(route: Route): TrafficAlong {
-        if (!available) throw ServiceException("Geen Ritmo-server ingesteld")
+        if (!available) throw ServiceException("Geen Brumi-server ingesteld")
         return RitmoServer.parseTraffic(http.post("$base/v1/traffic/along", RitmoServer.polylineBody(route)))
     }
 
     override suspend fun area(west: Double, south: Double, east: Double, north: Double): String {
-        if (!available) throw ServiceException("Geen Ritmo-server ingesteld")
+        if (!available) throw ServiceException("Geen Brumi-server ingesteld")
         val box = listOf(west, south, east, north).joinToString(",") { "%.5f".format(Locale.ROOT, it) }
         return http.get("$base/v1/traffic/area?bbox=$box").toString()
     }

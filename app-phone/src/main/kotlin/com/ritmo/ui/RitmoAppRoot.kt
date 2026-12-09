@@ -158,6 +158,7 @@ fun RitmoAppRoot(themes: ThemeRegistry, appViewModel: AppViewModel = hiltViewMod
                     onOpenMenu = { nav.navigate(MenuDest(navigating = true)) },
                     onStop = { nav.popBackStack(HomeDest, inclusive = false) },
                     onArrived = { nav.navigate(ArrivalDest) { popUpTo(HomeDest) } },
+                    onAddStop = { nav.navigate(SearchDest(stop = true)) },
                 )
             }
             composable<ArrivalDest> {
@@ -188,7 +189,10 @@ fun RitmoAppRoot(themes: ThemeRegistry, appViewModel: AppViewModel = hiltViewMod
                     navigating = entry.toRoute<MenuDest>().navigating,
                     appViewModel = appViewModel,
                     onClose = { nav.popBackStack() },
-                    onStopNavigation = { nav.popBackStack(HomeDest, inclusive = false) },
+                    onStopNavigation = {
+                        appViewModel.stopTrip()
+                        nav.popBackStack(HomeDest, inclusive = false)
+                    },
                     onEditSaved = { nav.navigate(SearchDest(saveAs = it.name)) },
                     onAddStop = { nav.navigate(SearchDest(stop = true)) },
                     showDeveloper = BuildConfig.DEBUG,

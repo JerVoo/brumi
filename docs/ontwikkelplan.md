@@ -133,7 +133,7 @@ Doel: alles staat klaar om te bouwen, zonder dat er later op accounts of toestem
 - [ ] Kiezen tussen persoonlijk en organisatieaccount voor Play Console en dat account registreren en verifiëren.
 - [x] App-naam en package name vastleggen (bijv. `nl.<naam>.navigatie`); package name kan na publicatie niet meer wijzigen.
 - [x] Repository aanmaken met branch-strategie (main + feature branches, pull requests met review).
-- [ ] CI opzetten: build, lint (ktlint/detekt), unit tests en screenshottests bij elke pull request; ondertekende release-build bij een tag.
+- [x] CI opzetten: build, lint (ktlint/detekt), unit tests en screenshottests bij elke pull request; ondertekende release-build bij een tag.
 - [ ] Upload-sleutel en Play App Signing instellen; sleutels in een kluis (bijv. 1Password of GitHub Secrets), nooit in de repository.
 - [ ] Projectbord met de fasen uit dit document als epics.
 - [ ] Server huren in de EU, domein registreren, DNS en TLS (Let's Encrypt) instellen.
@@ -174,9 +174,9 @@ Doel: het startscherm uit het prototype werkt: een vrij te bedienen kaart in het
 
 **Taken**
 
-- [ ] MapLibre Native integreren in `:core-map` met één `MapController` die zowel een Compose-weergave (telefoon) als een `Surface` (Android Auto, fase 9) kan bedienen.
+- [x] MapLibre Native integreren in `:core-map` met één `MapController` die zowel een Compose-weergave (telefoon) als een `Surface` (Android Auto, fase 9) kan bedienen.
 - [x] Kaartstijl per thema maken (dag en nacht) op basis van het OpenMapTiles-schema: snelweg, hoofdweg en overige wegen duidelijk onderscheiden, zoals op het canvas.
-- [ ] Tegelbron instelbaar maken (eerst OpenFreeMap, later eigen PMTiles) zonder appwijziging, via een configuratie-endpoint.
+- [x] Tegelbron instelbaar maken (eerst OpenFreeMap, later eigen PMTiles) zonder appwijziging, via een configuratie-endpoint.
 - [x] Eigen locatie tonen met het themavoertuig uit het slot `Vehicle`, inclusief richting (bearing).
 - [x] Gebaren: slepen, knijpen, draaien, kantelen; knoppen voor in- en uitzoomen en terug naar eigen locatie.
 - [x] Startscherm opbouwen: zoekbalk, snelkeuzes (Thuis, Werk, Tanken, Laden, Parkeren), recente bestemmingen, knoppen rechts (menu, verkeer aan/uit, zoom, locatie).
@@ -197,7 +197,7 @@ Doel: een bestemming vinden gaat snel, met typen op de telefoon en met spraak in
 
 - [ ] Photon op de server installeren met een index voor Nederland, België, Luxemburg en Duitsland (meertalig: Nederlands, Frans, Duits), met dagelijkse of wekelijkse update uit OSM.
 - [x] Zoekscherm “Waarheen?”: zoeken terwijl je typt, resultaten gesorteerd op afstand tot de eigen locatie, afstand per resultaat.
-- [ ] Categorieën: tanken, laden, parkeren (P+R), met resultaten langs de route zodra er genavigeerd wordt (nodig voor tussenstops in fase 5).
+- [x] Categorieën: tanken, laden, parkeren (P+R), met resultaten langs de route zodra er genavigeerd wordt (nodig voor tussenstops in fase 5).
 - [x] Thuis en Werk instellen en wijzigen.
 - [x] Geschiedenis lokaal opslaan in Room (bestemming, tijdstip, afstand), tonen op het startscherm (laatste twee) en als volledige lijst met “wissen”.
 - [x] Spraakinvoer via de Android-spraakherkenning, met dezelfde zoeklogica.
@@ -215,7 +215,7 @@ Doel: van bestemming naar gekozen route, met een vergelijking van de opties zoal
 **Taken**
 
 - [ ] Valhalla op de server installeren met OSM-extracten van Nederland, België, Luxemburg en Duitsland (Geofabrik), automatische herbouw van de routegraaf minstens wekelijks.
-- [ ] Routes opvragen met alternatieven (minimaal 3): snelste, zonder snelweg, zuinigste. Per route: reistijd, afstand, aantal flitsers en werkvakken op de route (vult zich in fase 7 en 8).
+- [x] Routes opvragen met alternatieven (minimaal 3): snelste, zonder snelweg, zuinigste. Per route: reistijd, afstand, aantal flitsers en werkvakken op de route (vult zich in fase 7 en 8).
 - [x] Routekeuzescherm: kaart met alle routes in themakleuren, lijst met de opties, knop “Start navigatie”.
 - [x] Routevoorkeuren in instellingen: tol vermijden, snelweg vermijden, veerboten vermijden.
 - [x] Route-overzicht tijdens navigatie (tik op de reistijd): hele route op de kaart, resterende tijd en afstand, aankomsttijd.
@@ -241,10 +241,10 @@ Doel: de kern van de app. Turn-by-turn navigatie met de schermindeling uit het t
 
 - [x] Kaart volgt de auto in rijrichting, met een ruim overzicht op de snelweg en automatisch inzoomen op de rijstroken alleen vlak voor een afslag.
 - [x] Kaart en eigen voertuig schuiven omhoog als onderaan een groter blok verschijnt (grote instructie, rijstroken, omleidingsadvies), zodat de auto altijd zichtbaar blijft.
-- [ ] Ingeklapte instructie linksonder naast snelheid; grote instructie boven de reistijd als er een actie nodig is (afslag, afrit). Tikken op de compacte instructie klapt hem uit.
+- [x] Ingeklapte instructie linksonder naast snelheid; grote instructie boven de reistijd als er een actie nodig is (afslag, afrit). Tikken op de compacte instructie klapt hem uit.
 - [x] Rijstrookbegeleiding uit de `turn:lanes`-gegevens van Valhalla: alleen tonen als er een actie nodig is. Telefoon: naast de snelheid. Auto (fase 9): eigen blok onderin het midden.
 - [x] Reistijdkaart: resterende minuten, afstand, aankomsttijd; tik opent het route-overzicht.
-- [ ] Knoppen rechts: Melden, Tussenstop, Geluid, Menu. Stoppen zit in het menu.
+- [x] Knoppen rechts: Melden, Tussenstop, Geluid, Menu. Stoppen zit in het menu.
 - [x] Korte meldingen (toasts) klein en onderin, zoals “Route naar Werk gestart”.
 - [x] Aankomstscherm: adres, aankomsttijd, afstand, rijtijd, aantal meldingen onderweg, parkeersuggestie in de buurt, beoordeling met sterren, knoppen Klaar en Waarheen nu? Beeld bovenaan volgens het besluit over straatbeelden (zie juridisch).
 - [x] Navigatie stoppen en hervatten.
@@ -270,7 +270,7 @@ Doel: de bestuurder ziet altijd de geldende limiet en de eigen snelheid, en ziet
 - [x] Limieten meesturen met de route (per segment), zodat de app ook zonder netwerk de limiet onderweg kent.
 - [x] Huidige snelheid uit GPS tonen (`CurrentSpeed`-slot), rood of themawaarschuwing bij meer dan 2 km/u boven de limiet; optioneel geluidssignaal.
 - [x] Komende limietwijziging als klein bord op de kaart, op de plek waar de wijziging ingaat, zonder tekst erbij.
-- [ ] Tijdsafhankelijke limieten correct toepassen op basis van de huidige tijd.
+- [x] Tijdsafhankelijke limieten correct toepassen op basis van de huidige tijd.
 - [x] Instelling: snelheidsmarge en waarschuwingsgeluid aan/uit.
 
 **Oplevering:** limiet en snelheid in beeld tijdens navigatie en tijdens vrij rijden.
@@ -354,18 +354,18 @@ Doel: dezelfde rit en functies op het autoscherm, volgens het Android Auto-proto
 
 **Taken**
 
-- [ ] `CarAppService` met categorie `androidx.car.app.category.NAVIGATION` en de permissie `androidx.car.app.NAVIGATION_TEMPLATES` in het manifest ([bron](https://developer.android.com/training/cars/apps/navigation?hl=en)).
-- [ ] Kaart tekenen op het `Surface` via de `MapController` uit fase 2, met dezelfde themastijl; dag- of nachtkaart volgen als de auto daarom vraagt.
-- [ ] Startscherm: `MapWithContentTemplate` (of `PlaceListNavigationTemplate`) met snelkeuzes en recente bestemmingen; kaart verschuiven en zoomen via de kaartknoppen van het systeem.
-- [ ] Zoeken met spraak (`SearchTemplate` met spraakinvoer); toetsenbord alleen als de auto stilstaat.
-- [ ] Routekeuze: `RoutePreviewNavigationTemplate` met de alternatieven uit fase 4.
-- [ ] Navigatie: `NavigationTemplate` met routingkaart (manoeuvre, afstand, rijstrookpijlen), reistijdschatting en actiestrook (Melden, Tussenstop, Geluid, Menu). Trip-informatie doorgeven aan `NavigationManager` zodat instructies ook in het instrumentenpaneel en als melding buiten de app verschijnen.
-- [ ] Op het kaartoppervlak, in de themastijl: eigen voertuig, route, verkeer, meldingstooltips, snelheidsborden, matrixborden op de portaal, en waar toegestaan de huidige snelheid en limiet.
-- [ ] Meldingen: een `GridTemplate` met de tien meldtypes als grote tegels; na een tik terug naar navigatie met een korte bevestiging.
-- [ ] Waarschuwingen en omleidingsadvies via navigatie-alerts (`Alert`) met de knoppen Blijven en Kies route en een time-out.
-- [ ] Aankomst: melding van aankomst en een korte samenvatting; beoordelen alleen op de telefoon.
-- [ ] Telefoon en auto delen één navigatiesessie: starten op de telefoon en daarna de auto aansluiten (of andersom) laat de rit doorlopen.
-- [ ] Navigatie-intents afhandelen (adres of coördinaten vanuit andere apps of de Google Assistent).
+- [x] `CarAppService` met categorie `androidx.car.app.category.NAVIGATION` en de permissie `androidx.car.app.NAVIGATION_TEMPLATES` in het manifest ([bron](https://developer.android.com/training/cars/apps/navigation?hl=en)).
+- [x] Kaart tekenen op het `Surface` via de `MapController` uit fase 2, met dezelfde themastijl; dag- of nachtkaart volgen als de auto daarom vraagt.
+- [x] Startscherm: `MapWithContentTemplate` (of `PlaceListNavigationTemplate`) met snelkeuzes en recente bestemmingen; kaart verschuiven en zoomen via de kaartknoppen van het systeem.
+- [x] Zoeken met spraak (`SearchTemplate` met spraakinvoer); toetsenbord alleen als de auto stilstaat.
+- [x] Routekeuze: `RoutePreviewNavigationTemplate` met de alternatieven uit fase 4.
+- [x] Navigatie: `NavigationTemplate` met routingkaart (manoeuvre, afstand, rijstrookpijlen), reistijdschatting en actiestrook (Melden, Tussenstop, Geluid, Menu). Trip-informatie doorgeven aan `NavigationManager` zodat instructies ook in het instrumentenpaneel en als melding buiten de app verschijnen.
+- [x] Op het kaartoppervlak, in de themastijl: eigen voertuig, route, verkeer, meldingstooltips, snelheidsborden, matrixborden op de portaal, en waar toegestaan de huidige snelheid en limiet.
+- [x] Meldingen: een `GridTemplate` met de tien meldtypes als grote tegels; na een tik terug naar navigatie met een korte bevestiging.
+- [x] Waarschuwingen en omleidingsadvies via navigatie-alerts (`Alert`) met de knoppen Blijven en Kies route en een time-out.
+- [x] Aankomst: melding van aankomst en een korte samenvatting; beoordelen alleen op de telefoon.
+- [x] Telefoon en auto delen één navigatiesessie: starten op de telefoon en daarna de auto aansluiten (of andersom) laat de rit doorlopen.
+- [x] Navigatie-intents afhandelen (adres of coördinaten vanuit andere apps of de Google Assistent).
 - [ ] Testen met de Desktop Head Unit en in minstens twee echte auto's met verschillende schermformaten.
 
 **Oplevering:** volledige rit op Android Auto van spraakopdracht tot aankomst.
@@ -550,3 +550,25 @@ Uitgaande van één ervaren Android-ontwikkelaar voltijds plus een backend-ontwi
 - Verkeerslaag ook op het startscherm zolang de verkeersknop aan staat (gebied rond de eigen positie, elke minuut ververst). Omleidingsadvies verdwijnt na 20 seconden zonder antwoord; de bestuurder blijft dan op de route.
 - Kaartmarkeringen op de echte kaart: meldingen, NDW-situaties en matrixportalen (verkleind `matrixBoard`-slot, voet op de weg) op hun eigen plek, tot 3 km vooruit; de dichtstbijzijnde krijgt een tooltip met lijntje naar het punt (nieuw slot `reportTooltip`). Flitsers en politie in Duitsland worden ook hier niet getoond. Screenshot `kaart-markeringen`; op de emulator gecontroleerd met een NDW-melding op de A10.
 - Komende limietwijziging (binnen 1 km) als klein bord van 30 dp op de kaart, op de plek waar de nieuwe limiet ingaat, met het `speedSign`-slot van het thema en zonder tekst.
+- Fase 9 · Android Auto gebouwd in `:app-car` (navigatiecategorie, `CarAppService` met host-validatie: debug alle hosts, release de lijst van Google):
+  - Eén gedeelde rit: de navigatielogica zit nu in `NavigationSession` (app-breed) in plaats van in de ViewModel van de telefoon. Telefoon en auto haken aan; stoppen op een van beide stopt overal, en een rit die op de telefoon loopt opent direct op het autoscherm.
+  - Kaart op het `Surface` via een virtueel scherm met dezelfde `ThemedMap`, voertuig, route, verkeer, meldingen met tooltip, matrixportalen en snelheid/limiet uit de themaslots; dag of nacht volgt de auto (`isDarkMode`). Afwijking: geen aparte `MapController` uit fase 2; het virtuele scherm hergebruikt de bestaande Compose-kaart volledig.
+  - Templates: startscherm (`PlaceListNavigationTemplate`: Thuis, Werk, recent met afstand), zoeken met spraak (`SearchTemplate`, toetsenbord niet standaard), routekeuze (`RoutePreviewNavigationTemplate`, alternatieven op de kaart), navigatie (`NavigationTemplate` met manoeuvre-icoon uit het thema, afstand, rijstrookpijlen als afbeelding, aankomsttijd, Melden/Geluid/Stop), melden (`GridTemplate` met de themategels, in Duitsland zonder flitser/politie), vragen en omleidingsadvies als navigatie-alert (Blijven / Kies route, time-out 20 s), aankomstbericht. Stappen en aankomsttijd gaan via `NavigationManager` naar het instrumentenpaneel.
+  - Navigatie-intents met coördinaten (`geo:lat,lon`) openen de routekeuze; alleen een zoekterm (`geo:0,0?q=`) nog niet.
+  - Getest met de Car App testing library (Robolectric, 6 tests: startscherm, navigatie, rijstroken, meldraster Duitsland, zoeken, stoppen elders). **Nog niet getest in de Desktop Head Unit**: de DHU staat klaar in de SDK, maar Android Auto op de emulator is een stub; daarvoor moet op de emulator met een Google-account de echte Android Auto uit de Play Store komen (of een echte telefoon). Echte auto's volgen na de interne test.
+- Tegelbron, lettertypen, routering en zoeken instelbaar via `/v1/config` van de Ritmo-server: de app haalt de adressen op de achtergrond op en gebruikt ze vanaf de volgende start (alleen https; zonder server blijven de ingebouwde adressen). De server geeft nu `tilesUrl` en `glyphsUrl` in plaats van een stijl-URL, omdat de app de kaartstijl per thema zelf bouwt (`TILES_URL`, `GLYPHS_URL`).
+- Routekeuze toont per alternatief het aantal flitsers (niet waar ze niet getoond mogen worden) en werkvakken, zodra de Ritmo-server antwoordt. Afwijking: de alternatieven zijn snelste, kortste en zonder snelweg; "zuinigste" kan Valhalla niet zonder eigen kostenmodel.
+- Knop Tussenstop (pin met plus) in de kaartknoppen rechts tijdens navigatie; opent zoeken in tussenstopmodus. Thema's met eigen knoppen (stijlslots) houden de tussenstop in het menu. Afwijking: de Stop-knop blijft ook op de reistijdkaart staan, zoals in de ontwerpen.
+- Tijdsafhankelijke limieten: Valhalla kent alleen de gewone `maxspeed` (getest: A15 geeft altijd 100, ook na 19:00). De server haalt dagelijks alle wegen met `maxspeed:conditional` in NL, BE, LU en DE uit OSM (Overpass), leest dagen en tijden (bijv. `130 @ (19:00-06:00)`, `30 @ (Mo-Fr 07:00-09:00,16:00-18:00)`, `none @ (Sa,Su)`; nat weer, gewicht, feestdagen en maanden worden overgeslagen) en geeft één tabel voor iedereen via `/v1/limits/conditional`. De app vraagt Valhalla om de OSM-weg-id's langs de route en past de regel toe die nu geldt; om 19:00 springt het bord onderweg vanzelf om. Er gaat geen route naar de server. Richtingsgebonden varianten (`maxspeed:forward:conditional`) nog niet.
+- Ingeklapte instructie: zolang de volgende actie ver weg is (snelweg meer dan 2 km, elders meer dan 500 m) staat de instructie klein linksonder naast de snelheid (nieuw slot `compactInstruction`); tikken klapt hem uit, nog eens tikken weer in, en dichtbij een afslag of afrit is hij altijd groot. Wanneer hij inklapt bepaalt de app, niet het thema. Afwijking van het prototype: de grote instructie blijft bovenaan staan zoals in de ontwerpen (`ontwerpen/`), niet boven de reistijd; liggend blijft hij altijd groot in het zijpaneel.
+- Afgevinkt na controle: categorieën tanken, laden en parkeren werkten al (ook langs de route bij een tussenstop, in rijvolgorde; P+R valt onder parkeren). MapLibre-integratie afgevinkt met de eerder genoemde afwijking: geen aparte `MapController`, telefoon en auto delen dezelfde Compose-kaart (`ThemedMap`); de auto tekent die via een virtueel scherm op zijn `Surface`.
+- Server comprimeert antwoorden (gzip vanaf 1 kB). Lokale test van de limietentabel: 33.358 wegen met tijdsafhankelijke limiet in 408 groepen, 357 kB ongecomprimeerd; de app haalt hem hooguit twee keer per dag op.
+- CI compleet: naast de controles bij elke pull request bouwt `.github/workflows/release.yml` bij een tag `v*` een ondertekende App Bundle en APK (met mapping-bestand) als artefact. De upload-sleutel komt uit GitHub Secrets (`RITMO_KEYSTORE_BASE64`, `RITMO_KEYSTORE_PASSWORD`, `RITMO_KEY_ALIAS`, `RITMO_KEY_PASSWORD`, optioneel `RITMO_SERVER_URL`) en wordt na de build gewist. Die secrets moet de opdrachtgever nog aanmaken (taak "Upload-sleutel"); zonder sleutel stopt de job met een duidelijke melding.
+
+**2026-12-09** — Android Auto volledig in thema (getest in de Desktop Head Unit 2.1 met een echte telefoon):
+- Navigatie: de instructie, rijstroken, waarschuwingen, snelheid, reistijd en knoppen tekent het thema zelf op de kaart (het `navigationHud`-slot, liggend), in het vaste deel van het scherm dat de host vrijlaat. Tikken op de kaart (car API 5+) gaan naar de knop van het thema die daar staat. Het instrumentenpaneel en de melding krijgen de stap nog wel via `NavigationManager`.
+- Recente bestemmingen, zoeken (categorieën in de buurt of langs de route, zoekresultaten), routekeuze, menu, thema kiezen (met pagina's), tussenstop en melden (met de `reportTile`-tegels van het thema) zijn panelen van het thema op de kaart. Zoom-, centreer-, zoek-, menu- en simuleerknoppen komen uit het `actionButton`-slot.
+- Wat de host blijft tekenen, omdat Android Auto dat eist: één eigen knop (alleen kort zichtbaar na aanraken; zoeken, terug of menu), de pan-knop (nodig om te slepen en te knijpen) en het toetsenbord om een adres te typen of in te spreken. Hosts onder car API 5 geven geen tikken door; daar verschijnen automatisch de standaardlijsten. Met alleen een draaiknop zijn de panelen van het thema niet te bedienen.
+- De auto blijft bij slepen op zijn plek op de kaart staan in plaats van midden in beeld.
+
+**2026-12-09** — Huisstijl Brumi in de klassieke thema's: licht kreeg violet `#5B3DF5` als accent en route, inkt `#17142B` voor tekst en papier `#F7F6FB` als achtergrond; het voertuig is violet met een limoen pijl (`#C6F432`), zoals in het logo. Donker en licht-'s nachts gebruiken de donkere tinten van het icoon (`#1E1B2E`) met een lichtere violet route en een limoen voertuig. Nachtmodus volgt het nachticoon (`#120E0C`, `#E0663A`, `#C9A27A`). Alle contrasttests slagen; schermafbeeldingen opnieuw vastgelegd.

@@ -58,12 +58,12 @@ fun OnboardingScreen(onAllow: () -> Unit, onLater: () -> Unit) {
                     .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            SectionTitle("Welkom bij Ritmo")
+            SectionTitle("Welkom bij Brumi")
             Explanation(
                 iconKey = "locate",
                 title = "Je locatie, alleen tijdens gebruik",
                 text =
-                    "Ritmo gebruikt je precieze locatie om je op de kaart te tonen en je de weg te wijzen. " +
+                    "Brumi gebruikt je precieze locatie om je op de kaart te tonen en je de weg te wijzen. " +
                         "Je ritten blijven op je telefoon en worden niet op onze server bewaard.",
             )
             Explanation(

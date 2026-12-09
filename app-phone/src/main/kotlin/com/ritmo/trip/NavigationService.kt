@@ -79,7 +79,7 @@ class NavigationService : Service() {
         startId: Int,
     ): Int {
         createChannel()
-        val first = trip.notice.value ?: TripNotice("Ritmo", "Navigatie actief")
+        val first = trip.notice.value ?: TripNotice("Brumi", "Navigatie actief")
         try {
             ServiceCompat.startForeground(
                 this,

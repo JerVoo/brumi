@@ -37,7 +37,7 @@ class RoutesTest {
     fun `config and health`() =
         test {
             assertEquals("ok", client.get("/health").bodyAsText())
-            assertTrue(client.get("/v1/config").bodyAsText().contains("tileStyleUrl"))
+            assertTrue(client.get("/v1/config").bodyAsText().contains("tilesUrl"))
         }
 
     @Test

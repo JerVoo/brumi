@@ -1,6 +1,7 @@
 package com.ritmo.server.reports
 
 import com.ritmo.server.LatLon
+import com.ritmo.server.Overpass
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -14,11 +15,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import org.slf4j.LoggerFactory
-import java.net.URI
-import java.net.URLEncoder
-import java.net.http.HttpClient
-import java.net.http.HttpRequest
-import java.net.http.HttpResponse
 import java.time.Duration
 
 /**
@@ -29,8 +25,8 @@ import java.time.Duration
 object OsmCameras {
     const val SOURCE = "osm"
 
-    private const val AREA =
-        """(area["ISO3166-1"="NL"][admin_level=2];area["ISO3166-1"="BE"][admin_level=2];area["ISO3166-1"="LU"][admin_level=2];)->.a;"""
+    /** Not in Germany: StVO § 23 (1c). */
+    private const val AREA = Overpass.BENELUX
 
     const val CAMERA_QUERY = """[out:json][timeout:180];$AREA node["highway"="speed_camera"](area.a);out;"""
 
@@ -131,32 +127,9 @@ class OsmCameraImporter(
     private val overpassUrl: String = "https://overpass-api.de/api/interpreter",
 ) {
     private val log = LoggerFactory.getLogger(OsmCameraImporter::class.java)
-    private val http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(20)).build()
+    private val overpass = Overpass(overpassUrl)
 
-    private fun query(q: String): String {
-        val request =
-            HttpRequest
-                .newBuilder(URI(overpassUrl))
-                .header("User-Agent", "Ritmo/0.1 (navigation server)")
-                .header("Content-Type", "application/x-www-form-urlencoded")
-                .timeout(Duration.ofMinutes(4))
-                .POST(HttpRequest.BodyPublishers.ofString("data=" + URLEncoder.encode(q, Charsets.UTF_8)))
-                .build()
-        // Overpass is often busy; it asks clients to back off exponentially.
-        var wait = 15_000L
-        repeat(RETRIES) { attempt ->
-            val response = http.send(request, HttpResponse.BodyHandlers.ofString())
-            when {
-                response.statusCode() == 200 -> return response.body()
-                response.statusCode() in BUSY && attempt < RETRIES - 1 -> {
-                    Thread.sleep(wait)
-                    wait *= 2
-                }
-                else -> throw IllegalStateException("Overpass: ${response.statusCode()}")
-            }
-        }
-        throw IllegalStateException("Overpass: no answer")
-    }
+    private fun query(q: String): String = overpass.query(q)
 
     fun refresh() {
         val cameras = OsmCameras.parseCameras(query(OsmCameras.CAMERA_QUERY))
@@ -168,11 +141,6 @@ class OsmCameraImporter(
         val fixed = OsmCameras.tidy(cameras, sections)
         store.replaceCameras(OsmCameras.SOURCE, fixed + sections)
         log.info("OSM: {} fixed cameras ({} nodes), {} average speed sections", fixed.size, cameras.size, sections.size)
-    }
-
-    private companion object {
-        const val RETRIES = 4
-        val BUSY = setOf(429, 502, 503, 504)
     }
 
     /** Once a day; after a failure again after half an hour. */

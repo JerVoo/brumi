@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.luminance
 import com.ritmo.core.model.LaneDirection
 import com.ritmo.core.model.Maneuver
 import com.ritmo.core.model.ReportType
+import com.ritmo.core.theme.icons.Glyph
 import com.ritmo.core.theme.packages.ThemeFileSource
 import com.ritmo.core.theme.packages.ThemePackageException
 import com.ritmo.core.theme.packages.ThemePackageLoader
@@ -87,6 +88,17 @@ class ThemePackageTest {
             )
         val keys = Maneuver.entries.map { it.iconKey } + LaneDirection.entries.map { it.iconKey } + uiKeys
         themes.forEach { theme -> keys.forEach { assertTrue("${theme.id}: no icon '$it'", theme.icons.has(it)) } }
+    }
+
+    @Test
+    fun `pixel themes draw every icon in pixels, never a smooth fallback`() {
+        val classic = themes.single { it.id == "klassiek-licht" }.icons
+        val keys = classic.keys
+        themes.filter { "pixel" in it.icons.setIds }.forEach { theme ->
+            keys.forEach { key ->
+                assertTrue("${theme.id}: '$key' is not a pixel icon", theme.icons[key] is Glyph.Pixels)
+            }
+        }
     }
 
     @Test
