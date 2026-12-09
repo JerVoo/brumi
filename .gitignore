@@ -39,3 +39,4 @@ deploy/valhalla/
 deploy/photon/*
 !deploy/photon/Dockerfile
 !deploy/photon/entrypoint.sh
+dist/
