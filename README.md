@@ -13,14 +13,13 @@ Brumi looks the way you like. You can pick a quiet map, a pixel-art adventure, a
 Under the theme it is a complete navigation app: live traffic, lane guidance, speed limits, matrix signs,
 speed cameras and community reports. It runs on your phone and in your car through Android Auto.
 
-> **Status:** beta (0.1.0), not yet on Google Play. The app is in Dutch.
+> **Status:** beta, not yet on Google Play. The app is in Dutch.
 
 ## Download
 
-- **Latest build:** every merge to `main` publishes an APK as the pre-release
-  [Laatste build (main)](https://github.com/JerVoo/brumi/releases/tag/main-latest).
-- **Releases:** a version tag (`v0.2.0`) builds a signed production APK and App Bundle and publishes it under
-  [Releases](https://github.com/JerVoo/brumi/releases).
+- **Releases:** every merge to `main` that passes the checks gets the next version tag (`v0.1.5`, `v0.1.6`, …)
+  and a signed APK under [Releases](https://github.com/JerVoo/brumi/releases). Label a pull request
+  `release:minor` or `release:major` to raise that part of the version instead of the patch number.
 
 Allow installing from unknown sources on your phone to install an APK.
 
