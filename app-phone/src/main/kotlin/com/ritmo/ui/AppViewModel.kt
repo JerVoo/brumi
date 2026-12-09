@@ -176,7 +176,7 @@ class AppViewModel
                         return@launch
                     }
                 if (place == null) {
-                    onFailed("Dit adres kon Ritmo niet vinden")
+                    onFailed("Dit adres kon Brumi niet vinden")
                 } else {
                     planTo(place)
                     onReady()
