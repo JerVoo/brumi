@@ -1,0 +1,33 @@
+{
+  "id": "art-deco",
+  "name": "Art deco",
+  "group": "Kunst en stijl",
+  "day": "art-deco-dag",
+  "night": "art-deco-dag",
+  "fonts": {
+    "display": "limelight",
+    "body": "josefin",
+    "displayWeight": 800
+  },
+  "shapes": {
+    "panel": {
+      "type": "straight"
+    },
+    "control": {
+      "type": "straight"
+    },
+    "badge": {
+      "type": "straight"
+    },
+    "chip": {
+      "type": "straight"
+    }
+  },
+  "borderWidth": 2.0,
+  "effect": {
+    "type": "inset",
+    "color": "#D9B45A",
+    "size": 2
+  },
+  "mapDecor": "classic"
+}

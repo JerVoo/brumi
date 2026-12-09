@@ -31,6 +31,9 @@ object FontLibrary {
             },
         )
 
+    /** A font with one weight; bold text uses it as drawn. */
+    private fun single(res: Int): FontFamily = FontFamily(Font(res, FontWeight.Normal))
+
     private val families: Map<String, FontFamily> by lazy {
         mapOf(
             "inter" to variable(R.font.inter),
@@ -53,6 +56,70 @@ object FontLibrary {
                 FontFamily(
                     Font(R.font.rajdhani_medium, FontWeight.Medium),
                     Font(R.font.rajdhani_bold, FontWeight.Bold),
+                ),
+            // Fonts of the other themes (prototype), cut down to Latin letters.
+            "bitter" to variable(R.font.bitter),
+            "bungee" to single(R.font.bungee),
+            "caveat" to variable(R.font.caveat, max = 700),
+            "chewy" to single(R.font.chewy),
+            "creepster" to single(R.font.creepster),
+            "dotgothic" to single(R.font.dotgothic16),
+            "fraunces" to variable(R.font.fraunces),
+            "fredoka" to variable(R.font.fredoka, max = 700),
+            "italiana" to single(R.font.italiana),
+            "jost" to variable(R.font.jost),
+            "kalam" to
+                FontFamily(
+                    Font(R.font.kalam_regular, FontWeight.Normal),
+                    Font(R.font.kalam_bold, FontWeight.Bold),
+                ),
+            "limelight" to single(R.font.limelight),
+            "literata" to variable(R.font.literata),
+            "lobster" to single(R.font.lobster),
+            "nunito" to variable(R.font.nunito),
+            "oswald" to variable(R.font.oswald, max = 700),
+            "outfit" to variable(R.font.outfit),
+            "pacifico" to single(R.font.pacifico),
+            "quicksand" to variable(R.font.quicksand, max = 700),
+            "righteous" to single(R.font.righteous),
+            "rubik" to variable(R.font.rubik),
+            "sancreek" to single(R.font.sancreek),
+            "sniglet" to
+                FontFamily(
+                    Font(R.font.sniglet_regular, FontWeight.Normal),
+                    Font(R.font.sniglet_extrabold, FontWeight.ExtraBold),
+                ),
+            "luckiest-guy" to single(R.font.luckiest_guy),
+            "lilita-one" to single(R.font.lilita_one),
+            "comic-neue" to
+                FontFamily(
+                    Font(R.font.comic_neue_regular, FontWeight.Normal),
+                    Font(R.font.comic_neue_bold, FontWeight.Bold),
+                ),
+            "bangers" to single(R.font.bangers),
+            "archivo-black" to single(R.font.archivo_black),
+            "baloo" to variable(R.font.baloo2, max = 800),
+            "cabin-sketch" to
+                FontFamily(
+                    Font(R.font.cabin_sketch_regular, FontWeight.Normal),
+                    Font(R.font.cabin_sketch_bold, FontWeight.Bold),
+                ),
+            "cormorant" to variable(R.font.cormorant_garamond, max = 700),
+            "dm-sans" to variable(R.font.dm_sans),
+            "dm-serif" to single(R.font.dm_serif_display),
+            "gochi-hand" to single(R.font.gochi_hand),
+            "im-fell" to single(R.font.im_fell_english),
+            "im-fell-sc" to single(R.font.im_fell_english_sc),
+            "josefin" to variable(R.font.josefin_sans, max = 700),
+            "patrick-hand" to single(R.font.patrick_hand),
+            "permanent-marker" to single(R.font.permanent_marker),
+            "playfair" to variable(R.font.playfair_display),
+            "roboto-slab" to variable(R.font.roboto_slab),
+            "space-grotesk" to variable(R.font.space_grotesk, max = 700),
+            "space-mono" to
+                FontFamily(
+                    Font(R.font.space_mono_regular, FontWeight.Normal),
+                    Font(R.font.space_mono_bold, FontWeight.Bold),
                 ),
             "sans" to FontFamily.SansSerif,
             "serif" to FontFamily.Serif,

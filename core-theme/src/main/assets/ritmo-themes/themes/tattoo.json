@@ -1,0 +1,35 @@
+{
+  "id": "tattoo",
+  "name": "Tattoo",
+  "group": "Kunst en stijl",
+  "day": "tattoo-dag",
+  "night": "tattoo-nacht",
+  "fonts": {
+    "display": "sancreek",
+    "body": "oswald",
+    "displayWeight": 800
+  },
+  "shapes": {
+    "panel": {
+      "type": "rounded",
+      "size": 10.0
+    },
+    "control": {
+      "type": "rounded",
+      "size": 10.0
+    },
+    "badge": {
+      "type": "rounded",
+      "size": 8.0
+    },
+    "chip": {
+      "type": "rounded",
+      "size": 10.0
+    }
+  },
+  "borderWidth": 4.0,
+  "effect": {
+    "type": "none"
+  },
+  "mapDecor": "classic"
+}

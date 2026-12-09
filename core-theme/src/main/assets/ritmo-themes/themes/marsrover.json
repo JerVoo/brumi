@@ -1,0 +1,34 @@
+{
+  "id": "marsrover",
+  "name": "Marsrover",
+  "group": "Wereld en licht",
+  "day": "marsrover-dag",
+  "night": "marsrover-nacht",
+  "fonts": {
+    "display": "space-grotesk",
+    "body": "space-grotesk",
+    "displayWeight": 800
+  },
+  "shapes": {
+    "panel": {
+      "type": "rounded",
+      "size": 16.0
+    },
+    "control": {
+      "type": "rounded",
+      "size": 12.0
+    },
+    "badge": {
+      "type": "rounded",
+      "size": 8.0
+    },
+    "chip": {
+      "type": "pill"
+    }
+  },
+  "borderWidth": 1.0,
+  "effect": {
+    "type": "none"
+  },
+  "mapDecor": "classic"
+}

@@ -1,0 +1,40 @@
+{
+  "id": "modelspoorbaan",
+  "name": "Modelspoorbaan",
+  "group": "Materiaal en sfeer",
+  "day": "modelspoorbaan-dag",
+  "night": "modelspoorbaan-nacht",
+  "fonts": {
+    "display": "roboto-slab",
+    "body": "roboto-slab",
+    "displayWeight": 800
+  },
+  "shapes": {
+    "panel": {
+      "type": "rounded",
+      "size": 10.0
+    },
+    "control": {
+      "type": "rounded",
+      "size": 8.0
+    },
+    "badge": {
+      "type": "rounded",
+      "size": 8.0
+    },
+    "chip": {
+      "type": "rounded",
+      "size": 8.0
+    }
+  },
+  "borderWidth": 3.0,
+  "effect": {
+    "type": "none"
+  },
+  "mapDecor": "classic",
+  "texture": {
+    "type": "dots",
+    "color": "#2E82A955",
+    "size": 6
+  }
+}

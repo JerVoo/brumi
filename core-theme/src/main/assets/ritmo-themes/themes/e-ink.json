@@ -1,0 +1,36 @@
+{
+  "id": "e-ink",
+  "name": "E-ink",
+  "group": "Materiaal en sfeer",
+  "day": "e-ink-dag",
+  "night": "e-ink-nacht",
+  "fonts": {
+    "display": "literata",
+    "body": "literata",
+    "displayWeight": 800
+  },
+  "shapes": {
+    "panel": {
+      "type": "straight"
+    },
+    "control": {
+      "type": "straight"
+    },
+    "badge": {
+      "type": "straight"
+    },
+    "chip": {
+      "type": "straight"
+    }
+  },
+  "borderWidth": 2.0,
+  "effect": {
+    "type": "none"
+  },
+  "mapDecor": "classic",
+  "texture": {
+    "type": "checker",
+    "color": "#2EB5B5B0",
+    "size": 2
+  }
+}

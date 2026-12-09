@@ -1,0 +1,37 @@
+{
+  "id": "snoep",
+  "name": "Snoep",
+  "group": "Games en speels",
+  "day": "snoep-dag",
+  "night": "snoep-nacht",
+  "fonts": {
+    "display": "baloo",
+    "body": "baloo",
+    "displayWeight": 800
+  },
+  "shapes": {
+    "panel": {
+      "type": "rounded",
+      "size": 28.0
+    },
+    "control": {
+      "type": "rounded",
+      "size": 22.0
+    },
+    "badge": {
+      "type": "rounded",
+      "size": 8.0
+    },
+    "chip": {
+      "type": "pill"
+    }
+  },
+  "borderWidth": 3.0,
+  "effect": {
+    "type": "hard",
+    "color": "#FFF7A8C8",
+    "dx": 0.0,
+    "dy": 5.0
+  },
+  "mapDecor": "classic"
+}

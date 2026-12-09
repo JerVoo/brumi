@@ -52,6 +52,7 @@ import com.ritmo.ui.onboarding.OnboardingScreen
 import com.ritmo.ui.search.SearchMode
 import com.ritmo.ui.search.SearchScreen
 import com.ritmo.ui.search.SearchUiState
+import org.junit.Assume
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
@@ -76,6 +77,8 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
     private val variant = "${themeId}_${if (night) "nacht" else "dag"}_${if (landscape) "liggend" else "staand"}"
 
     private fun shoot(screen: String, content: @Composable () -> Unit) {
+        // The other themes (tokens from the prototype, no own screen code): the main screens only.
+        Assume.assumeTrue(themeId in FULL || screen in GALLERY)
         RuntimeEnvironment.setQualifiers(if (landscape) "w891dp-h411dp-land-xxhdpi" else "w411dp-h891dp-port-xxhdpi")
         captureRoboImage("src/test/screenshots/$screen/$variant.png") {
             RitmoTheme(registry[themeId], night) { content() }
@@ -322,22 +325,42 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0} nacht={1} liggend={2}")
         fun params(): List<Array<Any>> {
-            val themes =
-                listOf(
-                    "klassiek-licht",
-                    "klassiek-donker",
-                    "klassiek-nacht",
-                    "pixel-rpg",
-                    "retro-arcade",
-                    "steampunk",
-                    "cyberpunk",
-                    "test-pixel",
-                )
-            return themes.flatMap { theme ->
-                listOf(false, true).flatMap { night ->
-                    listOf(false, true).map { land -> arrayOf<Any>(theme, night, land) }
+            val themes = FULL
+            val full =
+                themes.flatMap { theme ->
+                    listOf(false, true).flatMap { night ->
+                        listOf(false, true).map { land -> arrayOf<Any>(theme, night, land) }
+                    }
                 }
-            }
+            // Read from the catalogue file: the test parameters are made before the app exists.
+            val catalogue = java.io.File("../core-theme/src/main/assets/ritmo-themes/index.json").readText()
+            val others =
+                Regex(""""([a-z0-9-]+)"""")
+                    .findAll(catalogue)
+                    .map { it.groupValues[1] }
+                    .filter {
+                        it !=
+                            "themes" &&
+                            it !in FULL
+                    }.toList()
+            return full +
+                others.flatMap { theme -> listOf(false, true).map { night -> arrayOf<Any>(theme, night, false) } }
         }
+
+        /** Themes with their own screen parts: every screen, day and night, portrait and landscape. */
+        private val FULL =
+            listOf(
+                "klassiek-licht",
+                "klassiek-donker",
+                "klassiek-nacht",
+                "pixel-rpg",
+                "retro-arcade",
+                "steampunk",
+                "cyberpunk",
+                "test-pixel",
+            )
+
+        /** Screens shot for every other theme (portrait). */
+        private val GALLERY = setOf("start", "navigatie-stad", "melden")
     }
 }

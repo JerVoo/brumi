@@ -1,0 +1,42 @@
+{
+  "id": "halloween",
+  "name": "Halloween",
+  "group": "Seizoenen en feestdagen",
+  "day": "halloween-dag",
+  "night": "halloween-dag",
+  "fonts": {
+    "display": "creepster",
+    "body": "nunito",
+    "displayWeight": 800
+  },
+  "shapes": {
+    "panel": {
+      "type": "rounded",
+      "size": 18.0
+    },
+    "control": {
+      "type": "rounded",
+      "size": 14.0
+    },
+    "badge": {
+      "type": "rounded",
+      "size": 8.0
+    },
+    "chip": {
+      "type": "pill"
+    }
+  },
+  "borderWidth": 2.0,
+  "effect": {
+    "type": "glow",
+    "color": "#80FF7A1A",
+    "size": 12
+  },
+  "mapDecor": "classic",
+  "slots": {
+    "instructionBanner": "neon",
+    "hazardNotice": "neon",
+    "vehicle": "neon",
+    "mapMarker": "neon"
+  }
+}
