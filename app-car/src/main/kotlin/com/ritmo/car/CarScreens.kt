@@ -8,7 +8,9 @@ import androidx.car.app.Screen
 import androidx.car.app.model.Action
 import androidx.car.app.model.ActionStrip
 import androidx.car.app.model.CarIcon
+import androidx.car.app.model.Distance
 import androidx.car.app.model.DistanceSpan
+import androidx.car.app.model.DurationSpan
 import androidx.car.app.model.GridItem
 import androidx.car.app.model.GridTemplate
 import androidx.car.app.model.ItemList
@@ -21,6 +23,7 @@ import androidx.car.app.navigation.model.RoutePreviewNavigationTemplate
 import androidx.lifecycle.lifecycleScope
 import com.ritmo.core.model.Format
 import com.ritmo.core.model.Place
+import com.ritmo.core.model.Route
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -28,7 +31,7 @@ import kotlinx.coroutines.launch
 /** Shared bits of the car screens: the theme's icons for the car, day or night as the car asks. */
 abstract class RitmoCarScreen(
     carContext: CarContext,
-    protected val bridge: CarBridge,
+    internal val bridge: CarBridge,
     protected val map: CarMapRenderer,
 ) : Screen(carContext) {
     internal val icons: CarIcons get() = CarIcons(bridge.theme.value, carContext.isDarkMode)
@@ -43,6 +46,18 @@ abstract class RitmoCarScreen(
         return b.build()
     }
 
+    /** The main button of a screen ("Start", "Ja") in the theme's accent, like the phone's primary button. */
+    protected fun primaryAction(
+        title: String,
+        onClick: () -> Unit,
+    ): Action =
+        Action
+            .Builder()
+            .setTitle(title)
+            .setBackgroundColor(icons.accent)
+            .setOnClickListener(onClick)
+            .build()
+
     /** An icon-only button: the map action strip allows no titles. */
     protected fun iconAction(
         iconKey: String,
@@ -54,7 +69,11 @@ abstract class RitmoCarScreen(
             .setOnClickListener(onClick)
             .build()
 
-    /** Pan and zoom buttons on the map, as the system shows them. */
+    /** The menu button (as on the phone). */
+    protected fun menuAction(navigating: Boolean): Action =
+        iconAction("menu") { screenManager.push(CarMenuScreen(carContext, bridge, map, navigating)) }
+
+    /** Pan, centre and zoom buttons on the map, as on the phone. */
     protected fun mapActions(): ActionStrip =
         ActionStrip
             .Builder()
@@ -109,7 +128,8 @@ class CarHomeScreen(
                         .Builder()
                         .addAction(
                             action("Zoeken", "search") { screenManager.push(CarSearchScreen(carContext, bridge, map)) },
-                        ).build(),
+                        ).addAction(menuAction(navigating = false))
+                        .build(),
                 ).setMapActionStrip(mapActions())
         val list = places
         if (list == null) {
@@ -136,11 +156,12 @@ class CarHomeScreen(
     }
 }
 
-/** Search by voice (the car's keyboard only works while parked). */
+/** Search by voice (the car's keyboard only works while parked); [stop] adds the place as a stop to the trip. */
 class CarSearchScreen(
     carContext: CarContext,
     bridge: CarBridge,
     map: CarMapRenderer,
+    private val stop: Boolean = false,
 ) : RitmoCarScreen(carContext, bridge, map) {
     private var results: List<Place> = emptyList()
     private var query = ""
@@ -158,7 +179,7 @@ class CarSearchScreen(
                     .Builder()
                     .setTitle(p.name)
                     .addText(withDistance(p))
-                    .setOnClickListener { openPlace(p) }
+                    .setOnClickListener { if (stop) addStop(p) else openPlace(p) }
                     .build(),
             )
         }
@@ -170,7 +191,7 @@ class CarSearchScreen(
                     override fun onSearchSubmitted(searchText: String) = find(searchText)
                 },
             ).setHeaderAction(Action.BACK)
-            .setSearchHint("Waar wil je heen?")
+            .setSearchHint(if (stop) "Tussenstop zoeken" else "Waar wil je heen?")
             .setShowKeyboardByDefault(false)
             .setLoading(loading)
             .apply { if (!loading) setItemList(items.build()) }
@@ -245,21 +266,46 @@ class CarRoutePreviewScreen(
                     map.mode = CarMapMode.Preview(list.map { it.route }, i)
                 }.setSelectedIndex(selected)
         list.forEach { c ->
-            val minutes = (c.route.durationSeconds / 60).toInt()
             items.addItem(
                 Row
                     .Builder()
                     .setTitle(c.label)
-                    .addText("${Format.minutes(minutes)} · ${Format.distance(c.route.lengthMeters.toInt())}")
+                    .addText(durationAndDistance(c.route))
                     .build(),
             )
         }
         b.setItemList(items.build())
-        b.setNavigateAction(action("Start") { startTrip(simulate = false) })
+        b.setNavigateAction(primaryAction("Start") { startTrip(simulate = false) })
         if (bridge.canSimulate) {
             b.setActionStrip(ActionStrip.Builder().addAction(action("Simuleer") { startTrip(simulate = true) }).build())
         }
         return b.build()
+    }
+
+    /**
+     * "25 min · 18 km" with the spans the host requires: a route preview row without a duration or
+     * distance span makes the template invalid and the app crash in the car.
+     */
+    private fun durationAndDistance(route: Route): CharSequence {
+        val minutes = (route.durationSeconds / 60).toInt()
+        val time = Format.minutes(minutes)
+        val distance = Format.distance(route.lengthMeters.toInt())
+        val text = SpannableString("$time · $distance")
+        text.setSpan(
+            DurationSpan.create(route.durationSeconds.toLong()),
+            0,
+            time.length,
+            Spanned.SPAN_INCLUSIVE_EXCLUSIVE,
+        )
+        val km = route.lengthMeters / 1000.0
+        val span =
+            if (km >= 1) {
+                DistanceSpan.create(Distance.create(km, Distance.UNIT_KILOMETERS))
+            } else {
+                DistanceSpan.create(Distance.create(route.lengthMeters, Distance.UNIT_METERS))
+            }
+        text.setSpan(span, time.length + 3, text.length, Spanned.SPAN_INCLUSIVE_EXCLUSIVE)
+        return text
     }
 
     private fun startTrip(simulate: Boolean) {

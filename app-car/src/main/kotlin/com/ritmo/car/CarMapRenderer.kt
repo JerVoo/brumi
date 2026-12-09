@@ -79,18 +79,31 @@ class CarMapRenderer(
         carContext.getCarService(AppManager::class.java).setSurfaceCallback(this)
     }
 
+    /** While navigating: zoom steps on top of the automatic zoom, and where the driver panned to (null follows). */
+    private var navZoomOffset by mutableStateOf(0.0)
+    private var navPanCenter by mutableStateOf<GeoPoint?>(null)
+
+    /** Where the vehicle is while navigating, so panning starts there. */
+    private var navPosition: GeoPoint? = null
+
     fun onDarkModeChanged() {
         night = carContext.isDarkMode
     }
 
-    /** "Centreren": follow the own position again. */
+    /** "Centreren": follow the own position (or the vehicle while navigating) again. */
     fun recenter() {
         browseCenter = null
         browseZoom = BROWSE_ZOOM
+        navPanCenter = null
+        navZoomOffset = 0.0
     }
 
     fun zoom(by: Double) {
-        browseZoom = (browseZoom + by).coerceIn(MIN_ZOOM, MAX_ZOOM)
+        if (mode == CarMapMode.Navigate) {
+            navZoomOffset = (navZoomOffset + by).coerceIn(-NAV_ZOOM_RANGE, NAV_ZOOM_RANGE)
+        } else {
+            browseZoom = (browseZoom + by).coerceIn(MIN_ZOOM, MAX_ZOOM)
+        }
     }
 
     override fun onSurfaceAvailable(container: SurfaceContainer) {
@@ -132,13 +145,22 @@ class CarMapRenderer(
     }
 
     override fun onScroll(distanceX: Float, distanceY: Float) {
-        if (mode != CarMapMode.Browse) return
-        val center = browseCenter ?: bridge.position.value
+        val navigating = mode == CarMapMode.Navigate
+        if (mode != CarMapMode.Browse && !navigating) return
+        val center =
+            if (navigating) {
+                navPanCenter ?: navPosition ?: bridge.position.value
+            } else {
+                browseCenter
+                    ?: bridge.position.value
+            }
+        val zoom = if (navigating) NAV_ZOOM + navZoomOffset else browseZoom
         // Metres per pixel at this zoom (512 px tiles), roughly; enough for panning.
-        val metersPerPx = 78_271.5 / Math.pow(2.0, browseZoom) * Math.cos(Math.toRadians(center.lat)) / 2
+        val metersPerPx = 78_271.5 / Math.pow(2.0, zoom) * Math.cos(Math.toRadians(center.lat)) / 2
         val dLat = distanceY * metersPerPx / 111_320.0
         val dLon = distanceX * metersPerPx / (111_320.0 * Math.cos(Math.toRadians(center.lat)))
-        browseCenter = GeoPoint(center.lat + dLat, center.lon + dLon)
+        val moved = GeoPoint(center.lat + dLat, center.lon + dLon)
+        if (navigating) navPanCenter = moved else browseCenter = moved
     }
 
     override fun onScale(focusX: Float, focusY: Float, scaleFactor: Float) {
@@ -174,16 +196,40 @@ class CarMapRenderer(
                     }
                 val m = mode
                 val u = trip?.update
+                val density = LocalDensity.current.density
+                // A route overview fits the free area next to the route list, not the whole screen.
+                val previewAnchor =
+                    if (area != null &&
+                        w > 0 &&
+                        h > 0
+                    ) {
+                        MapAnchor(area.exactCenterX() / w, area.exactCenterY() / h)
+                    } else {
+                        MapAnchor()
+                    }
                 val camera =
                     when {
-                        m is CarMapMode.Preview && m.routes.isNotEmpty() -> overviewCamera(m.routes[m.selected].points)
-                        m == CarMapMode.Navigate && u != null ->
-                            MapCamera(
-                                u.snapped,
-                                zoom = if (u.state.onMotorway) 15.0 else 16.3,
-                                bearing = u.bearing,
-                                tilt = 45.0,
-                            )
+                        m is CarMapMode.Preview && m.routes.isNotEmpty() ->
+                            if (area != null) {
+                                overviewCamera(
+                                    m.routes.flatMap { it.points },
+                                    area.width() / density,
+                                    area.height() / density,
+                                )
+                            } else {
+                                overviewCamera(m.routes[m.selected].points)
+                            }
+                        m == CarMapMode.Navigate && u != null -> {
+                            navPosition = u.snapped
+                            val auto = if (u.state.onMotorway) NAV_ZOOM_MOTORWAY else NAV_ZOOM
+                            val pan = navPanCenter
+                            if (pan != null) {
+                                // Panned away: north up and flat until "Centreren".
+                                MapCamera(pan, zoom = auto + navZoomOffset)
+                            } else {
+                                MapCamera(u.snapped, zoom = auto + navZoomOffset, bearing = u.bearing, tilt = 45.0)
+                            }
+                        }
                         else -> MapCamera(browseCenter ?: position, zoom = browseZoom)
                     }
                 val previewRoutes = (m as? CarMapMode.Preview)?.routes.orEmpty()
@@ -209,7 +255,7 @@ class CarMapRenderer(
                             } else {
                                 emptyList()
                             },
-                        anchor = if (m is CarMapMode.Preview) MapAnchor() else anchor,
+                        anchor = if (m is CarMapMode.Preview) previewAnchor else anchor,
                         showVehicle = m !is CarMapMode.Preview,
                         showTraffic = trip?.showTraffic ?: false,
                         traffic = trip?.traffic,
@@ -273,5 +319,8 @@ class CarMapRenderer(
         const val BROWSE_ZOOM = 14.5
         const val MIN_ZOOM = 6.0
         const val MAX_ZOOM = 18.0
+        const val NAV_ZOOM = 16.3
+        const val NAV_ZOOM_MOTORWAY = 15.0
+        const val NAV_ZOOM_RANGE = 5.0
     }
 }

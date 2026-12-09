@@ -74,9 +74,30 @@ interface CarBridge {
 
     /** True in debug builds: the route preview offers a simulated drive. */
     val canSimulate: Boolean
+
+    /** Themes to choose from in the car's menu, the same list as on the phone. */
+    val themes: List<ThemeSpec>
+
+    fun selectTheme(id: String)
+
+    /** Stops on the way of the running trip. */
+    val stops: StateFlow<List<Place>>
+
+    /** Kinds of stop offered along the route (Tanken, Laden, Parkeren). */
+    val stopCategories: List<CarStopCategory>
+
+    /** Places of [category] ahead on the running trip's route. */
+    suspend fun alongRoute(category: CarStopCategory): List<Place>
+
+    /** Adds a stop to the running trip; it plans again, as on the phone. */
+    fun addStop(place: Place)
+
+    fun clearStops()
 }
 
 data class CarPlace(val label: String, val place: Place, val iconKey: String)
+
+data class CarStopCategory(val id: String, val label: String, val iconKey: String)
 
 data class CarRouteChoice(val label: String, val route: Route)
 

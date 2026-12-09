@@ -28,8 +28,9 @@ services:
       DATABASE_PASSWORD: ${POSTGRES_PASSWORD}
       DEVICE_SECRET: ${DEVICE_SECRET:?zet DEVICE_SECRET in .env}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
-      ROUTING_URL: https://${RITMO_DOMAIN:?zet RITMO_DOMAIN in .env}/valhalla
-      SEARCH_URL: https://${RITMO_DOMAIN}/photon
+      # Override with ROUTING_URL / SEARCH_URL in .env while Valhalla or Photon is still being built.
+      ROUTING_URL: ${ROUTING_URL:-https://${RITMO_DOMAIN:?zet RITMO_DOMAIN in .env}/valhalla}
+      SEARCH_URL: ${SEARCH_URL:-https://${RITMO_DOMAIN}/photon}
 
   valhalla:
     image: ghcr.io/valhalla/valhalla-scripted:latest

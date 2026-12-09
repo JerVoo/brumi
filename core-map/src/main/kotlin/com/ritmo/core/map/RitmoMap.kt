@@ -377,3 +377,26 @@ fun overviewCamera(points: List<GeoPoint>): MapCamera {
     val zoom = 15 - ln(spanMeters * 1.5 / (metersPerDpAt15 * 360)) / ln(2.0)
     return MapCamera(center, zoom = zoom.coerceIn(5.0, 16.0))
 }
+
+/**
+ * The whole route in a free area of [widthDp] x [heightDp] (the car screen next to its cards), with a
+ * margin. Put the map's anchor in the middle of that area.
+ */
+fun overviewCamera(
+    points: List<GeoPoint>,
+    widthDp: Float,
+    heightDp: Float,
+): MapCamera {
+    val minLat = points.minOf { it.lat }
+    val maxLat = points.maxOf { it.lat }
+    val minLon = points.minOf { it.lon }
+    val maxLon = points.maxOf { it.lon }
+    val center = GeoPoint((minLat + maxLat) / 2, (minLon + maxLon) / 2)
+    val northSouth = GeoPoint(minLat, center.lon).distanceTo(GeoPoint(maxLat, center.lon))
+    val eastWest = GeoPoint(center.lat, minLon).distanceTo(GeoPoint(center.lat, maxLon))
+    val metersPerDpAt15 = 78_271.5 * cos(Math.toRadians(center.lat)) / 32_768.0
+    // 80 % of the area, so the route does not touch the cards.
+    val needed = maxOf(northSouth / (heightDp * 0.8), eastWest / (widthDp * 0.8), 300.0 / widthDp) / metersPerDpAt15
+    val zoom = 15 - ln(needed) / ln(2.0)
+    return MapCamera(center, zoom = zoom.coerceIn(5.0, 16.0))
+}

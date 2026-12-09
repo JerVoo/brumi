@@ -51,6 +51,7 @@ import androidx.navigation.toRoute
 import com.ritmo.core.data.network.ServiceException
 import com.ritmo.core.data.search.PlaceCategory
 import com.ritmo.core.data.search.PlaceSearch
+import com.ritmo.core.data.search.alongRoute
 import com.ritmo.core.data.settings.SavedPlace
 import com.ritmo.core.data.settings.SettingsRepository
 import com.ritmo.core.model.Format
@@ -68,9 +69,6 @@ import com.ritmo.ui.components.ThemedBackground
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -160,7 +158,7 @@ class SearchViewModel
                                 val route = trip.route
                                 val places =
                                     if (mode.stop && route != null) {
-                                        alongRoute(category, route.points, origin)
+                                        search.alongRoute(category, route.points, origin)
                                     } else {
                                         search.nearby(category, origin)
                                     }
@@ -185,31 +183,6 @@ class SearchViewModel
                     )
                 }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchUiState())
 
-        /** Places of [category] near points ahead on the route, in driving order. */
-        private suspend fun alongRoute(category: PlaceCategory, points: List<GeoPoint>, from: GeoPoint): List<Place> {
-            val start = points.indices.minByOrNull { points[it].distanceTo(from) } ?: 0
-            val samples = mutableListOf<GeoPoint>()
-            var along = 0.0
-            var nextAt = 0.0
-            for (i in start until points.size) {
-                if (i > start) along += points[i - 1].distanceTo(points[i])
-                if (along >= nextAt) {
-                    samples += points[i]
-                    nextAt = AHEAD_SAMPLES_METERS.firstOrNull { it > along } ?: break
-                }
-            }
-            val found =
-                coroutineScope {
-                    samples.map { p -> async { p to search.nearby(category, p, limit = 5) } }.awaitAll()
-                }
-            return found
-                // A few per stretch, so the list covers the road ahead instead of only the first kilometres.
-                .flatMap { (p, places) ->
-                    places.filter { it.point.distanceTo(p) < NEAR_ROUTE_METERS }.take(PER_STRETCH)
-                }.distinctBy { it.name + it.point }
-                .take(MAX_ALONG)
-        }
-
         /** Plans a route to [place], stores it as Thuis or Werk, or adds it as a stop. */
         fun choose(place: Place): SearchOutcome {
             if (mode.stop) {
@@ -225,14 +198,6 @@ class SearchViewModel
             trip.route = null
             trip.clearStops(notify = false)
             return SearchOutcome.DESTINATION
-        }
-
-        private companion object {
-            /** Where along the route (from the car) to look for places. */
-            val AHEAD_SAMPLES_METERS = listOf(0.0, 3_000.0, 8_000.0, 15_000.0, 25_000.0, 40_000.0)
-            const val NEAR_ROUTE_METERS = 2_500.0
-            const val MAX_ALONG = 12
-            const val PER_STRETCH = 2
         }
     }
 

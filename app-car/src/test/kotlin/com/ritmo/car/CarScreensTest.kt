@@ -1,9 +1,12 @@
 package com.ritmo.car
 
 import androidx.car.app.model.GridTemplate
+import androidx.car.app.model.ListTemplate
+import androidx.car.app.model.Row
 import androidx.car.app.model.SearchTemplate
 import androidx.car.app.navigation.model.NavigationTemplate
 import androidx.car.app.navigation.model.PlaceListNavigationTemplate
+import androidx.car.app.navigation.model.RoutePreviewNavigationTemplate
 import androidx.car.app.navigation.model.RoutingInfo
 import androidx.car.app.testing.TestCarContext
 import androidx.test.core.app.ApplicationProvider
@@ -76,7 +79,12 @@ class CarScreensTest {
         )
         assertTrue(info.currentStep!!.maneuver!!.icon != null)
         assertTrue(t.destinationTravelEstimate != null)
-        assertEquals(listOf("Melden", "Geluid uit", "Stop"), t.actionStrip!!.actions.map { it.title.toString() })
+        val actions = t.actionStrip!!.actions
+        // Melden, then sound and menu as icons.
+        assertEquals(listOf("Melden", "", ""), actions.map { it.title?.toString().orEmpty() })
+        assertTrue(actions.drop(1).all { it.icon != null })
+        // Pan, centre, zoom in and zoom out on the map, as on the phone.
+        assertEquals(4, t.mapActionStrip!!.actions.size)
         assertTrue(bridge.attached)
     }
 
@@ -100,6 +108,62 @@ class CarScreensTest {
         val titles = t.singleList!!.items.map { (it as androidx.car.app.model.GridItem).title.toString() }
         assertTrue("Flitser" !in titles && "Politie" !in titles)
         assertEquals(bridge.types.size, titles.size)
+    }
+
+    @Test
+    fun `route preview rows carry duration and distance`() {
+        val screen =
+            CarRoutePreviewScreen(
+                car,
+                bridge,
+                renderer(),
+                Place(name = "Werk", detail = "", point = GeoPoint(52.1, 5.1)),
+            )
+        ShadowLooper.idleMainLooper()
+        // The host rejects (and the app crashes on) a route preview row without duration or distance spans;
+        // building the template runs the same check.
+        val t = screen.onGetTemplate() as RoutePreviewNavigationTemplate
+        assertEquals(1, t.itemList!!.items.size)
+        // "Start" in the theme's accent.
+        assertTrue(t.navigateAction!!.backgroundColor != null)
+    }
+
+    @Test
+    fun `menu while driving offers stops, sound, theme and stop`() {
+        val t = CarMenuScreen(car, bridge, renderer(), navigating = true).onGetTemplate() as ListTemplate
+        val titles = t.singleList!!.items.map { (it as Row).title.toString() }
+        assertEquals(listOf("Tussenstop toevoegen", "Geluid uit", "Thema", "Navigatie stoppen"), titles)
+        val home = CarMenuScreen(car, bridge, renderer(), navigating = false).onGetTemplate() as ListTemplate
+        assertEquals(listOf("Thema"), home.singleList!!.items.map { (it as Row).title.toString() })
+    }
+
+    @Test
+    fun `theme can be chosen in the car`() {
+        val t = CarThemeScreen(car, bridge, renderer()).onGetTemplate() as ListTemplate
+        val list = t.singleList!!
+        assertEquals(bridge.themes.size, list.items.size)
+        list.onSelectedDelegate!!.sendSelected(
+            1,
+            object : androidx.car.app.OnDoneCallback {},
+        )
+        ShadowLooper.idleMainLooper()
+        assertEquals(bridge.themes[1].id, bridge.selectedTheme)
+    }
+
+    @Test
+    fun `stops along the route are listed`() {
+        val screen = CarStopResultsScreen(car, bridge, renderer(), bridge.stopCategories[0])
+        ShadowLooper.idleMainLooper()
+        val t = screen.onGetTemplate() as ListTemplate
+        assertEquals("Tankstation", (t.singleList!!.items[0] as Row).title.toString())
+    }
+
+    @Test
+    fun `theme icons keep their own colours in the car`() {
+        val t = CarReportScreen(car, bridge, renderer()).onGetTemplate() as GridTemplate
+        val images = t.singleList!!.items.map { (it as androidx.car.app.model.GridItem).image!! }
+        // A tint would paint the coloured report badge in one colour (a white blob in the head unit).
+        assertTrue(images.all { it.tint == null })
     }
 
     @Test
@@ -199,6 +263,26 @@ class CarScreensTest {
         override fun toggleSound() = Unit
 
         override val canSimulate = true
+
+        override val themes get() = registry.themes
+        var selectedTheme: String? = null
+
+        override fun selectTheme(id: String) {
+            selectedTheme = id
+        }
+
+        override val stops = MutableStateFlow<List<Place>>(emptyList())
+        override val stopCategories = listOf(CarStopCategory("FUEL", "Tanken", "fuel"))
+
+        override suspend fun alongRoute(category: CarStopCategory) = listOf(Place("Tankstation", "A2", UTRECHT))
+
+        override fun addStop(place: Place) {
+            stops.value = stops.value + place
+        }
+
+        override fun clearStops() {
+            stops.value = emptyList()
+        }
     }
 
     private companion object {

@@ -44,4 +44,7 @@ class ThemeIcons(private val sets: List<IconSet>) {
     fun has(key: String): Boolean = get(key) != null
 
     val setIds: List<String> get() = sets.map { it.id }
+
+    /** Every icon key any of the sets knows. */
+    val keys: Set<String> get() = sets.flatMap { it.glyphs.keys }.toSet()
 }
