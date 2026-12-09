@@ -22,6 +22,10 @@ data class LocationFix(
     val point: GeoPoint,
     val speedMps: Double,
     val bearing: Double? = null,
+    /** Estimated horizontal accuracy (68%), when the provider gives one. */
+    val accuracyMeters: Double? = null,
+    /** Monotonic time of the fix in milliseconds, when known; used to put fixes from several providers in order. */
+    val timeMillis: Long? = null,
 )
 
 /** Result of one engine step. [snapped] and [bearing] are used to place the vehicle and camera. */
@@ -70,7 +74,8 @@ class NavigationEngine(
         return MapMark.LimitChange(pointAlong(at), limit)
     }
 
-    private fun pointAlong(meters: Double): GeoPoint {
+    private fun pointAlong(along: Double): GeoPoint {
+        val meters = along.coerceAtMost(total)
         val i = cumulative.indexOfFirst { it >= meters }.let { if (it <= 0) return route.points[maxOf(it, 0)] else it }
         val a = route.points[i - 1]
         val b = route.points[i]
@@ -118,7 +123,14 @@ class NavigationEngine(
     fun update(fix: LocationFix): NavigationUpdate {
         val snap = snap(fix.point)
         segment = snap.segment
-        offRouteCount = if (snap.offsetMeters > OFF_ROUTE_METERS) offRouteCount + 1 else 0
+        // An imprecise fix (a network position) can say nothing about being off the route: it neither counts nor resets.
+        val imprecise = (fix.accuracyMeters ?: 0.0) > OFF_ROUTE_METERS
+        offRouteCount =
+            when {
+                snap.offsetMeters <= OFF_ROUTE_METERS -> 0
+                imprecise -> offRouteCount
+                else -> offRouteCount + 1
+            }
         val along = snap.along
         val remaining = max(0.0, total - along)
 
@@ -164,10 +176,21 @@ class NavigationEngine(
             )
         val a = route.points[segment]
         val b = route.points[(segment + 1).coerceAtMost(route.points.lastIndex)]
+        // Heading towards a point a little further along the route, so the map turns smoothly through bends
+        // instead of in steps at every corner of the route line.
+        val ahead = pointAlong(along + BEARING_LOOK_AHEAD_METERS)
+        val bearing =
+            when {
+                offRouteCount >= OFF_ROUTE_FIXES -> fix.bearing ?: a.bearingTo(b)
+                snap.point.distanceTo(ahead) >= 1.0 -> snap.point.bearingTo(ahead)
+                a != b -> a.bearingTo(b)
+                else -> fix.bearing ?: 0.0
+            }
         return NavigationUpdate(
             state = state,
-            snapped = if (offRouteCount > 0) fix.point else snap.point,
-            bearing = if (a != b) a.bearingTo(b) else fix.bearing ?: 0.0,
+            // The vehicle stays on the route until it is really off it; a single stray fix no longer moves it aside.
+            snapped = if (offRouteCount >= OFF_ROUTE_FIXES) fix.point else snap.point,
+            bearing = bearing,
             offRoute = offRouteCount >= OFF_ROUTE_FIXES,
             arrived = remaining < ARRIVED_METERS,
             distanceAlongMeters = along,
@@ -222,6 +245,9 @@ class NavigationEngine(
 
     companion object {
         const val LIMIT_SIGN_REACH = 1_000.0
+
+        /** How far ahead along the route the heading looks. */
+        const val BEARING_LOOK_AHEAD_METERS = 30.0
 
         const val OFF_ROUTE_METERS = 50.0
         const val OFF_ROUTE_FIXES = 3
