@@ -2,6 +2,7 @@ package app.brumi.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.brumi.BuildConfig
 import app.brumi.core.data.history.HistoryRepository
 import app.brumi.core.data.history.RecentDestination
 import app.brumi.core.data.network.ServiceException
@@ -11,6 +12,8 @@ import app.brumi.core.data.search.PlaceSearch
 import app.brumi.core.data.settings.AppSettings
 import app.brumi.core.data.settings.SavedPlace
 import app.brumi.core.data.settings.SettingsRepository
+import app.brumi.core.data.update.AvailableUpdate
+import app.brumi.core.data.update.UpdateCheck
 import app.brumi.core.model.DayNightMode
 import app.brumi.core.model.GeoPoint
 import app.brumi.core.model.Place
@@ -55,7 +58,21 @@ class AppViewModel
         val links: IncomingLinks,
         private val traffic: TrafficFeed,
         private val session: NavigationSession,
+        private val updates: UpdateCheck,
     ) : ViewModel() {
+        /**
+         * A newer release on GitHub, checked once at start; while set, the app asks to update first. Never while a
+         * trip is running (on the phone or in the car): then it waits until the trip has ended.
+         */
+        private val update = MutableStateFlow<AvailableUpdate?>(null)
+        val availableUpdate: StateFlow<AvailableUpdate?> =
+            combine(update, session.run) { newer, run -> newer.takeIf { run == null } }
+                .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+        init {
+            viewModelScope.launch { update.value = updates.newerThan(BuildConfig.VERSION_NAME) }
+        }
+
         /** "Navigatie stoppen" in the menu: ends the trip on the phone and the car screen. */
         fun stopTrip() = session.stop()
 

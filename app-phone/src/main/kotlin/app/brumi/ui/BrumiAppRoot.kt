@@ -10,6 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.NavHost
@@ -33,6 +34,7 @@ import app.brumi.ui.onboarding.OnboardingRoute
 import app.brumi.ui.route.RoutePreviewRoute
 import app.brumi.ui.search.SearchOutcome
 import app.brumi.ui.search.SearchRoute
+import app.brumi.ui.update.UpdateScreen
 import kotlinx.serialization.Serializable
 
 @Serializable data object OnboardingDest
@@ -64,6 +66,12 @@ fun BrumiAppRoot(themes: ThemeRegistry, appViewModel: AppViewModel = hiltViewMod
 
     SystemBarsFollowTheme(spec.variant(isNight).colors.isDark)
     BrumiTheme(spec, isNight) {
+        val update by appViewModel.availableUpdate.collectAsStateWithLifecycle()
+        update?.let { newer ->
+            val uri = LocalUriHandler.current
+            UpdateScreen(newer, BuildConfig.VERSION_NAME, onDownload = { uri.openUri(newer.downloadUrl) })
+            return@BrumiTheme
+        }
         val nav = rememberNavController()
         // Fixed at first composition: changing the start destination later would reset the back stack.
         val start: Any = remember { if (settings.onboardingDone) HomeDest else OnboardingDest }
