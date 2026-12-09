@@ -357,7 +357,6 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
                 "retro-arcade",
                 "steampunk",
                 "cyberpunk",
-                "test-pixel",
             )
 
         /** Screens shot for every other theme (portrait). */
