@@ -22,7 +22,7 @@ if [ ! -d photon_data ]; then
     else zstd -dc "$c.jsonl.zst" | grep -v -e '^{"type":"NominatimDumpFile"' -e '^{"type":"CountryInfo"'
     fi
   done | java $JAVA_OPTS -jar "$JAR" import -import-file - -languages "$PHOTON_LANGUAGES" \
-    -data-dir "$HOME_DIR/import" -j "$(nproc)"
+    -data-dir "$HOME_DIR/import" -j "${PHOTON_THREADS:-2}"
   mv import/photon_data photon_data && rmdir import
 fi
 
