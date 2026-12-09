@@ -22,6 +22,9 @@ typealias Slot<P> = @Composable (params: P, modifier: Modifier) -> Unit
 
 data class InstructionParams(val instruction: Instruction, val onClick: (() -> Unit)? = null)
 
+/** The instruction folded small next to the speed while no action is needed soon; a tap unfolds it. */
+data class CompactInstructionParams(val instruction: Instruction, val onExpand: () -> Unit)
+
 /** Warning about something ahead, shown under the instruction ("Flitser over 400 m"). */
 data class HazardNoticeParams(val hazard: Hazard, val speed: SpeedInfo)
 
@@ -49,6 +52,8 @@ data class MapControlsParams(
     val onToggleSound: () -> Unit,
     val onLocate: () -> Unit,
     val onMenu: () -> Unit,
+    /** Add a stop on the way; null hides the button. */
+    val onAddStop: (() -> Unit)? = null,
 )
 
 data class SpeedSignParams(val limitKmh: Int, val size: Dp = 58.dp)
@@ -104,6 +109,9 @@ data class NavigationHudActions(
     val onMenu: () -> Unit = {},
     val onStop: () -> Unit = {},
     val onEta: () -> Unit = {},
+    val onAddStop: (() -> Unit)? = null,
+    /** Fold or unfold the instruction (see [NavigationHudParams.instructionCollapsed]). */
+    val onToggleInstruction: () -> Unit = {},
     val onAcceptReroute: () -> Unit = {},
     val onDismissReroute: () -> Unit = {},
     val onUndoToast: () -> Unit = {},
@@ -130,6 +138,8 @@ data class NavigationHudParams(
     /** Extra content for debug builds (demo step control), placed under the instruction. */
     val debugContent: (@Composable () -> Unit)? = null,
     val sectionCheck: SectionCheck? = null,
+    /** No action needed soon: the screen decided the instruction may be shown small. */
+    val instructionCollapsed: Boolean = false,
 )
 
 /** All replaceable components, each with a default implementation. */
@@ -152,6 +162,7 @@ data class ThemeSlots(
     val vehicle: Slot<VehicleParams> = DefaultSlots.vehicle,
     val mapMarker: Slot<MapMarkerParams> = DefaultSlots.mapMarker,
     val reportTooltip: Slot<ReportTooltipParams> = DefaultSlots.reportTooltip,
+    val compactInstruction: Slot<CompactInstructionParams> = DefaultSlots.compactInstruction,
 ) {
     companion object {
         /** Slot names as used in theme packages (`"slots": { "vehicle": "pixel" }`). */
@@ -174,6 +185,7 @@ data class ThemeSlots(
                 "vehicle",
                 "mapMarker",
                 "reportTooltip",
+                "compactInstruction",
             )
     }
 }

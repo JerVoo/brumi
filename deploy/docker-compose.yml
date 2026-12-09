@@ -1,0 +1,73 @@
+# Ritmo on one machine: reports/traffic server + database, Valhalla (routing), Photon (search) and a small
+# proxy that puts them under one host name. TLS is done in front of this (reverse proxy on the network).
+# Settings and secrets come from .env next to this file (never in git), see README.md.
+services:
+  db:
+    image: postgis/postgis:17-3.5
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ritmo
+      POSTGRES_USER: ritmo
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?zet POSTGRES_PASSWORD in .env}
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ritmo"]
+      interval: 5s
+      retries: 10
+
+  server:
+    build: ./server
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: jdbc:postgresql://db:5432/ritmo
+      DATABASE_USER: ritmo
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD}
+      DEVICE_SECRET: ${DEVICE_SECRET:?zet DEVICE_SECRET in .env}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      # Override with ROUTING_URL / SEARCH_URL in .env while Valhalla or Photon is still being built.
+      ROUTING_URL: ${ROUTING_URL:-https://${RITMO_DOMAIN:?zet RITMO_DOMAIN in .env}/valhalla}
+      SEARCH_URL: ${SEARCH_URL:-https://${RITMO_DOMAIN}/photon}
+
+  valhalla:
+    image: ghcr.io/valhalla/valhalla-scripted:latest
+    restart: unless-stopped
+    environment:
+      # Every *.osm.pbf in valhalla/custom_files is built into one tile set (see fetch-data.sh).
+      use_tiles_ignore_pbf: "True"
+      build_admins: "True"
+      build_time_zones: "True"
+      build_elevation: "False"
+      build_transit: "False"
+      serve_tiles: "True"
+      server_threads: "6"
+    volumes:
+      - ./valhalla/custom_files:/custom_files
+
+  photon:
+    build: ./photon
+    restart: unless-stopped
+    environment:
+      PHOTON_VERSION: "1.3.0"
+      PHOTON_COUNTRIES: "netherlands belgium luxemburg germany"
+      PHOTON_LANGUAGES: "nl,de,fr,en"
+      # Fewer import threads and more heap: with 8 threads the embedded OpenSearch timed out on bulk inserts.
+      PHOTON_THREADS: "2"
+      JAVA_OPTS: "-Xmx6g"
+    volumes:
+      - ./photon:/photon
+
+  proxy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [server, valhalla, photon]
+    ports:
+      - "80:80"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+
+volumes:
+  dbdata:

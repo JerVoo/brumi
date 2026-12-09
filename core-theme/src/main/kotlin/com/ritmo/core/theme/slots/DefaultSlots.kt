@@ -76,6 +76,40 @@ object DefaultSlots {
     val vehicle: Slot<VehicleParams> = { p, m -> DefaultVehicle(p, m) }
     val mapMarker: Slot<MapMarkerParams> = { p, m -> DefaultMapMarker(p, m) }
     val reportTooltip: Slot<ReportTooltipParams> = { p, m -> DefaultReportTooltip(p, m) }
+    val compactInstruction: Slot<CompactInstructionParams> = { p, m -> DefaultCompactInstruction(p, m) }
+}
+
+/** Small panel: manoeuvre icon, "Afrit 16 · Houten", "over 2,4 km". */
+@Composable
+private fun DefaultCompactInstruction(p: CompactInstructionParams, modifier: Modifier) {
+    val t = RitmoTheme.current
+    val i = p.instruction
+    Row(
+        modifier
+            .widthIn(max = 300.dp)
+            .heightIn(min = 50.dp)
+            .themedSurface(withEffect = false)
+            .clickable(role = Role.Button, onClickLabel = "Instructie vergroten", onClick = p.onExpand)
+            .padding(start = 10.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        ThemedIcon(i.maneuver.iconKey, t.colors.onPanel, size = 24.dp)
+        Column {
+            Text(
+                t.typography.transform(Format.roadLine(i)),
+                style = t.typography.title.copy(fontSize = 14.sp),
+                color = t.colors.onPanel,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                "over ${Format.distance(i.distanceMeters)}",
+                style = t.typography.caption,
+                color = t.colors.onPanelMuted,
+            )
+        }
+    }
 }
 
 /** Makes a component clickable only when an action is given. */
@@ -108,12 +142,21 @@ private fun PortraitHud(p: NavigationHudParams, modifier: Modifier) {
                 .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            t.slots.instructionBanner(InstructionParams(p.instruction), Modifier.fillMaxWidth())
+            if (!p.instructionCollapsed) {
+                t.slots.instructionBanner(
+                    InstructionParams(p.instruction, onClick = p.actions.onToggleInstruction),
+                    Modifier.fillMaxWidth(),
+                )
+            }
             HudWarnings(p)
         }
         t.slots.mapControls(p.controlsParams(), Modifier.align(Alignment.CenterEnd).padding(end = 12.dp))
         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth()) {
-            HudBottomItems(p, Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp))
+            HudBottomItems(
+                p,
+                Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+                compact = p.instructionCollapsed,
+            )
             t.slots.tripPanel(p.tripParams(docked = true), Modifier.fillMaxWidth())
         }
     }
@@ -156,7 +199,12 @@ internal fun ColumnScope.HudWarnings(p: NavigationHudParams) {
 
 /** Toast, reroute advice, then the row with speed sign, current speed and lanes. */
 @Composable
-internal fun HudBottomItems(p: NavigationHudParams, modifier: Modifier) {
+internal fun HudBottomItems(
+    p: NavigationHudParams,
+    modifier: Modifier,
+    /** Show the folded instruction in the speed row (when there are no lanes to show). */
+    compact: Boolean = false,
+) {
     val t = RitmoTheme.current
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         p.toast?.let {
@@ -174,7 +222,14 @@ internal fun HudBottomItems(p: NavigationHudParams, modifier: Modifier) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             p.speed.limitKmh?.let { t.slots.speedSign(SpeedSignParams(it), Modifier) }
             t.slots.currentSpeed(CurrentSpeedParams(p.speed), Modifier)
-            if (p.lanes.isNotEmpty()) t.slots.laneGuidance(LaneGuidanceParams(p.lanes), Modifier)
+            if (p.lanes.isNotEmpty()) {
+                t.slots.laneGuidance(LaneGuidanceParams(p.lanes), Modifier)
+            } else if (compact) {
+                t.slots.compactInstruction(
+                    CompactInstructionParams(p.instruction, p.actions.onToggleInstruction),
+                    Modifier,
+                )
+            }
         }
     }
 }
@@ -186,6 +241,7 @@ internal fun NavigationHudParams.controlsParams() =
         onToggleSound = actions.onToggleSound,
         onLocate = actions.onLocate,
         onMenu = actions.onMenu,
+        onAddStop = actions.onAddStop,
     )
 
 internal fun NavigationHudParams.tripParams(docked: Boolean) =
@@ -403,7 +459,7 @@ internal fun EtaTexts(p: TripPanelParams, modifier: Modifier, uppercase: Boolean
     }
 }
 
-/** Column of square map buttons: report, sound, re-centre, menu. */
+/** Column of square map buttons: report, stop on the way, sound, re-centre, menu. */
 @Composable
 private fun DefaultMapControls(p: MapControlsParams, modifier: Modifier) {
     val t = RitmoTheme.current
@@ -418,6 +474,12 @@ private fun DefaultMapControls(p: MapControlsParams, modifier: Modifier) {
             ),
             Modifier,
         )
+        p.onAddStop?.let {
+            t.slots.actionButton(
+                ActionButtonParams(null, "pin_add", it, contentDescription = "Tussenstop toevoegen"),
+                Modifier,
+            )
+        }
         t.slots.actionButton(
             ActionButtonParams(
                 null,

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -64,6 +65,8 @@ data class MapCamera(
     val bearing: Double = 0.0,
     val tilt: Double = 0.0,
     val follow: Boolean = true,
+    /** Where the vehicle is when the camera looks elsewhere (the driver panned away); null: at [target]. */
+    val vehicle: GeoPoint? = null,
 )
 
 /**
@@ -227,6 +230,18 @@ private fun RitmoMap(
         style?.getSourceAs<GeoJsonSource>(MapStyle.ALTERNATIVES_SOURCE)?.setGeoJson(MapStyle.linesGeoJson(alternatives))
     }
 
+    // Where the vehicle is: the target while following, otherwise where it was last followed (or as given).
+    val following = camera.follow && camera.vehicle == null
+    var lastFollowed by remember { mutableStateOf<GeoPoint?>(null) }
+    var vehicleBearing by remember { mutableStateOf(0.0) }
+    SideEffect {
+        if (following) {
+            lastFollowed = camera.target
+            vehicleBearing = camera.bearing
+        }
+    }
+    val vehicleAt = camera.vehicle ?: if (following) camera.target else lastFollowed
+
     BoxWithConstraints(modifier) {
         val density = LocalDensity.current
         val w = with(density) { maxWidth.toPx() }
@@ -305,7 +320,17 @@ private fun RitmoMap(
                 }
             }
         }
-        if (showVehicle && camera.follow) {
+        // The vehicle stays on its place on the map while the driver drags or pans the map.
+        if (showVehicle && m != null && vehicleAt != null) {
+            @Suppress("UNUSED_EXPRESSION")
+            cameraTick
+            val screen = m.projection.toScreenLocation(LatLng(vehicleAt.lat, vehicleAt.lon))
+            // While following, the map turns with the heading and the vehicle points up; otherwise it keeps its heading.
+            val turn = if (following) 0f else (vehicleBearing - m.cameraPosition.bearing).toFloat()
+            AtScreen(screen.x, screen.y, bottom = false) {
+                theme.slots.vehicle(VehicleParams(bearing = turn), Modifier)
+            }
+        } else if (showVehicle && camera.follow) {
             Box(
                 Modifier.layout { measurable, constraints ->
                     val p = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
@@ -375,5 +400,28 @@ fun overviewCamera(points: List<GeoPoint>): MapCamera {
     // At zoom 15 about 1.5 m per dp (512 px tiles) at our latitudes; a phone shows about 360 dp of map next to the panel.
     val metersPerDpAt15 = 78_271.5 * cos(Math.toRadians(center.lat)) / 32_768.0
     val zoom = 15 - ln(spanMeters * 1.5 / (metersPerDpAt15 * 360)) / ln(2.0)
+    return MapCamera(center, zoom = zoom.coerceIn(5.0, 16.0))
+}
+
+/**
+ * The whole route in a free area of [widthDp] x [heightDp] (the car screen next to its cards), with a
+ * margin. Put the map's anchor in the middle of that area.
+ */
+fun overviewCamera(
+    points: List<GeoPoint>,
+    widthDp: Float,
+    heightDp: Float,
+): MapCamera {
+    val minLat = points.minOf { it.lat }
+    val maxLat = points.maxOf { it.lat }
+    val minLon = points.minOf { it.lon }
+    val maxLon = points.maxOf { it.lon }
+    val center = GeoPoint((minLat + maxLat) / 2, (minLon + maxLon) / 2)
+    val northSouth = GeoPoint(minLat, center.lon).distanceTo(GeoPoint(maxLat, center.lon))
+    val eastWest = GeoPoint(center.lat, minLon).distanceTo(GeoPoint(center.lat, maxLon))
+    val metersPerDpAt15 = 78_271.5 * cos(Math.toRadians(center.lat)) / 32_768.0
+    // 80 % of the area, so the route does not touch the cards.
+    val needed = maxOf(northSouth / (heightDp * 0.8), eastWest / (widthDp * 0.8), 300.0 / widthDp) / metersPerDpAt15
+    val zoom = 15 - ln(needed) / ln(2.0)
     return MapCamera(center, zoom = zoom.coerceIn(5.0, 16.0))
 }

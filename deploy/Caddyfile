@@ -1,0 +1,17 @@
+# One host name for the app: /valhalla -> routing, /photon -> search, the rest -> Ritmo server.
+# No access log: routes and searches of drivers are not stored (privacy rule).
+{
+	admin off
+}
+
+:80 {
+	handle_path /valhalla/* {
+		reverse_proxy valhalla:8002
+	}
+	handle_path /photon/* {
+		reverse_proxy photon:2322
+	}
+	handle {
+		reverse_proxy server:8080
+	}
+}
