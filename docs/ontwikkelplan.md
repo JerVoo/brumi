@@ -587,3 +587,5 @@ Uitgaande van één ervaren Android-ontwikkelaar voltijds plus een backend-ontwi
 
 **2026-12-09** — Issue #16: updatecontrole. Releasebuilds vragen bij het opstarten de laatste GitHub-release op (`api.github.com`, zonder identificatie of geïnstalleerde versie). Is die nieuwer, dan toont de app alleen het scherm "Nieuwe versie beschikbaar" met een downloadknop voor de APK; verder gaan kan pas na installeren. Tijdens een rit wacht de melding tot de rit voorbij is. Lukt de controle niet (offline, limiet), dan werkt de app gewoon. Debugbuilds controleren niet.
 Ook: zoeken werkte niet in v0.1.4 omdat de CI-secret `BRUMI_SERVER_URL` ontbrak (de app viel terug op de publieke Photon, die niet meer reageert). De release-workflow stopt nu met een melding als die secret ontbreekt.
+
+**2026-12-09** — Issue #18: de automatische tag na een merge faalde omdat de runner geen git-identiteit heeft voor een annotated tag. De job zet nu `github-actions[bot]` als tagger. `v0.1.5` is met de hand getagd.
