@@ -410,7 +410,7 @@ class NavigationRun(
     fun reported(type: ReportType) {
         val at = lastPoint
         if (!reports.available || at == null) {
-            toast(ToastMessage("Melden lukt nu niet: geen verbinding met de Ritmo-server"))
+            toast(ToastMessage("Melden lukt nu niet: geen verbinding met de Brumi-server"))
             return
         }
         // Sent straight away; the subtype can follow in the panel that opens now.

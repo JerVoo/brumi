@@ -147,7 +147,7 @@ class CarHomeScreen(
         map.mode = CarMapMode.Browse
         return CarPanel.Items(
             owner = this,
-            title = "Ritmo",
+            title = "Brumi",
             items =
                 places?.take(MAX_ROWS)?.map { p ->
                     CarListItem(p.label, distanceText(p.place), p.iconKey) { openPlace(p.place) }
@@ -162,7 +162,7 @@ class CarHomeScreen(
         val b =
             PlaceListNavigationTemplate
                 .Builder()
-                .setTitle("Ritmo")
+                .setTitle("Brumi")
                 .setHeaderAction(Action.APP_ICON)
                 .setActionStrip(ActionStrip.Builder().apply { hostActions().forEach(::addAction) }.build())
                 .setMapActionStrip(mapActions())

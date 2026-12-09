@@ -99,7 +99,7 @@ class JsonHttp(
         }
 
     companion object {
-        const val USER_AGENT = "Ritmo/0.1 (Android navigation app)"
+        const val USER_AGENT = "Brumi/0.1 (Android navigation app)"
         private val JSON = "application/json".toMediaType()
 
         fun defaultClient(): OkHttpClient =
