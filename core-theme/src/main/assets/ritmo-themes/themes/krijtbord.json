@@ -1,0 +1,35 @@
+{
+  "id": "krijtbord",
+  "name": "Krijtbord",
+  "group": "Materiaal en sfeer",
+  "day": "krijtbord-dag",
+  "night": "krijtbord-dag",
+  "fonts": {
+    "display": "cabin-sketch",
+    "body": "kalam",
+    "displayWeight": 800
+  },
+  "shapes": {
+    "panel": {
+      "type": "rounded",
+      "size": 12.0
+    },
+    "control": {
+      "type": "rounded",
+      "size": 10.0
+    },
+    "badge": {
+      "type": "rounded",
+      "size": 8.0
+    },
+    "chip": {
+      "type": "rounded",
+      "size": 10.0
+    }
+  },
+  "borderWidth": 3.0,
+  "effect": {
+    "type": "none"
+  },
+  "mapDecor": "classic"
+}

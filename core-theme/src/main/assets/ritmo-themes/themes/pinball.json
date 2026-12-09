@@ -1,0 +1,41 @@
+{
+  "id": "pinball",
+  "name": "Pinball",
+  "group": "Games en speels",
+  "day": "pinball-dag",
+  "night": "pinball-dag",
+  "fonts": {
+    "display": "dotgothic",
+    "body": "bungee",
+    "displayWeight": 800
+  },
+  "shapes": {
+    "panel": {
+      "type": "rounded",
+      "size": 8.0
+    },
+    "control": {
+      "type": "rounded",
+      "size": 6.0
+    },
+    "badge": {
+      "type": "rounded",
+      "size": 6.0
+    },
+    "chip": {
+      "type": "rounded",
+      "size": 6.0
+    }
+  },
+  "borderWidth": 3.0,
+  "effect": {
+    "type": "none"
+  },
+  "mapDecor": "classic",
+  "slots": {
+    "instructionBanner": "neon",
+    "hazardNotice": "neon",
+    "vehicle": "neon",
+    "mapMarker": "neon"
+  }
+}

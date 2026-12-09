@@ -1,0 +1,39 @@
+{
+  "id": "brutalisme",
+  "name": "Brutalisme",
+  "group": "Kunst en stijl",
+  "day": "brutalisme-dag",
+  "night": "brutalisme-nacht",
+  "fonts": {
+    "display": "archivo-black",
+    "body": "space-mono",
+    "displayWeight": 800
+  },
+  "shapes": {
+    "panel": {
+      "type": "straight"
+    },
+    "control": {
+      "type": "straight"
+    },
+    "badge": {
+      "type": "straight"
+    },
+    "chip": {
+      "type": "straight"
+    }
+  },
+  "borderWidth": 4.0,
+  "effect": {
+    "type": "hard",
+    "color": "#FF000000",
+    "dx": 8.0,
+    "dy": 8.0
+  },
+  "mapDecor": "classic",
+  "texture": {
+    "type": "dots",
+    "color": "#2EA5A59E",
+    "size": 14
+  }
+}

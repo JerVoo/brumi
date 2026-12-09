@@ -1,0 +1,90 @@
+{
+  "id": "art-nouveau-nacht",
+  "dark": true,
+  "colors": {
+    "background": "#1E180B",
+    "panel": "#29210F",
+    "panelAlt": "#372D15",
+    "onPanel": "#E9E7E2",
+    "border": "#465D3C",
+    "accent": "#BB5DA4",
+    "onAccent": "#111111",
+    "danger": "#B63C30",
+    "onDanger": "#FFFFFF",
+    "positive": "#7DAE6A",
+    "positiveText": "#8CB77B",
+    "warning": "#3B3116",
+    "onWarning": "#E1C1D9",
+    "scrim": "#99000000",
+    "onPanelMuted": "#BDBAB3",
+    "accentDeep": "#8C467B",
+    "onAccentMuted": "#CBB2C6",
+    "control": "#302812",
+    "controlBorder": "#465D3C",
+    "warningBorder": "#885E72",
+    "reportIcon": "#CF5549",
+    "locateIcon": "#C36FAE",
+    "speedNumber": "#E9E7E2"
+  },
+  "map": {
+    "land": "#1E180B",
+    "field": "#251F0E",
+    "park": "#252A14",
+    "water": "#1D2A23",
+    "block": "#302812",
+    "minorRoad": "#4C3F24",
+    "majorRoad": "#635536",
+    "motorway": "#7E6730",
+    "motorwayEdge": "#413A25",
+    "laneMarking": "#ACC3A2",
+    "median": "#252A14",
+    "route": "#C068AA",
+    "routeAlternative": "#6F405A",
+    "busy": "#F29A2E",
+    "jam": "#CA4335",
+    "vehicle": "#A89E8A",
+    "vehicleInner": "#111111",
+    "label": "#CFCABE",
+    "tree": "#2A3824",
+    "gantry": "#91AF83",
+    "hazard": "#CA4335"
+  },
+  "reportColors": {
+    "flitser": "#D7261E",
+    "file": "#E8590C",
+    "ongeluk": "#7B2CBF",
+    "werk": "#FF7A00",
+    "politie": "#1A4FB5",
+    "gevaar": "#F2B705",
+    "traject": "#1A6DE0",
+    "stil": "#0E7C86",
+    "wegdek": "#8B5A2B",
+    "dicht": "#C8102E",
+    "pech": "#5A6B7B"
+  },
+  "badge": {
+    "shape": "circle",
+    "fill": "@report",
+    "stroke": "#29210F",
+    "strokeWidth": 2.5,
+    "glyph": "@contrast",
+    "glyphScale": 0.6
+  },
+  "reportTile": {
+    "background": "@report",
+    "content": "@contrast",
+    "border": "@report"
+  },
+  "speedSign": {
+    "fill": "#F4F4F4",
+    "ring": "#D7261E",
+    "text": "#1B1F24"
+  },
+  "matrix": {
+    "background": "#0B0B0C",
+    "cell": "#000000",
+    "red": "#E5322B",
+    "white": "#F2F2F2",
+    "frame": "#0B0B0C"
+  }
+}

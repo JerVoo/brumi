@@ -1,0 +1,42 @@
+{
+  "id": "borduurgaren",
+  "name": "Borduurgaren",
+  "group": "Materiaal en sfeer",
+  "day": "borduurgaren-dag",
+  "night": "borduurgaren-nacht",
+  "fonts": {
+    "display": "sniglet",
+    "body": "nunito",
+    "displayWeight": 800
+  },
+  "shapes": {
+    "panel": {
+      "type": "rounded",
+      "size": 18.0
+    },
+    "control": {
+      "type": "rounded",
+      "size": 14.0
+    },
+    "badge": {
+      "type": "rounded",
+      "size": 8.0
+    },
+    "chip": {
+      "type": "pill"
+    }
+  },
+  "borderWidth": 2.0,
+  "effect": {
+    "type": "hard",
+    "color": "#FFD6CAB2",
+    "dx": 0.0,
+    "dy": 3.0
+  },
+  "mapDecor": "classic",
+  "texture": {
+    "type": "dots",
+    "color": "#2ED6CAB2",
+    "size": 8
+  }
+}

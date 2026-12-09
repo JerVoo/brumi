@@ -24,21 +24,17 @@ class ThemePackageTest {
     private val themes = TestThemes.all
 
     @Test
-    fun `catalogue contains the classic themes, the four early themes and the internal test theme`() {
-        assertEquals(
-            listOf(
-                "klassiek-licht",
-                "klassiek-donker",
-                "klassiek-nacht",
-                "pixel-rpg",
-                "retro-arcade",
-                "steampunk",
-                "cyberpunk",
-                "test-pixel",
-            ),
-            themes.map { it.id },
-        )
+    fun `catalogue starts with the classic themes, has all prototype themes and ends with the test theme`() {
+        val ids = themes.map { it.id }
+        assertEquals(listOf("klassiek-licht", "klassiek-donker", "klassiek-nacht"), ids.take(3))
+        assertEquals("test-pixel", ids.last())
         assertTrue(themes.single { it.id == "test-pixel" }.internal)
+        // The 43 themes of the prototype (prototypes/telefoon.html), each once.
+        assertEquals(43, ids.count { it != "test-pixel" })
+        assertEquals(ids.size, ids.toSet().size)
+        listOf("pixel-rpg", "retro-arcade", "steampunk", "cyberpunk", "kerst", "halloween", "e-ink").forEach {
+            assertTrue("$it missing", it in ids)
+        }
     }
 
     @Test
@@ -115,12 +111,13 @@ class ThemePackageTest {
     }
 
     @Test
-    fun `klassiek licht and donker use the default slots, the other themes replace components`() {
+    fun `klassiek licht and donker use the default slots, the early themes replace components`() {
         themes.filter { it.id in listOf("klassiek-licht", "klassiek-donker") }.forEach { theme ->
             assertSame(DefaultSlots.vehicle, theme.slots.vehicle)
             assertTrue(theme.overriddenSlots.isEmpty())
         }
-        themes.filter { it.id !in listOf("klassiek-licht", "klassiek-donker") }.forEach { theme ->
+        val early = listOf("klassiek-nacht", "pixel-rpg", "retro-arcade", "steampunk", "cyberpunk", "test-pixel")
+        themes.filter { it.id in early }.forEach { theme ->
             assertTrue("${theme.id} should replace components", theme.overriddenSlots.size >= 3)
             assertNotSame("${theme.id} vehicle", DefaultSlots.vehicle, theme.slots.vehicle)
         }
