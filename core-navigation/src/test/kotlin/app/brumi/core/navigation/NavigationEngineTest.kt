@@ -81,6 +81,21 @@ class NavigationEngineTest {
     }
 
     @Test
+    fun `a single stray fix keeps the vehicle on the route`() {
+        val onRoute = GeoPoint(start.lat + 200 / 111_195.0, 5.0)
+        val stray = GeoPoint(onRoute.lat, 5.003)
+        val u = engine.update(LocationFix(stray, 14.0, accuracyMeters = 8.0))
+        assertTrue(u.snapped.distanceTo(onRoute) < 5.0)
+        assertFalse(u.offRoute)
+    }
+
+    @Test
+    fun `imprecise fixes never count as leaving the route`() {
+        val away = GeoPoint(start.lat, 5.01)
+        repeat(5) { assertFalse(engine.update(LocationFix(away, 10.0, accuracyMeters = 500.0)).offRoute) }
+    }
+
+    @Test
     fun `arrival is detected near the destination`() {
         assertTrue(engine.update(LocationFix(end, 0.0)).arrived)
     }
