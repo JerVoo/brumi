@@ -3,12 +3,12 @@ package com.ritmo.core.map
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -45,6 +45,7 @@ import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.sources.GeoJsonSource
@@ -164,14 +165,22 @@ private fun RitmoMap(
     val mapView =
         remember {
             MapLibre.getInstance(context)
-            MapView(context).apply { onCreate(null) }
+            // Texture mode draws the map in the same frame as the overlays on top of it, so they move together.
+            MapView(
+                context,
+                MapLibreMapOptions.createFromAttributes(context).textureMode(true),
+            ).apply { onCreate(null) }
         }
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
     val onMoved by rememberUpdatedState(onUserMovedMap)
     val onLong by rememberUpdatedState(onLongPress)
-    // Bumped on every camera move so overlays tied to a coordinate (the pin) follow the map.
+    // Bumped on every camera move. Overlays tied to a coordinate read it while being placed, not while being
+    // composed: a pan then only moves them, in the same frame as the map, without rebuilding the screen.
     var cameraTick by remember { mutableIntStateOf(0) }
+    val tick = { cameraTick }
+    // Whether this map has been put anywhere yet; a fresh map without one starts at zoom 0 (the whole world).
+    var positioned by remember { mutableStateOf(false) }
 
     DisposableEffect(lifecycle, mapView) {
         val observer =
@@ -198,6 +207,12 @@ private fun RitmoMap(
             m.uiSettings.isLogoEnabled = false
             m.uiSettings.isAttributionEnabled = false
             m.uiSettings.isCompassEnabled = false
+            // A new map (another screen, or the same screen after a theme change) starts where the last one was.
+            LastCamera.position?.let {
+                m.moveCamera(CameraUpdateFactory.newCameraPosition(it))
+                positioned = true
+            }
+            m.addOnCameraIdleListener { LastCamera.position = m.cameraPosition }
             m.addOnCameraMoveStartedListener { reason ->
                 if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) onMoved()
             }
@@ -232,12 +247,15 @@ private fun RitmoMap(
 
     // Where the vehicle is: the target while following, otherwise where it was last followed (or as given).
     val following = camera.follow && camera.vehicle == null
-    var lastFollowed by remember { mutableStateOf<GeoPoint?>(null) }
-    var vehicleBearing by remember { mutableStateOf(0.0) }
+    // Remembered across maps too, so the vehicle is still there after a theme change or another screen.
+    var lastFollowed by remember { mutableStateOf(LastCamera.vehicle) }
+    var vehicleBearing by remember { mutableStateOf(LastCamera.vehicleBearing) }
     SideEffect {
         if (following) {
             lastFollowed = camera.target
             vehicleBearing = camera.bearing
+            LastCamera.vehicle = camera.target
+            LastCamera.vehicleBearing = camera.bearing
         }
     }
     val vehicleAt = camera.vehicle ?: if (following) camera.target else lastFollowed
@@ -248,7 +266,23 @@ private fun RitmoMap(
         val h = with(density) { maxHeight.toPx() }
         LaunchedEffect(map, camera, w, h, anchor) {
             val m = map ?: return@LaunchedEffect
-            if (!camera.follow) return@LaunchedEffect
+            if (!camera.follow) {
+                // The driver moves the map; only a map that has never been placed goes to the screen's camera.
+                if (!positioned) {
+                    m.moveCamera(
+                        CameraUpdateFactory.newCameraPosition(
+                            CameraPosition
+                                .Builder()
+                                .target(LatLng(camera.target.lat, camera.target.lon))
+                                .zoom(camera.zoom)
+                                .build(),
+                        ),
+                    )
+                    positioned = true
+                }
+                return@LaunchedEffect
+            }
+            positioned = true
             // Padding moves the camera's centre to the anchor point.
             val left = ((2 * anchor.x - 1) * w).coerceAtLeast(0f).toDouble()
             val right = ((1 - 2 * anchor.x) * w).coerceAtLeast(0f).toDouble()
@@ -268,45 +302,41 @@ private fun RitmoMap(
         AndroidView({ mapView }, Modifier.fillMaxSize())
         val m = map
         if (pin != null && m != null) {
-            @Suppress("UNUSED_EXPRESSION")
-            cameraTick
-            val screen = m.projection.toScreenLocation(LatLng(pin.lat, pin.lon))
-            val pinPx = with(density) { PIN_SIZE.roundToPx() }
-            PinMarker(
-                Modifier
-                    .offset { IntOffset((screen.x - pinPx / 2f).roundToInt(), (screen.y - pinPx).roundToInt()) },
-            )
+            val pinPx = with(density) { PIN_SIZE.toPx() }
+            AtPoint(m, pin, tick, bottom = true, extraLift = -pinPx) { PinMarker(Modifier) }
         }
         if (m != null && marks.isNotEmpty()) {
-            @Suppress("UNUSED_EXPRESSION")
-            cameraTick
-            marks.forEach { mark ->
-                val screen = m.projection.toScreenLocation(LatLng(mark.point.lat, mark.point.lon))
-                if (screen.x !in -MARK_MARGIN..w + MARK_MARGIN ||
-                    screen.y !in -MARK_MARGIN..h + MARK_MARGIN
-                ) {
-                    return@forEach
+            // Only the marks on or near the screen; the set changes far less often than the camera.
+            val visible by remember(m, marks, w, h) {
+                derivedStateOf {
+                    tick()
+                    marks.filter { mark ->
+                        val screen = m.projection.toScreenLocation(LatLng(mark.point.lat, mark.point.lon))
+                        screen.x in -MARK_MARGIN..w + MARK_MARGIN && screen.y in -MARK_MARGIN..h + MARK_MARGIN
+                    }
                 }
+            }
+            visible.forEach { mark ->
                 key(mark) {
                     when (mark) {
                         // A report sits on the road; a gantry stands above it, its foot on the road.
                         is MapMark.Report -> {
-                            AtScreen(screen.x, screen.y, bottom = false) {
+                            AtPoint(m, mark.point, tick, bottom = false) {
                                 theme.slots.mapMarker(MapMarkerParams(mark.hazard), Modifier)
                             }
                             if (mark.focus) {
                                 val lift = with(density) { TOOLTIP_LIFT.toPx() }
-                                AtScreen(screen.x, screen.y - lift, bottom = true) {
+                                AtPoint(m, mark.point, tick, bottom = true, extraLift = lift) {
                                     theme.slots.reportTooltip(ReportTooltipParams(mark.hazard), Modifier)
                                 }
                             }
                         }
                         is MapMark.LimitChange ->
-                            AtScreen(screen.x, screen.y, bottom = false) {
+                            AtPoint(m, mark.point, tick, bottom = false) {
                                 theme.slots.speedSign(SpeedSignParams(mark.limitKmh, size = LIMIT_SIGN_SIZE), Modifier)
                             }
                         is MapMark.Gantry ->
-                            AtScreen(screen.x, screen.y, bottom = true) {
+                            AtPoint(m, mark.point, tick, bottom = true) {
                                 theme.slots.matrixBoard(
                                     MatrixBoardParams(mark.board),
                                     Modifier.graphicsLayer {
@@ -322,12 +352,10 @@ private fun RitmoMap(
         }
         // The vehicle stays on its place on the map while the driver drags or pans the map.
         if (showVehicle && m != null && vehicleAt != null) {
-            @Suppress("UNUSED_EXPRESSION")
-            cameraTick
-            val screen = m.projection.toScreenLocation(LatLng(vehicleAt.lat, vehicleAt.lon))
             // While following, the map turns with the heading and the vehicle points up; otherwise it keeps its heading.
-            val turn = if (following) 0f else (vehicleBearing - m.cameraPosition.bearing).toFloat()
-            AtScreen(screen.x, screen.y, bottom = false) {
+            val mapBearing by remember(m) { derivedStateOf { tick().let { m.cameraPosition.bearing } } }
+            val turn = if (following) 0f else (vehicleBearing - mapBearing).toFloat()
+            AtPoint(m, vehicleAt, tick, bottom = false) {
                 theme.slots.vehicle(VehicleParams(bearing = turn), Modifier)
             }
         } else if (showVehicle && camera.follow) {
@@ -351,27 +379,36 @@ private fun RitmoMap(
     }
 }
 
-/** Places [content] with its centre (or its bottom centre) on a screen point of the map. */
+/** The last camera of any map, so a new map continues where the previous one was. */
+private object LastCamera {
+    var position: CameraPosition? = null
+
+    /** Where the vehicle was last followed, and its heading. */
+    var vehicle: GeoPoint? = null
+    var vehicleBearing: Double = 0.0
+}
+
+/**
+ * Places [content] with its centre (or, with [bottom], its bottom centre) on [point], [extraLift] px higher.
+ * The map position is worked out while placing, so a camera move ([tick]) only moves the content.
+ */
 @Composable
-private fun AtScreen(
-    x: Float,
-    y: Float,
+private fun AtPoint(
+    map: MapLibreMap,
+    point: GeoPoint,
+    tick: () -> Int,
     bottom: Boolean,
+    extraLift: Float = 0f,
     content: @Composable () -> Unit,
 ) {
     Box(
         Modifier.layout { measurable, constraints ->
             val p = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
             layout(constraints.maxWidth, constraints.maxHeight) {
-                p.place(
-                    IntOffset(
-                        (x - p.width / 2f).roundToInt(),
-                        (
-                            y -
-                                if (bottom) p.height.toFloat() else p.height / 2f
-                        ).roundToInt(),
-                    ),
-                )
+                tick()
+                val screen = map.projection.toScreenLocation(LatLng(point.lat, point.lon))
+                val up = if (bottom) p.height.toFloat() else p.height / 2f
+                p.place(IntOffset((screen.x - p.width / 2f).roundToInt(), (screen.y - up - extraLift).roundToInt()))
             }
         },
     ) { content() }
