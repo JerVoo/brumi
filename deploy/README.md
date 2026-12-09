@@ -1,18 +1,18 @@
-# Ritmo-server installeren
+# Brumi-server installeren
 
-Alles op één Linux-machine met Docker: de Ritmo-server (meldingen, verkeer, config) met PostgreSQL/PostGIS,
+Alles op één Linux-machine met Docker: de Brumi-server (meldingen, verkeer, config) met PostgreSQL/PostGIS,
 Valhalla (routes) en Photon (zoeken) voor Nederland, België, Luxemburg en Duitsland. Een kleine proxy (Caddy) zet
 alles onder één hostnaam:
 
 | Pad | Dienst |
 |---|---|
-| `/v1/…`, `/admin` | Ritmo-server |
+| `/v1/…`, `/admin` | Brumi-server |
 | `/valhalla/…` | Valhalla (`/route`, `/trace_attributes`) |
 | `/photon/…` | Photon (`/api`, `/reverse`) |
 
 HTTPS regelt een reverse proxy ervoor (bijvoorbeeld Nginx Proxy Manager). De server geeft via `/v1/config` de
 adressen van routering en zoeken door aan de app, dus de app hoeft alleen het adres van de server te kennen
-(`RITMO_SERVER_URL`).
+(`BRUMI_SERVER_URL`).
 
 ## Benodigd
 
@@ -23,9 +23,9 @@ adressen van routering en zoeken door aan de app, dus de app hoeft alleen het ad
 ## Installeren
 
 ```
-cd /opt/ritmo                      # kopie van deze map
+cd /opt/brumi                      # kopie van deze map
 mkdir server && cp -r ../server/Dockerfile ../server/build/install server/   # na: ./gradlew -p server installDist
-cp .env.example .env               # vul RITMO_DOMAIN en de geheimen in (openssl rand -hex 32)
+cp .env.example .env               # vul BRUMI_DOMAIN en de geheimen in (openssl rand -hex 32)
 ./fetch-data.sh                    # OSM-extracten voor de routes (~6 GB)
 docker compose up -d --build
 ```
@@ -39,7 +39,7 @@ landendumps van GraphHopper (ook ongeveer een uur). Volgen met `docker compose l
 daarna om, dus de app blijft werken. Eens per week via cron:
 
 ```
-0 3 * * 0  ritmo  /opt/ritmo/update-data.sh >> /opt/ritmo/update.log 2>&1
+0 3 * * 0  brumi  /opt/brumi/update-data.sh >> /opt/brumi/update.log 2>&1
 ```
 
 Een nieuwe versie van de server: `./gradlew -p server installDist`, `build/install` en `Dockerfile` naar
@@ -53,4 +53,4 @@ beheerscherm `/admin` hoort alleen vanaf het eigen netwerk bereikbaar te zijn.
 
 ## Huidige installatie
 
-Homelab, VM 113 `ritmo` (10.10.20.113), `https://ritmo.homelab.veldhuizenvoortman.nl` via Nginx Proxy Manager.
+Homelab, VM 113 (10.10.20.113), achter Nginx Proxy Manager. Het adres staat als `BRUMI_SERVER_URL` in `local.properties`.

@@ -4,7 +4,7 @@ plugins {
     application
 }
 
-group = "com.ritmo"
+group = "app.brumi"
 version = "0.1.0"
 
 val ktor = "3.6.2"
@@ -14,7 +14,7 @@ kotlin {
 }
 
 application {
-    mainClass.set("com.ritmo.server.ApplicationKt")
+    mainClass.set("app.brumi.server.ApplicationKt")
 }
 
 dependencies {

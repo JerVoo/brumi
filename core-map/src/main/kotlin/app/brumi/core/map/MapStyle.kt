@@ -1,0 +1,350 @@
+package app.brumi.core.map
+
+import androidx.compose.ui.graphics.Color
+import app.brumi.core.theme.tokens.MapPalette
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonObject
+import kotlin.math.roundToInt
+
+/** Where the vector tiles and label fonts come from. Provided by the app (see [LocalMapSource]). */
+data class MapSource(val tilesUrl: String, val glyphsUrl: String)
+
+/**
+ * Builds a MapLibre style (JSON) for OpenMapTiles vector tiles from a theme's [MapPalette].
+ * Every theme therefore gets its own day and night map without separate style files.
+ */
+object MapStyle {
+    const val ROUTE_SOURCE = "brumi-route"
+    const val ALTERNATIVES_SOURCE = "brumi-alternatives"
+    const val TRAFFIC_SOURCE = "brumi-traffic"
+
+    fun build(m: MapPalette, source: MapSource, labelFont: String = "Noto Sans Regular"): String =
+        buildJsonObject {
+            put("version", 8)
+            put("name", "Brumi")
+            put("glyphs", source.glyphsUrl)
+            putJsonObject("sources") {
+                putJsonObject("omt") {
+                    put("type", "vector")
+                    put("url", source.tilesUrl)
+                }
+                putJsonObject(ALTERNATIVES_SOURCE) {
+                    put("type", "geojson")
+                    put(
+                        "data",
+                        buildJsonObject {
+                            put("type", "FeatureCollection")
+                            put("features", JsonArray(emptyList()))
+                        },
+                    )
+                }
+                putJsonObject(TRAFFIC_SOURCE) {
+                    put("type", "geojson")
+                    put(
+                        "data",
+                        buildJsonObject {
+                            put("type", "FeatureCollection")
+                            put("features", JsonArray(emptyList()))
+                        },
+                    )
+                }
+                putJsonObject(ROUTE_SOURCE) {
+                    put("type", "geojson")
+                    put(
+                        "data",
+                        buildJsonObject {
+                            put("type", "FeatureCollection")
+                            put("features", JsonArray(emptyList()))
+                        },
+                    )
+                }
+            }
+            put("layers", JsonArray(layers(m, labelFont)))
+        }.toString()
+
+    private fun layers(m: MapPalette, font: String): List<JsonElement> =
+        buildList {
+            add(layer("background", "background", paint = mapOf("background-color" to c(m.land))))
+            add(fill("landcover-wood", "landcover", m.park, filter = inClass("wood", "forest")))
+            add(fill("landcover-grass", "landcover", m.field, filter = inClass("grass", "farmland", "meadow")))
+            add(fill("park", "park", m.park))
+            add(fill("water", "water", m.water))
+            add(
+                layer(
+                    "waterway",
+                    "line",
+                    "waterway",
+                    paint = mapOf("line-color" to c(m.water), "line-width" to zoomed(10 to 1.0, 16 to 4.0)),
+                ),
+            )
+            add(fill("building", "building", m.block, minZoom = 14))
+            // Casings first, then fills, from minor to motorway, so bigger roads lie on top.
+            add(road("road-minor-casing", m.roadEdge, minor, zoomed(13 to 1.5, 18 to 16.0), minZoom = 13))
+            add(road("road-major-casing", m.roadEdge, major, zoomed(9 to 1.5, 18 to 24.0)))
+            add(road("road-motorway-casing", m.motorwayEdge, motorway, zoomed(6 to 1.5, 18 to 30.0)))
+            add(road("road-minor", m.minorRoad, minor, zoomed(13 to 1.0, 18 to 13.0), minZoom = 13))
+            add(road("road-major", m.majorRoad, major, zoomed(9 to 1.0, 18 to 20.0)))
+            add(road("road-motorway", m.motorway, motorway, zoomed(6 to 1.0, 18 to 26.0)))
+            // Dashed centre lines on bigger roads (the designs' lane markings); also keeps dark themes' roads readable.
+            add(
+                layer(
+                    "road-marking",
+                    "line",
+                    "transportation",
+                    filter = inClass("motorway", "trunk", "primary", "secondary", "tertiary"),
+                    minZoom = 13,
+                    paint =
+                        mapOf(
+                            "line-color" to c(m.laneMarking),
+                            "line-width" to zoomed(13 to 0.6, 18 to 2.5),
+                            "line-dasharray" to JsonArray(listOf(JsonPrimitive(3), JsonPrimitive(3))),
+                            "line-opacity" to JsonPrimitive(0.8),
+                        ),
+                ),
+            )
+            add(
+                layer(
+                    "alternative-route",
+                    "line",
+                    null,
+                    source = ALTERNATIVES_SOURCE,
+                    layout = mapOf("line-cap" to JsonPrimitive("round"), "line-join" to JsonPrimitive("round")),
+                    paint =
+                        mapOf(
+                            "line-color" to c(m.routeAlternative),
+                            "line-width" to zoomed(8 to 3.0, 18 to 12.0),
+                        ),
+                ),
+            )
+            add(
+                layer(
+                    "route-casing",
+                    "line",
+                    null,
+                    source = ROUTE_SOURCE,
+                    layout = mapOf("line-cap" to JsonPrimitive("round"), "line-join" to JsonPrimitive("round")),
+                    paint = mapOf("line-color" to c(m.roadEdge), "line-width" to zoomed(8 to 6.0, 18 to 22.0)),
+                ),
+            )
+            add(
+                layer(
+                    "route",
+                    "line",
+                    null,
+                    source = ROUTE_SOURCE,
+                    layout = mapOf("line-cap" to JsonPrimitive("round"), "line-join" to JsonPrimitive("round")),
+                    paint = mapOf("line-color" to c(m.route), "line-width" to zoomed(8 to 4.0, 18 to 16.0)),
+                ),
+            )
+            // Live traffic on top of the route: jams and busy stretches in the theme's colours, closures and
+            // roadworks dashed in the hazard colour.
+            val level =
+                buildJsonArray {
+                    add(JsonPrimitive("get"))
+                    add(JsonPrimitive("level"))
+                }
+            val byLevel =
+                buildJsonArray {
+                    add(JsonPrimitive("match"))
+                    add(level)
+                    add(JsonPrimitive("file"))
+                    add(c(m.jam))
+                    add(JsonPrimitive("druk"))
+                    add(c(m.busy))
+                    add(c(m.hazard))
+                }
+
+            fun geometry(type: String) =
+                buildJsonArray {
+                    add(JsonPrimitive("=="))
+                    add(JsonPrimitive("\$type"))
+                    add(JsonPrimitive(type))
+                }
+            add(
+                layer(
+                    "traffic-lines",
+                    "line",
+                    null,
+                    source = TRAFFIC_SOURCE,
+                    filter = geometry("LineString"),
+                    layout = mapOf("line-cap" to JsonPrimitive("butt"), "line-join" to JsonPrimitive("round")),
+                    paint =
+                        mapOf(
+                            "line-color" to byLevel,
+                            "line-width" to zoomed(8 to 2.5, 18 to 9.0),
+                            "line-dasharray" to JsonArray(listOf(JsonPrimitive(2), JsonPrimitive(1))),
+                        ),
+                ),
+            )
+            add(
+                layer(
+                    "traffic-points",
+                    "circle",
+                    null,
+                    source = TRAFFIC_SOURCE,
+                    filter = geometry("Point"),
+                    paint =
+                        mapOf(
+                            "circle-color" to byLevel,
+                            "circle-radius" to zoomed(8 to 2.5, 18 to 9.0),
+                            "circle-stroke-color" to c(m.land),
+                            "circle-stroke-width" to JsonPrimitive(1),
+                        ),
+                ),
+            )
+            add(
+                layer(
+                    "road-name",
+                    "symbol",
+                    "transportation_name",
+                    minZoom = 14,
+                    layout =
+                        mapOf(
+                            "symbol-placement" to JsonPrimitive("line"),
+                            "text-field" to JsonPrimitive("{name}"),
+                            "text-font" to JsonArray(listOf(JsonPrimitive(font))),
+                            "text-size" to zoomed(14 to 11.0, 18 to 14.0),
+                        ),
+                    paint =
+                        mapOf(
+                            "text-color" to c(m.label),
+                            "text-halo-color" to c(m.land),
+                            "text-halo-width" to JsonPrimitive(1.5),
+                        ),
+                ),
+            )
+            add(
+                layer(
+                    "place",
+                    "symbol",
+                    "place",
+                    filter = inClass("city", "town", "village", "suburb"),
+                    layout =
+                        mapOf(
+                            "text-field" to JsonPrimitive("{name}"),
+                            "text-font" to JsonArray(listOf(JsonPrimitive(font))),
+                            "text-size" to zoomed(6 to 11.0, 14 to 16.0),
+                        ),
+                    paint =
+                        mapOf(
+                            "text-color" to c(m.label),
+                            "text-halo-color" to c(m.land),
+                            "text-halo-width" to JsonPrimitive(1.5),
+                        ),
+                ),
+            )
+        }
+
+    private val motorway = inClass("motorway", "trunk")
+    private val major = inClass("primary", "secondary")
+    private val minor = inClass("tertiary", "minor", "service")
+
+    private fun road(id: String, color: Color, filter: JsonElement, width: JsonElement, minZoom: Int? = null) =
+        layer(
+            id,
+            "line",
+            "transportation",
+            filter = filter,
+            minZoom = minZoom,
+            layout = mapOf("line-cap" to JsonPrimitive("round"), "line-join" to JsonPrimitive("round")),
+            paint = mapOf("line-color" to c(color), "line-width" to width),
+        )
+
+    private fun fill(id: String, sourceLayer: String, color: Color, filter: JsonElement? = null, minZoom: Int? = null) =
+        layer(id, "fill", sourceLayer, filter = filter, minZoom = minZoom, paint = mapOf("fill-color" to c(color)))
+
+    private fun layer(
+        id: String,
+        type: String,
+        sourceLayer: String? = null,
+        source: String = "omt",
+        filter: JsonElement? = null,
+        minZoom: Int? = null,
+        layout: Map<String, JsonElement> = emptyMap(),
+        paint: Map<String, JsonElement> = emptyMap(),
+    ): JsonObject =
+        buildJsonObject {
+            put("id", id)
+            put("type", type)
+            if (type != "background") put("source", source)
+            if (sourceLayer != null) put("source-layer", sourceLayer)
+            if (filter != null) put("filter", filter)
+            if (minZoom != null) put("minzoom", minZoom)
+            if (layout.isNotEmpty()) put("layout", JsonObject(layout))
+            if (paint.isNotEmpty()) put("paint", JsonObject(paint))
+        }
+
+    private fun inClass(vararg classes: String) =
+        buildJsonArray {
+            add(JsonPrimitive("in"))
+            add(JsonPrimitive("class"))
+            classes.forEach { add(JsonPrimitive(it)) }
+        }
+
+    private fun zoomed(vararg stops: Pair<Int, Double>) =
+        buildJsonArray {
+            add(JsonPrimitive("interpolate"))
+            add(
+                buildJsonArray {
+                    add(JsonPrimitive("exponential"))
+                    add(JsonPrimitive(1.4))
+                },
+            )
+            add(buildJsonArray { add(JsonPrimitive("zoom")) })
+            stops.forEach { (z, v) ->
+                add(JsonPrimitive(z))
+                add(JsonPrimitive(v))
+            }
+        }
+
+    /** CSS colour string for MapLibre. */
+    internal fun c(color: Color): JsonPrimitive {
+        val r = (color.red * 255).roundToInt()
+        val g = (color.green * 255).roundToInt()
+        val b = (color.blue * 255).roundToInt()
+        return JsonPrimitive(
+            if (color.alpha >=
+                0.999f
+            ) {
+                "#%02X%02X%02X".format(r, g, b)
+            } else {
+                "rgba($r,$g,$b,${"%.3f".format(java.util.Locale.ROOT, color.alpha)})"
+            },
+        )
+    }
+
+    /** GeoJSON with one line per route, for the alternatives in the route preview. */
+    fun linesGeoJson(lines: List<List<app.brumi.core.model.GeoPoint>>): String =
+        lines.filter { it.size >= 2 }.joinToString(",", """{"type":"FeatureCollection","features":[""", "]}") {
+            routeGeoJson(it)
+        }
+
+    /** GeoJSON for the route line. */
+    fun routeGeoJson(points: List<app.brumi.core.model.GeoPoint>): String =
+        buildJsonObject {
+            put("type", "Feature")
+            putJsonObject("properties") {}
+            putJsonObject("geometry") {
+                put("type", "LineString")
+                put(
+                    "coordinates",
+                    buildJsonArray {
+                        points.forEach { p ->
+                            add(
+                                buildJsonArray {
+                                    add(JsonPrimitive(p.lon))
+                                    add(JsonPrimitive(p.lat))
+                                },
+                            )
+                        }
+                    },
+                )
+            }
+        }.toString()
+}

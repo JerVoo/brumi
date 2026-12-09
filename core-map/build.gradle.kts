@@ -1,10 +1,10 @@
 plugins {
-    id("ritmo.android.library")
-    id("ritmo.android.compose")
+    id("brumi.android.library")
+    id("brumi.android.compose")
 }
 
 android {
-    namespace = "com.ritmo.core.map"
+    namespace = "app.brumi.core.map"
 }
 
 dependencies {

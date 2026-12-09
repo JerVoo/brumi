@@ -4,13 +4,13 @@ services:
   db:
     image: postgis/postgis:17-3.5
     environment:
-      POSTGRES_DB: ritmo
-      POSTGRES_USER: ritmo
+      POSTGRES_DB: brumi
+      POSTGRES_USER: brumi
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?zet POSTGRES_PASSWORD in .env}
     volumes:
       - dbdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ritmo"]
+      test: ["CMD-SHELL", "pg_isready -U brumi"]
       interval: 5s
       retries: 10
   server:
@@ -19,8 +19,8 @@ services:
       db:
         condition: service_healthy
     environment:
-      DATABASE_URL: jdbc:postgresql://db:5432/ritmo
-      DATABASE_USER: ritmo
+      DATABASE_URL: jdbc:postgresql://db:5432/brumi
+      DATABASE_USER: brumi
       DATABASE_PASSWORD: ${POSTGRES_PASSWORD}
       DEVICE_SECRET: ${DEVICE_SECRET:?zet DEVICE_SECRET in .env}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
