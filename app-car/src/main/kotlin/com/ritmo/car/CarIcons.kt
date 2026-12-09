@@ -27,7 +27,7 @@ import com.ritmo.core.theme.tokens.BadgeShape
 internal class CarIcons(private val spec: ThemeSpec, private val night: Boolean) {
     private val variant = spec.variant(night)
 
-    /** A plain icon (maneuvers, actions); the car tints it unless [tint] is given. */
+    /** A plain one-colour icon (maneuvers, actions), drawn in [tint]; the car shows it as drawn. */
     fun glyph(key: String, tint: Color = variant.colors.onPanel, px: Int = SIZE): CarIcon? {
         val glyph = spec.icons[key] ?: return null
         return icon(px, px) { drawGlyph(glyph, tint) }
@@ -41,7 +41,7 @@ internal class CarIcons(private val spec: ThemeSpec, private val night: Boolean)
         val stroke = style.stroke.resolve(color, variant.colors)
         val glyphColor = style.glyph.resolve(color, variant.colors)
         val glyph = spec.icons[type.key]
-        return icon(px, px, tinted = false) {
+        return icon(px, px) {
             val sw = px * 0.06f
             val r = size.minDimension / 2 - sw
             when (style.shape) {
@@ -65,7 +65,7 @@ internal class CarIcons(private val spec: ThemeSpec, private val night: Boolean)
     /** Lane arrows side by side; recommended lanes bright, others dimmed. */
     fun lanes(lanes: List<Lane>): CarIcon {
         val cell = LANE_CELL
-        return icon(cell * lanes.size, cell, tinted = false) {
+        return icon(cell * lanes.size, cell) {
             lanes.forEachIndexed { i, lane ->
                 val tint = if (lane.recommended) onCard.onPanel else onCard.onPanelMuted
                 lane.directions.forEach { d ->
@@ -97,13 +97,11 @@ internal class CarIcons(private val spec: ThemeSpec, private val night: Boolean)
     private fun icon(
         w: Int,
         h: Int,
-        tinted: Boolean = true,
         draw: DrawScope.() -> Unit,
     ): CarIcon {
-        val bitmap = render(w, h, draw)
-        val builder = CarIcon.Builder(IconCompat.createWithBitmap(bitmap))
-        if (!tinted) builder.setTint(CarColor.DEFAULT)
-        return builder.build()
+        // Never tinted: the host would paint every pixel in one colour and lose the theme's colours
+        // (a tinted report badge turned into a white blob in the head unit).
+        return CarIcon.Builder(IconCompat.createWithBitmap(render(w, h, draw))).build()
     }
 
     companion object {

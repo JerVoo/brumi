@@ -3,7 +3,6 @@ package com.ritmo.car
 import androidx.car.app.AppManager
 import androidx.car.app.CarContext
 import androidx.car.app.CarToast
-import androidx.car.app.model.Action
 import androidx.car.app.model.ActionStrip
 import androidx.car.app.model.Alert
 import androidx.car.app.model.AlertCallback
@@ -24,7 +23,7 @@ import kotlinx.coroutines.launch
 
 /**
  * The trip on the car screen: maneuver, distance and lane arrows from the shared trip, the arrival estimate and
- * the action strip (Melden, Geluid, Stop). The same data goes to the instrument cluster through
+ * the action strip (Melden, Geluid, Menu) and pan, centre and zoom on the map. The same data goes to the instrument cluster through
  * [NavigationManager]. Questions and the reroute advice appear as navigation alerts with a time-out.
  */
 class CarNavigationScreen(
@@ -39,6 +38,7 @@ class CarNavigationScreen(
     private val navigation = carContext.getCarService(NavigationManager::class.java)
 
     init {
+        marker = NAV_MARKER
         bridge.attach()
         navigation.setNavigationManagerCallback(
             object : NavigationManagerCallback {
@@ -111,23 +111,14 @@ class CarNavigationScreen(
                         .addAction(
                             action("Melden", "report") { screenManager.push(CarReportScreen(carContext, bridge, map)) },
                         ).addAction(
-                            action(
-                                if (bridge.spoken.value) "Geluid uit" else "Geluid aan",
-                                if (bridge.spoken.value) "volume" else "volume_off",
-                            ) {
+                            // Icons only: with three titled buttons the last fell off an 800 px wide screen.
+                            iconAction(if (bridge.spoken.value) "volume" else "volume_off") {
                                 bridge.toggleSound()
                                 invalidate()
                             },
-                        ).addAction(action("Stop", "stop") { bridge.stop() })
+                        ).addAction(menuAction(navigating = true))
                         .build(),
-                ).setMapActionStrip(
-                    ActionStrip
-                        .Builder()
-                        .addAction(Action.PAN)
-                        .addAction(iconAction("zoom_in") { map.zoom(1.0) })
-                        .addAction(iconAction("zoom_out") { map.zoom(-1.0) })
-                        .build(),
-                )
+                ).setMapActionStrip(mapActions())
         u?.let { b.setDestinationTravelEstimate(CarGuidance.estimate(it.state.eta)) }
         return b.build()
     }

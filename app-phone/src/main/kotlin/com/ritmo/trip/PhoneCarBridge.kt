@@ -4,12 +4,15 @@ import com.ritmo.BuildConfig
 import com.ritmo.car.CarBridge
 import com.ritmo.car.CarPlace
 import com.ritmo.car.CarRouteChoice
+import com.ritmo.car.CarStopCategory
 import com.ritmo.car.CarTrip
 import com.ritmo.core.data.history.HistoryRepository
 import com.ritmo.core.data.history.RecentDestination
 import com.ritmo.core.data.network.ServiceEndpoints
 import com.ritmo.core.data.routing.RoutePlanner
+import com.ritmo.core.data.search.PlaceCategory
 import com.ritmo.core.data.search.PlaceSearch
+import com.ritmo.core.data.search.alongRoute
 import com.ritmo.core.data.settings.AppSettings
 import com.ritmo.core.data.settings.SettingsRepository
 import com.ritmo.core.data.settings.routeOptions
@@ -43,7 +46,7 @@ import kotlin.math.roundToInt
 class PhoneCarBridge
     @Inject
     constructor(
-        private val themes: ThemeRegistry,
+        private val themeRegistry: ThemeRegistry,
         private val settings: SettingsRepository,
         endpoints: ServiceEndpoints,
         private val location: LocationSource,
@@ -57,7 +60,7 @@ class PhoneCarBridge
         private val current = settings.settings.stateIn(scope, SharingStarted.Eagerly, AppSettings())
 
         override val theme: StateFlow<ThemeSpec> =
-            current.map { themes[it.themeId] }.stateIn(scope, SharingStarted.Eagerly, themes[null])
+            current.map { themeRegistry[it.themeId] }.stateIn(scope, SharingStarted.Eagerly, themeRegistry[null])
 
         override val mapSource = MapSource(endpoints.tilesUrl, endpoints.glyphsUrl)
 
@@ -194,6 +197,32 @@ class PhoneCarBridge
         }
 
         override val canSimulate: Boolean = BuildConfig.DEBUG
+
+        override val themes: List<ThemeSpec> get() = themeRegistry.themes
+
+        override fun selectTheme(id: String) {
+            scope.launch { settings.setTheme(id) }
+        }
+
+        override val stops: StateFlow<List<Place>> = tripRepository.stops
+
+        override val stopCategories: List<CarStopCategory> =
+            PlaceCategory.entries.map { CarStopCategory(it.name, it.label, it.iconKey) }
+
+        override suspend fun alongRoute(category: CarStopCategory): List<Place> {
+            val kind = PlaceCategory.valueOf(category.id)
+            val here = tripRepository.lastPosition ?: location.startPoint().point
+            val route =
+                session.run.value
+                    ?.state
+                    ?.value
+                    ?.route ?: return places.nearby(kind, here)
+            return places.alongRoute(kind, route.points, here)
+        }
+
+        override fun addStop(place: Place) = tripRepository.addStop(place)
+
+        override fun clearStops() = tripRepository.clearStops()
 
         private companion object {
             const val HOLDER = "car"
