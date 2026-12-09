@@ -25,8 +25,9 @@ android {
 
     defaultConfig {
         applicationId = "com.ritmo"
-        versionCode = 1
-        versionName = "0.1.0"
+        // CI sets these: the commit count as version code (always rising), the tag as version name.
+        versionCode = System.getenv("RITMO_VERSION_CODE")?.toIntOrNull() ?: 1
+        versionName = System.getenv("RITMO_VERSION_NAME") ?: "0.1.0"
         // Map, search and routing servers. Defaults are public services until our own servers run (phase 2).
         buildConfigField(
             "String",
