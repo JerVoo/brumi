@@ -163,6 +163,12 @@ private val PIN_SIZE = 40.dp
 private const val PLACE_ZOOM = 12.5
 private const val PLACE_EXPANDED_ZOOM = 15.5
 
+/** Between this and [PLACE_EXPANDED_ZOOM] chargers show their free points next to the disc. */
+private const val PLACE_COUNT_ZOOM = 14.0
+
+/** Closures and roadworks off the route: from a regional zoom on, so a zoomed-out map stays clear. */
+private const val AMBIENT_ZOOM = 10.5
+
 @Composable
 private fun BrumiMap(
     modifier: Modifier,
@@ -392,6 +398,7 @@ private fun BrumiMap(
                     val zoom = m.cameraPosition.zoom
                     marks.filter { mark ->
                         if (mark is MapMark.Place && zoom < PLACE_ZOOM) return@filter false
+                        if (mark is MapMark.Report && mark.ambient && zoom < AMBIENT_ZOOM) return@filter false
                         val screen = m.projection.toScreenLocation(LatLng(mark.point.lat, mark.point.lon))
                         screen.x in -MARK_MARGIN..w + MARK_MARGIN && screen.y in -MARK_MARGIN..h + MARK_MARGIN
                     }
@@ -415,11 +422,16 @@ private fun BrumiMap(
                             }
                         is MapMark.Place ->
                             AtPoint(m, mark.point, tick, bottom = false) {
-                                val expanded by remember(m) {
-                                    derivedStateOf { tick().let { m.cameraPosition.zoom >= PLACE_EXPANDED_ZOOM } }
-                                }
+                                val zoom by remember(m) { derivedStateOf { tick().let { m.cameraPosition.zoom } } }
                                 // Taps come through the map's own click listener: a marker never stops a pan.
-                                theme.slots.mapPlace(MapPlaceParams(mark.place, expanded), Modifier)
+                                theme.slots.mapPlace(
+                                    MapPlaceParams(
+                                        mark.place,
+                                        expanded = zoom >= PLACE_EXPANDED_ZOOM,
+                                        count = zoom >= PLACE_COUNT_ZOOM,
+                                    ),
+                                    Modifier,
+                                )
                             }
                         is MapMark.Gantry ->
                             AtPoint(m, mark.point, tick, bottom = true) {
@@ -474,7 +486,12 @@ private fun placeAt(m: MapLibreMap, at: LatLng, marks: List<MapMark>, density: F
     val zoom = m.cameraPosition.zoom
     if (zoom < PLACE_ZOOM) return null
     val tap = m.projection.toScreenLocation(at)
-    val halfWidth = (if (zoom >= PLACE_EXPANDED_ZOOM) CARD_HALF_WIDTH_DP else DISC_REACH_DP) * density
+    val halfWidth =
+        when {
+            zoom >= PLACE_EXPANDED_ZOOM -> CARD_HALF_WIDTH_DP
+            zoom >= PLACE_COUNT_ZOOM -> COUNT_HALF_WIDTH_DP
+            else -> DISC_REACH_DP
+        } * density
     val halfHeight = (if (zoom >= PLACE_EXPANDED_ZOOM) CARD_HALF_HEIGHT_DP else DISC_REACH_DP) * density
     return marks
         .filterIsInstance<MapMark.Place>()
@@ -491,6 +508,7 @@ private const val NORTH_MILLIS = 400
 
 private const val DISC_REACH_DP = 22f
 private const val CARD_HALF_WIDTH_DP = 70f
+private const val COUNT_HALF_WIDTH_DP = 36f
 private const val CARD_HALF_HEIGHT_DP = 22f
 
 /** The last camera of any map, so a new map continues where the previous one was. */

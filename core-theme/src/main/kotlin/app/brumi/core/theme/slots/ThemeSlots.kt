@@ -106,7 +106,12 @@ data class MapDecorationParams(val index: Int, val size: Dp = 34.dp)
  * A charging location or fuel station on the map: a small marker with the kind's icon, and when [expanded]
  * (zoomed in far) the operator or brand and the [app.brumi.core.model.MapPlace.summary] beside it.
  */
-data class MapPlaceParams(val place: MapPlace, val expanded: Boolean = false)
+data class MapPlaceParams(
+    val place: MapPlace,
+    val expanded: Boolean = false,
+    /** In between: a charger shows its free points ("3/8") beside the marker. */
+    val count: Boolean = false,
+)
 
 /** A hazard drawn on the road on the map. */
 data class MapMarkerParams(val hazard: Hazard)

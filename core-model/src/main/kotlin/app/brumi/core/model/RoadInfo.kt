@@ -29,6 +29,18 @@ data class TrafficEvent(
     val alongMeters: Double,
     val lengthMeters: Double,
     val point: GeoPoint,
+    /** Until when the road authority expects it (epoch ms), when it says so. */
+    val until: Long? = null,
+)
+
+/** A closure or roadworks anywhere on the map, from the road authority (NDW). */
+data class RoadClosure(
+    val id: String,
+    val type: ReportType,
+    val description: String,
+    val point: GeoPoint,
+    /** Until when (epoch ms), when known. */
+    val until: Long? = null,
 )
 
 /** One gantry of matrix signs on the route, left lane first. */
@@ -55,4 +67,47 @@ data class TrafficAlong(
             val left = (jam.endAlongMeters - maxOf(alongMeters, jam.startAlongMeters)).coerceIn(0.0, total)
             (jam.delaySeconds * left / total).toInt()
         }
+}
+
+/**
+ * "tot 18:00" today, "tot vr 18:00" this week, "tot 14 dec" later; null without an end or when it is years away
+ * (a placeholder end, not a real one).
+ */
+fun untilLabel(
+    until: Long?,
+    now: Long = System.currentTimeMillis(),
+    zone: java.time.ZoneId = java.time.ZoneId.systemDefault(),
+): String? {
+    if (until == null || until <= now) return null
+    val end =
+        java.time.Instant
+            .ofEpochMilli(until)
+            .atZone(zone)
+    val today =
+        java.time.Instant
+            .ofEpochMilli(now)
+            .atZone(zone)
+            .toLocalDate()
+    val days =
+        java.time.temporal.ChronoUnit.DAYS
+            .between(today, end.toLocalDate())
+    val nl = java.util.Locale.forLanguageTag("nl")
+    val time =
+        end.format(
+            java.time.format.DateTimeFormatter
+                .ofPattern("HH:mm", nl),
+        )
+    return when {
+        days == 0L -> "tot $time"
+        days == 1L -> "tot morgen $time"
+        days < 7 -> "tot ${end.format(
+            java.time.format.DateTimeFormatter
+                .ofPattern("EEE", nl),
+        ).trimEnd('.')} $time"
+        days < 366 -> "tot ${end.format(
+            java.time.format.DateTimeFormatter
+                .ofPattern("d MMM", nl),
+        ).trimEnd('.')}"
+        else -> null
+    }
 }

@@ -390,12 +390,22 @@ private fun DefaultMapCallout(p: MapCalloutParams, modifier: Modifier) {
                 p.limitKmh != null -> t.slots.speedSign(SpeedSignParams(p.limitKmh, size = 30.dp), Modifier)
             }
             if (label != null) {
-                Text(
-                    t.typography.transform(label),
-                    style = t.typography.label.copy(fontSize = 13.sp),
-                    color = t.colors.onPanel,
-                    maxLines = 1,
-                )
+                Column {
+                    Text(
+                        t.typography.transform(label),
+                        style = t.typography.label.copy(fontSize = 13.sp),
+                        color = t.colors.onPanel,
+                        maxLines = 1,
+                    )
+                    p.hazard?.until?.let {
+                        Text(
+                            it,
+                            style = t.typography.label.copy(fontSize = 11.sp),
+                            color = t.colors.onPanelMuted,
+                            maxLines = 1,
+                        )
+                    }
+                }
             }
         }
     }
@@ -446,6 +456,26 @@ private fun DefaultMapPlace(p: MapPlaceParams, modifier: Modifier) {
     // Zoomed out only the disc, so a busy area stays readable; zoomed in the card with name and, for chargers,
     // free points, power and price.
     val line = place.shortSummary
+    val free = place.available?.let { a -> place.total?.let { "$a/$it" } ?: "$a" }
+    if (!p.expanded && p.count && place.kind == PlaceKind.CHARGING && free != null) {
+        Row(
+            modifier
+                .semantics { contentDescription = description }
+                .themedSurface(shape = t.shapes.controlShape, withEffect = false)
+                .padding(start = 2.dp, end = 7.dp, top = 2.dp, bottom = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            disc()
+            Text(
+                free,
+                style = t.typography.label.copy(fontSize = 12.sp),
+                color = if (place.full) t.colors.onPanelMuted else t.colors.onPanel,
+                maxLines = 1,
+            )
+        }
+        return
+    }
     if (!p.expanded) {
         Box(modifier.semantics { contentDescription = description }) { disc() }
         return

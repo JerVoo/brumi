@@ -44,7 +44,9 @@ import app.brumi.core.model.MapArea
 import app.brumi.core.model.MapMark
 import app.brumi.core.model.MapPlace
 import app.brumi.core.model.Place
+import app.brumi.core.model.RoadClosure
 import app.brumi.core.model.ToastMessage
+import app.brumi.core.model.toMark
 import app.brumi.core.theme.BrumiTheme
 import app.brumi.core.theme.components.Edge
 import app.brumi.core.theme.components.SlideIn
@@ -83,6 +85,8 @@ data class HomeUiState(
     val resume: Place? = null,
     /** Charging locations and fuel stations on screen, as the settings ask. */
     val places: List<MapPlace> = emptyList(),
+    /** Closures and roadworks around, always shown. */
+    val closures: List<MapMark> = emptyList(),
     /** A charging location or fuel station tapped on the map. */
     val selectedPlace: MapPlace? = null,
     /** Own position, for the distance to [selectedPlace]. */
@@ -139,6 +143,7 @@ fun HomeRoute(
     onDismissResume: () -> Unit = {},
     traffic: String? = null,
     places: List<MapPlace> = emptyList(),
+    closures: List<RoadClosure> = emptyList(),
     onMapArea: (MapArea) -> Unit = {},
 ) {
     var zoom by rememberSaveable { mutableFloatStateOf(1f) }
@@ -167,6 +172,7 @@ fun HomeRoute(
                 resume = resume,
                 trafficGeoJson = traffic,
                 places = places,
+                closures = remember(closures) { closures.map { it.toMark() } },
                 selectedPlace = selectedPlace,
                 position = position,
                 mapMoved = !follow,
@@ -248,7 +254,8 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions) {
             onLongPress = actions.onLongPress,
             pin = state.chosen?.point,
             traffic = state.trafficGeoJson,
-            marks = state.places.map { MapMark.Place(it.point, it) },
+            // Places first, so closures are drawn on top of them.
+            marks = state.places.map { MapMark.Place(it.point, it) } + state.closures,
             onVisibleArea = actions.onMapArea,
             onPlaceClick = actions.onPlaceClick,
             onRotated = actions.onMapRotated,

@@ -136,6 +136,7 @@ fun BrumiAppRoot(themes: ThemeRegistry, appViewModel: AppViewModel = hiltViewMod
                 val unfinished by appViewModel.unfinished.collectAsStateWithLifecycle()
                 val traffic by appViewModel.trafficGeoJson.collectAsStateWithLifecycle()
                 val places by appViewModel.places.collectAsStateWithLifecycle()
+                val closures by appViewModel.closures.collectAsStateWithLifecycle()
                 HomeRoute(
                     settings = settings,
                     recent = recent,
@@ -158,6 +159,7 @@ fun BrumiAppRoot(themes: ThemeRegistry, appViewModel: AppViewModel = hiltViewMod
                     onDismissResume = appViewModel::dismissResume,
                     traffic = traffic,
                     places = places,
+                    closures = closures,
                     onMapArea = appViewModel::mapArea,
                 )
             }
