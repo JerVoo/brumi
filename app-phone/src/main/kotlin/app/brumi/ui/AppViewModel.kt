@@ -256,6 +256,8 @@ class AppViewModel
 
         fun setShowFuel(on: Boolean) = launch { settingsRepository.setShowFuel(on) }
 
+        fun setSatellite(on: Boolean) = launch { settingsRepository.setSatellite(on) }
+
         fun setTestRangeKm(km: Int) = launch { settingsRepository.setTestRangeKm(km) }
 
         fun saveVehicle(vehicle: app.brumi.core.model.Vehicle) = launch { settingsRepository.saveVehicle(vehicle) }

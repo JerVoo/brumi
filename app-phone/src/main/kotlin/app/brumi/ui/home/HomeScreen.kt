@@ -70,6 +70,7 @@ import kotlin.math.ln
 data class HomeUiState(
     val recent: List<RecentDestination>,
     val showTraffic: Boolean,
+    val satellite: Boolean = false,
     val zoom: Float = 1f,
     val toast: ToastMessage? = null,
     /** Real map camera; null shows the placeholder map. */
@@ -99,6 +100,7 @@ data class HomeActions(
     val onSearch: () -> Unit = {},
     val onOpenMenu: () -> Unit = {},
     val onToggleTraffic: () -> Unit = {},
+    val onToggleSatellite: () -> Unit = {},
     val onZoomIn: () -> Unit = {},
     val onZoomOut: () -> Unit = {},
     val onLocate: () -> Unit = {},
@@ -123,6 +125,7 @@ fun HomeRoute(
     recent: List<RecentDestination>,
     position: GeoPoint?,
     onToggleTraffic: () -> Unit,
+    onToggleSatellite: () -> Unit = {},
     onOpenMenu: () -> Unit,
     onSearch: () -> Unit,
     onPlace: (Place) -> Unit,
@@ -156,6 +159,7 @@ fun HomeRoute(
             HomeUiState(
                 recent = recent,
                 showTraffic = settings.showTraffic,
+                satellite = settings.satellite,
                 zoom = zoom,
                 toast = toast,
                 camera = position?.let { MapCamera(it, zoom = 15.0 + ln(zoom.toDouble()) / ln(2.0), follow = follow) },
@@ -176,6 +180,10 @@ fun HomeRoute(
                 onToggleTraffic = {
                     onToggleTraffic()
                     toast = ToastMessage(if (settings.showTraffic) "Verkeer verborgen" else "Verkeer zichtbaar")
+                },
+                onToggleSatellite = {
+                    onToggleSatellite()
+                    toast = ToastMessage(if (settings.satellite) "Kaartweergave" else "Satellietweergave")
                 },
                 onZoomIn = { zoom = (zoom * 1.3f).coerceAtMost(4f) },
                 onZoomOut = { zoom = (zoom / 1.3f).coerceAtLeast(0.6f) },
@@ -293,6 +301,16 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions) {
                         actions.onToggleTraffic,
                         contentDescription = "Verkeer tonen",
                         selected = state.showTraffic,
+                    ),
+                    Modifier,
+                )
+                t.slots.actionButton(
+                    ActionButtonParams(
+                        null,
+                        "satellite",
+                        actions.onToggleSatellite,
+                        contentDescription = "Satellietweergave",
+                        selected = state.satellite,
                     ),
                     Modifier,
                 )

@@ -46,6 +46,8 @@ data class AppSettings(
     val showCharging: Boolean = false,
     /** Fuel stations on the map, with their brand. */
     val showFuel: Boolean = false,
+    /** Aerial photos under the map, whatever the theme. */
+    val satellite: Boolean = false,
     /** Set after the first-run explanation (permissions and disclaimer) has been shown. */
     val onboardingDone: Boolean = false,
     val home: Place? = null,
@@ -89,6 +91,7 @@ class SettingsRepository
                     showTraffic = p[SHOW_TRAFFIC] ?: true,
                     showCharging = p[SHOW_CHARGING] ?: false,
                     showFuel = p[SHOW_FUEL] ?: false,
+                    satellite = p[SATELLITE] ?: false,
                     onboardingDone = p[ONBOARDING_DONE] ?: false,
                     home = p[HOME]?.let(::decodePlace),
                     work = p[WORK]?.let(::decodePlace),
@@ -146,6 +149,10 @@ class SettingsRepository
 
         suspend fun setShowCharging(on: Boolean) {
             store.edit { it[SHOW_CHARGING] = on }
+        }
+
+        suspend fun setSatellite(on: Boolean) {
+            store.edit { it[SATELLITE] = on }
         }
 
         suspend fun setShowFuel(on: Boolean) {
@@ -220,6 +227,7 @@ class SettingsRepository
             val SHOW_TRAFFIC = booleanPreferencesKey("show_traffic")
             val SHOW_CHARGING = booleanPreferencesKey("show_charging")
             val SHOW_FUEL = booleanPreferencesKey("show_fuel")
+            val SATELLITE = booleanPreferencesKey("satellite")
             val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
         }
     }
