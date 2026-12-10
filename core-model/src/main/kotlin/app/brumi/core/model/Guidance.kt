@@ -98,7 +98,15 @@ data class MatrixBoardInfo(val aspects: List<MatrixAspect>, val advice: String?)
 data class RerouteOffer(val savedMinutes: Int, val reason: String, val viaRoad: String)
 
 /** A situation ahead on the map: shown as a tooltip pointing at the road. */
-data class Hazard(val type: ReportType, val label: String, val distanceMeters: Int)
+data class Hazard(
+    val type: ReportType,
+    val label: String,
+    val distanceMeters: Int,
+    /** For example "Vast", "Rood licht en snelheid". */
+    val subtype: String? = null,
+    /** Cameras and sections: the enforced limit. */
+    val limitKmh: Int? = null,
+)
 
 /** Something drawn on the map at its own place: a report or incident, or a gantry of matrix signs. */
 sealed interface MapMark {

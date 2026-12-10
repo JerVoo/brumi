@@ -36,6 +36,7 @@ import app.brumi.core.model.Route
 import app.brumi.core.model.ToastMessage
 import app.brumi.core.model.TrafficAlong
 import app.brumi.core.navigation.AheadState
+import app.brumi.core.navigation.HazardAlerts
 import app.brumi.core.navigation.LocationFix
 import app.brumi.core.navigation.NavigationEngine
 import app.brumi.core.navigation.NavigationUpdate
@@ -124,7 +125,7 @@ class NavigationRun(
     // Reports, incidents and matrix signs along the route.
     private val ahead = RoadAhead(Germany::enforcementRestricted)
     private var roadJob: Job? = null
-    private var lastHazardId: String? = null
+    private val alerts = HazardAlerts()
     private var pendingQuestion: RoadReport? = null
     private var lastReportId: String? = null
     private var alternative: Route? = null
@@ -333,7 +334,18 @@ class NavigationRun(
         val turnNear =
             raw.state.instruction.maneuver != Maneuver.STRAIGHT &&
                 raw.distanceToManeuverMeters < QUIET_BEFORE_TURN_M
-        announce(road, s.spokenInstructions, askNow = !turnNear)
+        alerts
+            .next(
+                road.hazardId,
+                road.hazard,
+                road.sectionCheck,
+                speedKmh = u.state.speed.currentKmh,
+                roadLimitKmh = u.state.speed.limitKmh,
+                marginKmh = s.speedMarginKmh,
+                speakAll = s.spokenInstructions,
+                sectionTone = s.speedWarningSound,
+            ).forEach(speaker::alert)
+        ask(road, askNow = !turnNear)
         _state.update {
             it.copy(
                 update = u,
@@ -393,17 +405,8 @@ class NavigationRun(
         }
     }
 
-    /** Speaks a new hazard once and asks about reports just passed. */
-    private fun announce(road: AheadState, spoken: Boolean, askNow: Boolean) {
-        val hazard = road.hazard
-        if (road.hazardId != null && road.hazardId != lastHazardId && hazard != null && spoken) {
-            speaker.speak(
-                "Let op: ${hazard.label.substringBefore(
-                    " · ",
-                ).lowercase()} over ${Format.distance(hazard.distanceMeters)}",
-            )
-        }
-        lastHazardId = road.hazardId
+    /** Asks about a report just passed. */
+    private fun ask(road: AheadState, askNow: Boolean) {
         val q = road.question
         if (q != null && askNow && pendingQuestion == null && _state.value.toast == null) {
             pendingQuestion = q

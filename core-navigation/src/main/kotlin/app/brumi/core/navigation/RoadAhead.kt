@@ -96,7 +96,13 @@ class RoadAhead(
                     Triple(
                         r.alongMeters,
                         r.report.id,
-                        Hazard(r.report.type, label(r.report), (r.alongMeters - alongMeters).toInt()),
+                        Hazard(
+                            r.report.type,
+                            label(r.report),
+                            (r.alongMeters - alongMeters).toInt(),
+                            subtype = r.report.subtype,
+                            limitKmh = r.report.limitKmh,
+                        ),
                     )
                 }
         val eventAhead =

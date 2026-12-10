@@ -34,6 +34,14 @@ object OsmCameras {
         """[out:json][timeout:180];$AREA rel["enforcement"="average_speed"](area.a)->.r;.r out body;""" +
             """(node(r.r:"from");node(r.r:"to"););out;"""
 
+    /** Red light cameras: the devices of `enforcement=traffic_signals` relations. */
+    const val RED_LIGHT_QUERY =
+        """[out:json][timeout:180];$AREA rel["enforcement"="traffic_signals"](area.a)->.r;node(r.r:"device");out;"""
+
+    const val KIND_FIXED = "vast"
+    const val KIND_RED_LIGHT = "roodlicht"
+    const val KIND_RED_LIGHT_AND_SPEED = "roodlicht-snelheid"
+
     private val CARDINAL =
         listOf("N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW")
 
@@ -63,7 +71,7 @@ object OsmCameras {
                 position = p,
                 heading = direction(tags["direction"] ?: tags["camera:direction"]),
                 limitKmh = maxspeed(tags["maxspeed"]),
-                kind = "vast",
+                kind = KIND_FIXED,
                 source = SOURCE,
             )
         }
@@ -89,6 +97,43 @@ object OsmCameras {
         return kept
     }
 
+    /** Positions of the nodes in an Overpass answer. */
+    fun parseNodes(json: String): List<LatLon> =
+        Json.parseToJsonElement(json).jsonObject["elements"]?.jsonArray.orEmpty().mapNotNull { e ->
+            val o = e.jsonObject
+            val lat = o["lat"]?.jsonPrimitive?.doubleOrNull ?: return@mapNotNull null
+            val lon = o["lon"]?.jsonPrimitive?.doubleOrNull ?: return@mapNotNull null
+            LatLon(lat, lon)
+        }
+
+    /**
+     * Marks the speed cameras that also check the red light, and adds the red light cameras that do not check
+     * speed. A red light device next to a speed camera is usually the same box.
+     */
+    fun withRedLight(cameras: List<SpeedCamera>, redLight: List<LatLon>): List<SpeedCamera> {
+        val both = cameras.map { c ->
+            if (redLight.any { it.distanceTo(c.position) < SAME_BOX_METERS }) c.copy(kind = KIND_RED_LIGHT_AND_SPEED) else c
+        }
+        val alone = mutableListOf<SpeedCamera>()
+        redLight
+            .filter { d -> cameras.none { it.position.distanceTo(d) < SAME_BOX_METERS } }
+            .forEach { d ->
+                if (alone.none { it.position.distanceTo(d) < SAME_GANTRY_METERS }) {
+                    alone +=
+                        SpeedCamera(
+                            id = ReportService.cameraId("$SOURCE-$KIND_RED_LIGHT", d),
+                            position = d,
+                            heading = null,
+                            limitKmh = null,
+                            kind = KIND_RED_LIGHT,
+                            source = SOURCE,
+                        )
+                }
+            }
+        return both + alone
+    }
+
+    private const val SAME_BOX_METERS = 30.0
     private const val SAME_GANTRY_METERS = 50.0
     private const val SECTION_DEVICE_METERS = 80.0
 
@@ -136,11 +181,23 @@ class OsmCameraImporter(
         // Overpass asks clients to space their queries.
         Thread.sleep(10_000)
         val sections = OsmCameras.parseSections(query(OsmCameras.SECTION_QUERY))
+        Thread.sleep(10_000)
+        // Red light cameras are a bonus: without them the speed cameras still count.
+        val redLight =
+            runCatching { OsmCameras.parseNodes(query(OsmCameras.RED_LIGHT_QUERY)) }
+                .onFailure { log.warn("OSM red light cameras failed", it) }
+                .getOrDefault(emptyList())
         // Keep the last good set when a download comes back (nearly) empty.
         if (cameras.size < 100) throw IllegalStateException("Too few cameras from Overpass: ${cameras.size}")
-        val fixed = OsmCameras.tidy(cameras, sections)
+        val fixed = OsmCameras.withRedLight(OsmCameras.tidy(cameras, sections), redLight)
         store.replaceCameras(OsmCameras.SOURCE, fixed + sections)
-        log.info("OSM: {} fixed cameras ({} nodes), {} average speed sections", fixed.size, cameras.size, sections.size)
+        log.info(
+            "OSM: {} fixed cameras ({} nodes), {} red light devices, {} average speed sections",
+            fixed.size,
+            cameras.size,
+            redLight.size,
+            sections.size,
+        )
     }
 
     /** Once a day; after a failure again after half an hour. */
