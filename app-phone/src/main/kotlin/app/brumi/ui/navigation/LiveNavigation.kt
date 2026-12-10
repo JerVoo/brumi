@@ -318,7 +318,12 @@ class NavigationRun(
             raw.copy(
                 state =
                     raw.state.copy(
-                        speed = raw.state.speed.copy(marginKmh = s.speedMarginKmh),
+                        // A matrix sign overrides the map's limit until the next sign (dynamic limit).
+                        speed =
+                            raw.state.speed.copy(
+                                limitKmh = road.signedLimitKmh ?: raw.state.speed.limitKmh,
+                                marginKmh = s.speedMarginKmh,
+                            ),
                         hazardAhead = road.hazard,
                         matrixBoard = road.matrixBoard,
                         sectionCheck = road.sectionCheck,

@@ -597,3 +597,8 @@ Ook: zoeken werkte niet in v0.1.4 omdat de CI-secret `BRUMI_SERVER_URL` ontbrak 
 - De kaart beweegt vloeiend: lineaire animaties die even lang duren als de tijd tussen twee posities, en een rijrichting die 30 m vooruit op de route kijkt.
 
 **2026-12-09** — Eigen positie vloeiend: tijdens het volgen bleef de voertuigindicator niet op zijn plek. Hij werd direct op de nieuwe positie getekend terwijl de kaart er nog naartoe gleed, en sprong zo elke seconde vooruit. Nu staat hij vast op het ankerpunt en beweegt de kaart eronder. Alleen als de bestuurder de kaart verschuift, staat hij op zijn plek op de kaart.
+
+**2026-12-10** — Opritten en dynamische limieten:
+- Valhalla noemt de oprit naar een snelweg een "afslag" als het knooppunt een nummer heeft ("Neem afslag 26 naar A28"). Een afslag vanaf een gewone weg wordt nu verteld als afslaan de snelweg op: "Sla rechtsaf de A28 richting Assen / Groningen op", zonder afritnummer.
+- De tijdafhankelijke limieten (100 overdag, 130 's avonds en 's nachts) bleken correct: de A28 geeft overdag 100.
+- Wat ontbrak, was de dynamische limiet op de matrixborden. De rode-ringlimiet van het laatst gepasseerde portaal geldt nu als limiet tot het volgende portaal of 2,5 km daarna. Een leeg portaal of een advies zonder rode ring laat weer de gewone limiet gelden.

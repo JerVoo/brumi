@@ -126,7 +126,16 @@ class ValhallaRouter(
                 val offset = if (points.isEmpty()) 0 else points.size - 1
                 val shape = Polyline.decode(leg["shape"]?.jsonPrimitive?.contentOrNull.orEmpty(), precision = 6)
                 points += if (points.isEmpty()) shape else shape.drop(1)
-                val legManeuvers = leg["maneuvers"]?.jsonArray?.map { maneuver(it.jsonObject, offset) }.orEmpty()
+                var previousOnMotorway = false
+                val legManeuvers =
+                    leg["maneuvers"]
+                        ?.jsonArray
+                        ?.map {
+                            maneuver(it.jsonObject, offset, previousOnMotorway).also { m ->
+                                previousOnMotorway =
+                                    m.onMotorway
+                            }
+                        }.orEmpty()
                 // The end of every leg but the last is a stop on the way; the next leg starts with a "depart" step.
                 maneuvers +=
                     legManeuvers
@@ -163,7 +172,12 @@ class ValhallaRouter(
             )
         }
 
-        private fun maneuver(m: JsonObject, offset: Int): RouteManeuver {
+        /**
+         * [previousOnMotorway]: whether the stretch before this manoeuvre was motorway. Valhalla calls the slip
+         * road onto a motorway an "exit" when the junction has a number ("Neem afslag 26 naar A28"); coming from
+         * an ordinary road it is an on-ramp, and is told as a turn onto the motorway.
+         */
+        private fun maneuver(m: JsonObject, offset: Int, previousOnMotorway: Boolean = false): RouteManeuver {
             val type = m["type"]?.jsonPrimitive?.intOrNull ?: 0
             val sign = m["sign"]?.jsonObject
 
@@ -179,15 +193,39 @@ class ValhallaRouter(
                     ?.jsonArray
                     ?.mapNotNull { it.jsonPrimitive.contentOrNull }
                     .orEmpty()
+            val onMotorway = m["highway"]?.jsonPrimitive?.booleanOrNull ?: false
+            val branch = signText("exit_branch_elements")
+            val toward = signText("exit_toward_elements")
+            val kind = maneuverFor(type)
+            val exitType = kind == Maneuver.EXIT_LEFT || kind == Maneuver.EXIT_RIGHT
+            val entersMotorway = type in RAMP_TYPES || (exitType && !previousOnMotorway && onMotorway)
+            if (entersMotorway) {
+                return RouteManeuver(
+                    maneuver =
+                        when (type) {
+                            19, 21 -> Maneuver.LEFT
+                            18, 20 -> Maneuver.RIGHT
+                            else -> Maneuver.STRAIGHT
+                        },
+                    shapeIndex = (m["begin_shape_index"]?.jsonPrimitive?.intOrNull ?: 0) + offset,
+                    road = branch?.substringBefore(" / ") ?: streets.firstOrNull() ?: "",
+                    towards = toward,
+                    text = m["instruction"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    lengthMeters = (m["length"]?.jsonPrimitive?.doubleOrNull ?: 0.0) * 1000,
+                    durationSeconds = m["time"]?.jsonPrimitive?.doubleOrNull ?: 0.0,
+                    onMotorway = onMotorway,
+                    entersMotorway = true,
+                )
+            }
             val exit = signText("exit_number_elements")
-            val towards = signText("exit_toward_elements") ?: signText("exit_branch_elements")
+            val towards = toward ?: branch
             val road =
                 streets.firstOrNull()
                     ?: exit?.let { "Afrit $it" }
                     ?: towards
                     ?: ""
             return RouteManeuver(
-                maneuver = maneuverFor(type),
+                maneuver = kind,
                 shapeIndex = (m["begin_shape_index"]?.jsonPrimitive?.intOrNull ?: 0) + offset,
                 road = road,
                 towards = towards,
@@ -195,9 +233,12 @@ class ValhallaRouter(
                 text = m["instruction"]?.jsonPrimitive?.contentOrNull.orEmpty(),
                 lengthMeters = (m["length"]?.jsonPrimitive?.doubleOrNull ?: 0.0) * 1000,
                 durationSeconds = m["time"]?.jsonPrimitive?.doubleOrNull ?: 0.0,
-                onMotorway = m["highway"]?.jsonPrimitive?.booleanOrNull ?: false,
+                onMotorway = onMotorway,
             )
         }
+
+        /** Valhalla's ramp types: onto a slip road from an ordinary road (straight, right, left). */
+        private val RAMP_TYPES = 17..19
 
         /** Valhalla maneuver types, see the Valhalla API reference ("Maneuver types"). */
         internal fun maneuverFor(type: Int): Maneuver =

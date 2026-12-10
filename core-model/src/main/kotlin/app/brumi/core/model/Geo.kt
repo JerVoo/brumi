@@ -68,6 +68,8 @@ data class RouteManeuver(
     /** Expected time for that stretch, in seconds. */
     val durationSeconds: Double = 0.0,
     val onMotorway: Boolean = false,
+    /** Turning onto a motorway via its on-ramp: [road] is the motorway ("A28"), [towards] its signed destinations. */
+    val entersMotorway: Boolean = false,
 )
 
 data class Route(
