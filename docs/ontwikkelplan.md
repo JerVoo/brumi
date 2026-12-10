@@ -675,3 +675,8 @@ Nu leest de server ongeveer 17.000 meetpunten in plaats van 4.200, en zag hij om
 
 - De kaart in de auto toont laadpalen en tankstations, net als de telefoon en met dezelfde schakelaars uit het menu: tijdens het rondkijken, in het routeoverzicht en tijdens navigatie.
 - De auto vraagt de plaatsen op voor zijn eigen kaartbeeld, los van de telefoon.
+### 2026-12-10 — Waarschuwingstoon bij matrixborden
+
+- Nieuwe toon (`AlertSound.MATRIX`: twee korte hoge tonen en één langere) als het volgende matrixbord (binnen 1,2 km) een andere snelheid toont dan de limiet die nu geldt (die van de weg, of van het laatste bord).
+- De toon klinkt ook als een bord tijdens het naderen een ander getal gaat tonen (NDW ververst elke minuut).
+- Borden die de geldende limiet herhalen, blijven stil. Elk bord klinkt één keer per getoond getal.

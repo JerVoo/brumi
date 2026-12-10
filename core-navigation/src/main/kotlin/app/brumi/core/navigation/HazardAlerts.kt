@@ -21,6 +21,9 @@ enum class AlertSound {
 
     /** Less urgent: bad road, a breakdown on the hard shoulder. */
     NOTICE,
+
+    /** A matrix sign ahead shows another limit than the one that holds now, or its limit changed. */
+    MATRIX,
 }
 
 /** A sound, followed by [speech] when set. */
