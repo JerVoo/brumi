@@ -49,6 +49,25 @@ class ApkInstaller
             pendingConfirm.value = null
         }
 
+        /**
+         * Whether the Play Store is the installer of record: Brumi from Google Play, or installed with
+         * `scripts/installeer-voor-android-auto.sh` so Android Auto accepts it (issue #28). Installing an update
+         * ourselves would make Brumi the installer and Android Auto would refuse it again.
+         */
+        fun installedByPlay(): Boolean {
+            val pm = context.packageManager
+            val installer =
+                runCatching {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        pm.getInstallSourceInfo(context.packageName).installingPackageName
+                    } else {
+                        @Suppress("DEPRECATION")
+                        pm.getInstallerPackageName(context.packageName)
+                    }
+                }.getOrNull()
+            return installer == PLAY_STORE
+        }
+
         suspend fun install(url: String) {
             if (status.value is InstallState.Downloading) return
             status.value = InstallState.Downloading(null)
@@ -113,6 +132,7 @@ class ApkInstaller
         }
 
         companion object {
+            private const val PLAY_STORE = "com.android.vending"
             private const val TIMEOUT_MILLIS = 30_000
             private const val BUFFER = 64 * 1024
 

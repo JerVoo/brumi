@@ -35,6 +35,9 @@ fun UpdateScreen(
     install: InstallState,
     onInstall: () -> Unit,
     onOpenPage: () -> Unit,
+    /** Installed with the Play Store as installer (for Android Auto): no install here, only advice. */
+    installedByPlay: Boolean = false,
+    onLater: () -> Unit = {},
 ) {
     val t = BrumiTheme.current
     ThemedBackground(Modifier.fillMaxSize()) {
@@ -88,7 +91,19 @@ fun UpdateScreen(
                     color = if (install is InstallState.Failed) t.colors.danger else t.colors.onPanelMuted,
                 )
             }
-            if (update.apkUrl != null) {
+            if (installedByPlay) {
+                Text(
+                    "Brumi is geïnstalleerd zodat Android Auto hem toelaat. Werk hem bij met " +
+                        "scripts/installeer-voor-android-auto.sh; een update via de app zou Android Auto " +
+                        "weer laten weigeren.",
+                    style = t.typography.body,
+                    color = t.colors.onPanel,
+                )
+                t.slots.actionButton(
+                    ActionButtonParams("Nu niet", null, onLater, ButtonEmphasis.Primary),
+                    Modifier,
+                )
+            } else if (update.apkUrl != null) {
                 t.slots.actionButton(
                     ActionButtonParams(
                         if (install is InstallState.Failed) "Opnieuw proberen" else "Installeren",
