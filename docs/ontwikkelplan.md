@@ -686,3 +686,8 @@ Nu leest de server ongeveer 17.000 meetpunten in plaats van 4.200, en zag hij om
 - Laadpunten op de kaart tonen altijd vrije plekken, vermogen en prijs ("3/8 · 300 kW · € 0,59"). Bij ver inzoomen komt de beheerder erbij. Tankstations tonen hun merk bij ver inzoomen.
 - Tik op een laadpunt of tankstation voor de details: adres, beschikbaarheid, laadsnelheid, stekkers met vermogen per type, en het tarief. De knop is "Route" op het startscherm en "Tussenstop" tijdens het rijden.
 - De server geeft nu ook het adres mee (NDW voor laadpunten, OSM voor tankstations).
+### 2026-12-10 — Verkeer als gekleurde weg, met vertraging
+
+- Langzame stukken snelweg worden een doorlopende lijn over de weg, net als in andere verkeerskaarten: geel bij druk (onder 70 km/u), rood bij file (onder 35 km/u), in de kleuren van het thema. Dit vervangt de losse puntjes.
+- De server koppelt elk NDW-meetpunt aan het volgende meetpunt op dezelfde weg en rijbaan (`FlowLinks`). Het stuk daartussen volgt de echte weg: die vorm vraagt de server één keer op bij de routeplanner (`SegmentShapes`, één verzoek per seconde) en onthoudt hem. Tot die vorm er is, is het een rechte lijn.
+- Bij elke aaneengesloten file of drukte staat de vertraging ten opzichte van 100 km/u, bijvoorbeeld "+6 min".

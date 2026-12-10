@@ -14,6 +14,7 @@ import app.brumi.server.reports.ReportRefused
 import app.brumi.server.reports.ReportService
 import app.brumi.server.reports.ReportStore
 import app.brumi.server.reports.SubtypeChange
+import app.brumi.server.traffic.SegmentShapes
 import app.brumi.server.traffic.NdwImporter
 import app.brumi.server.traffic.TrafficService
 import com.zaxxer.hikari.HikariConfig
@@ -123,8 +124,10 @@ fun main() {
         log.warn("DATABASE_URL not set: reports are kept in memory only")
     }
     if (config.deviceSecret == "dev-only-secret") log.warn("DEVICE_SECRET not set: using the development key")
-    val traffic = TrafficService()
+    val shapes = SegmentShapes(config.routingUrl)
+    val traffic = TrafficService(shapes = shapes)
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    shapes.start(scope)
     if (config.importTraffic) NdwImporter(traffic).start(scope)
     if (config.importCameras) OsmCameraImporter(store).start(scope)
     val limits = ConditionalLimitImporter()
@@ -233,7 +236,7 @@ fun Application.brumi(
             get("/area") {
                 val box = BBox.parse(call.request.queryParameters["bbox"]) ?: throw IllegalArgumentException("bbox ontbreekt")
                 require((box.maxLon - box.minLon) * (box.maxLat - box.minLat) <= MAX_AREA) { "Gebied te groot" }
-                call.respondText(traffic.area(box), ContentType.Application.Json)
+                call.respondText(traffic.area(box, call.request.queryParameters["flow"] == "1"), ContentType.Application.Json)
             }
         }
 

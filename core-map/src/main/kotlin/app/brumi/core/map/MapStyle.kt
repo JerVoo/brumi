@@ -202,13 +202,33 @@ object MapStyle {
                     add(JsonPrimitive("\$type"))
                     add(JsonPrimitive(type))
                 }
+
+            fun legacy(vararg parts: String) = JsonArray(parts.map { JsonPrimitive(it) })
+
+            fun all(vararg filters: JsonElement) = JsonArray(listOf(JsonPrimitive("all")) + filters)
+            // Measured speeds: the slow road itself in the busy or jam colour, solid, as traffic maps draw it.
+            add(
+                layer(
+                    "traffic-flow",
+                    "line",
+                    null,
+                    source = TRAFFIC_SOURCE,
+                    filter = legacy("==", "flow", "1"),
+                    layout = mapOf("line-cap" to JsonPrimitive("round"), "line-join" to JsonPrimitive("round")),
+                    paint =
+                        mapOf(
+                            "line-color" to byLevel,
+                            "line-width" to zoomed(8 to 3.0, 18 to 10.0),
+                        ),
+                ),
+            )
             add(
                 layer(
                     "traffic-lines",
                     "line",
                     null,
                     source = TRAFFIC_SOURCE,
-                    filter = geometry("LineString"),
+                    filter = all(geometry("LineString"), legacy("!=", "flow", "1")),
                     layout = mapOf("line-cap" to JsonPrimitive("butt"), "line-join" to JsonPrimitive("round")),
                     paint =
                         mapOf(
@@ -224,13 +244,37 @@ object MapStyle {
                     "circle",
                     null,
                     source = TRAFFIC_SOURCE,
-                    filter = geometry("Point"),
+                    filter = all(geometry("Point"), legacy("!has", "delay")),
                     paint =
                         mapOf(
                             "circle-color" to byLevel,
                             "circle-radius" to zoomed(8 to 2.5, 18 to 9.0),
                             "circle-stroke-color" to c(m.land),
                             "circle-stroke-width" to JsonPrimitive(1),
+                        ),
+                ),
+            )
+            // How long a jam holds you up, beside it: "+6 min".
+            add(
+                layer(
+                    "traffic-delay",
+                    "symbol",
+                    null,
+                    source = TRAFFIC_SOURCE,
+                    filter = legacy("has", "delay"),
+                    layout =
+                        mapOf(
+                            "text-field" to JsonPrimitive("{delay}"),
+                            "text-font" to JsonArray(listOf(JsonPrimitive(font))),
+                            "text-size" to zoomed(8 to 12.0, 16 to 15.0),
+                            "text-offset" to JsonArray(listOf(JsonPrimitive(0), JsonPrimitive(-1.2))),
+                            "text-allow-overlap" to JsonPrimitive(true),
+                        ),
+                    paint =
+                        mapOf(
+                            "text-color" to byLevel,
+                            "text-halo-color" to c(m.land),
+                            "text-halo-width" to JsonPrimitive(2.5),
                         ),
                 ),
             )
