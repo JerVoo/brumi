@@ -6,6 +6,7 @@ import app.brumi.core.model.TimedLimit
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.LocalDateTime
 
@@ -58,5 +59,24 @@ class ConditionalLimitsTest {
         assertEquals(80, profile.limitAt(1_500.0, morning))
         assertEquals(100, profile.limitAt(2_500.0, morning))
         assertEquals(130, profile.limitAt(3_500.0, morning))
+    }
+
+    @Test
+    fun `a route ending on a parking lot arrives where the lot begins`() {
+        fun parse(
+            edges: String,
+        ) = ValhallaSpeedLimits.parse(Json.parseToJsonElement("""{"edges":[$edges]}""").jsonObject)
+        val lot =
+            parse(
+                """{"use":"road","length":1.0},{"use":"parking_aisle","length":0.05},{"use":"road","length":0.1},
+                  {"use":"parking_aisle","length":0.04},{"use":"parking_aisle","length":0.03}""",
+            )
+        assertEquals(1_150.0, lot.parkingFromMeters!!, 0.1)
+        assertNull(
+            parse(
+                """{"use":"road","length":1.0},{"use":"parking_aisle","length":0.05},{"use":"road","length":0.1}""",
+            ).parkingFromMeters,
+        )
+        assertNull(parse("""{"use":"road","length":1.0},{"use":"parking_aisle","length":0.6}""").parkingFromMeters)
     }
 }

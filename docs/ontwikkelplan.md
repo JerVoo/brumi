@@ -680,3 +680,11 @@ Nu leest de server ongeveer 17.000 meetpunten in plaats van 4.200, en zag hij om
 - Nieuwe toon (`AlertSound.MATRIX`: twee korte hoge tonen en één langere) als het volgende matrixbord (binnen 1,2 km) een andere snelheid toont dan de limiet die nu geldt (die van de weg, of van het laatste bord).
 - De toon klinkt ook als een bord tijdens het naderen een ander getal gaat tonen (NDW ververst elke minuut).
 - Borden die de geldende limiet herhalen, blijven stil. Elk bord klinkt één keer per getoond getal.
+
+### 2026-12-10 — Rijstroken bij kruisingen, aankomst op parkeerterrein
+
+- Rijstrookpijlen staan nu ook in beeld als je rechtdoor over een kruising met voorsorteervakken rijdt. Ze verschijnen vanaf 250 m ervoor, niet op de snelweg. Tot nu toe kwamen ze alleen vlak voor een afslag.
+- Pijlen van een kruising die je al gepasseerd bent verdwijnen. Pijlen die niet bij de afslag passen, zoals rechts aanbevolen terwijl je linksaf moet, worden niet getoond.
+- Getest met echte routes door Zwolle en Utrecht.
+- Eindigt de route op een parkeerterrein (OSM `parking_aisle`, hoogstens 400 m), dan geldt het oprijden van het terrein als aankomst. Dit komt mee met de bestaande `trace_attributes`-aanvraag (`edge.use`).
+- "Je hebt je bestemming bereikt" wordt niet meer afgekapt bij het sluiten van de rit.

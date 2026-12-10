@@ -11,6 +11,11 @@ class SpeedProfile(
     private val startsMeters: DoubleArray,
     private val limits: List<Int?>,
     private val conditional: List<List<TimedLimit>> = emptyList(),
+    /**
+     * Where the route drives onto the destination's parking lot (metres along it), when it ends on one:
+     * entering the lot counts as arriving.
+     */
+    val parkingFromMeters: Double? = null,
 ) {
     init {
         require(startsMeters.size == limits.size)
