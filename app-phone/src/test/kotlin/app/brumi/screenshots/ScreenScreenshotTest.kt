@@ -78,9 +78,20 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
     private fun shoot(screen: String, content: @Composable () -> Unit) {
         // The other themes (tokens from the prototype, no own screen code): the main screens only.
         Assume.assumeTrue(themeId in FULL || screen in GALLERY)
+        FontCaches.clear()
         RuntimeEnvironment.setQualifiers(if (landscape) "w891dp-h411dp-land-xxhdpi" else "w411dp-h891dp-port-xxhdpi")
-        captureRoboImage("src/test/screenshots/$screen/$variant.png") {
-            BrumiTheme(registry[themeId], night) { content() }
+        val capture = {
+            captureRoboImage("src/test/screenshots/$screen/$variant.png") {
+                BrumiTheme(registry[themeId], night) { content() }
+            }
+        }
+        try {
+            capture()
+        } catch (e: AssertionError) {
+            // Robolectric now and then draws a text in another theme's font (see FontCaches). Once more with
+            // fresh fonts; a real change fails again.
+            FontCaches.clear()
+            capture()
         }
     }
 

@@ -630,3 +630,5 @@ Nu leest de server ongeveer 17.000 meetpunten in plaats van 4.200, en zag hij om
 - Kaartdecoraties via het nieuwe slot `mapDecoration`: kerstbomen, cadeaus en sneeuwpoppen; vuurwerk; pompoenen, grafstenen, spookjes en vleermuizen.
 - De decoraties staan op vaste plekken in een raster over de wereld, dus ze bewegen met de kaart mee. Een plek op een weg, de route, water of een label blijft leeg.
 - De kleuren komen uit de extras van de dag- en nachtvariant.
+
+**2026-12-10** — Wisselende screenshotfout opgelost: Robolectric tekende soms tekst in het lettertype van een ander thema, omdat Compose en Android geladen lettertypes onthouden terwijl Robolectric zijn lettertypetabel per test vernieuwt. De screenshottests legen nu voor elke opname de lettertypecaches. Wijkt een opname af, dan volgt nog één opname met verse lettertypes; een echte wijziging faalt dan nog steeds.
