@@ -1,13 +1,13 @@
 package app.brumi.core.model
 
 /** Plug types, as the charging data and the car name them. */
-enum class Connector(val key: String) {
-    TYPE1("type1"),
-    TYPE2("type2"),
-    CCS1("ccs1"),
-    CCS2("ccs2"),
-    CHADEMO("chademo"),
-    TESLA("tesla"),
+enum class Connector(val key: String, val label: String) {
+    TYPE1("type1", "Type 1"),
+    TYPE2("type2", "Type 2"),
+    CCS1("ccs1", "CCS1"),
+    CCS2("ccs2", "CCS"),
+    CHADEMO("chademo", "CHAdeMO"),
+    TESLA("tesla", "Tesla"),
     ;
 
     companion object {

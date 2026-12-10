@@ -52,6 +52,7 @@ import app.brumi.core.theme.slots.ButtonEmphasis
 import app.brumi.core.theme.slots.ToastParams
 import app.brumi.ui.ChosenLocation
 import app.brumi.ui.components.ListRow
+import app.brumi.ui.components.PlaceDetailsSheet
 import app.brumi.ui.components.SectionTitle
 import app.brumi.ui.components.isLandscape
 import kotlinx.coroutines.delay
@@ -78,6 +79,10 @@ data class HomeUiState(
     val resume: Place? = null,
     /** Charging locations and fuel stations on screen, as the settings ask. */
     val places: List<MapPlace> = emptyList(),
+    /** A charging location or fuel station tapped on the map. */
+    val selectedPlace: MapPlace? = null,
+    /** Own position, for the distance to [selectedPlace]. */
+    val position: GeoPoint? = null,
 )
 
 /** Actions on the start screen. */
@@ -98,6 +103,7 @@ data class HomeActions(
     val onResume: (Place) -> Unit = {},
     val onDismissResume: () -> Unit = {},
     val onMapArea: (MapArea) -> Unit = {},
+    val onPlaceClick: (MapPlace?) -> Unit = {},
 )
 
 @Composable
@@ -124,6 +130,7 @@ fun HomeRoute(
     var zoom by rememberSaveable { mutableFloatStateOf(1f) }
     var follow by rememberSaveable { mutableStateOf(true) }
     var toast by remember { mutableStateOf<ToastMessage?>(null) }
+    var selectedPlace by remember { mutableStateOf<MapPlace?>(null) }
     LaunchedEffect(toast) {
         if (toast != null) {
             delay(3_500)
@@ -143,6 +150,8 @@ fun HomeRoute(
                 resume = resume,
                 trafficGeoJson = traffic,
                 places = places,
+                selectedPlace = selectedPlace,
+                position = position,
             ),
         actions =
             HomeActions(
@@ -160,6 +169,7 @@ fun HomeRoute(
                 },
                 onMapMoved = { follow = false },
                 onMapArea = onMapArea,
+                onPlaceClick = { selectedPlace = it },
                 onQuickPick = { pick ->
                     SavedPlace.entries.firstOrNull { it.label == pick }?.let { which ->
                         val saved = if (which == SavedPlace.HOME) settings.home else settings.work
@@ -214,6 +224,7 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions) {
             traffic = state.trafficGeoJson,
             marks = state.places.map { MapMark.Place(it.point, it) },
             onVisibleArea = actions.onMapArea,
+            onPlaceClick = actions.onPlaceClick,
         )
 
         Box(Modifier.fillMaxSize().safeDrawingPadding().padding(12.dp)) {
@@ -282,7 +293,19 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions) {
                 state.toast?.let { t.slots.toast(ToastParams(it), Modifier.fillMaxWidth()) }
                 val chosen = state.chosen
                 val resume = state.resume
+                val selected = state.selectedPlace
                 when {
+                    selected != null ->
+                        PlaceDetailsSheet(
+                            selected,
+                            state.position,
+                            "Route",
+                            onPrimary = {
+                                actions.onPlaceClick(null)
+                                actions.onRouteToChosen(it)
+                            },
+                            onClose = { actions.onPlaceClick(null) },
+                        )
                     chosen != null -> ChosenSheet(chosen, actions)
                     resume != null -> ResumeSheet(resume, actions)
                     else -> RecentSheet(state.recent, actions)

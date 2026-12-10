@@ -31,6 +31,7 @@ import app.brumi.core.model.Maneuver
 import app.brumi.core.model.MapArea
 import app.brumi.core.model.MapMark
 import app.brumi.core.model.MapPlace
+import app.brumi.core.model.Place
 import app.brumi.core.model.ReportType
 import app.brumi.core.model.RerouteOffer
 import app.brumi.core.model.RoadReport
@@ -699,6 +700,7 @@ class LiveNavigationViewModel
     constructor(
         savedState: SavedStateHandle,
         private val session: NavigationSession,
+        private val trip: TripRepository,
     ) : ViewModel() {
         private val run: NavigationRun?
             get() = session.run.value
@@ -723,6 +725,9 @@ class LiveNavigationViewModel
         }
 
         fun reported(type: ReportType) = run?.reported(type)
+
+        /** A charging location or fuel station tapped on the map becomes a stop; the trip plans again. */
+        fun addStop(place: Place) = trip.addStop(place)
 
         fun toast(message: ToastMessage?) = run?.toast(message)
 
@@ -805,6 +810,7 @@ fun LiveNavigationRoute(
     var follow by rememberSaveable { mutableStateOf(true) }
     var reportOpen by rememberSaveable { mutableStateOf(false) }
     var overviewOpen by rememberSaveable { mutableStateOf(false) }
+    var selectedPlace by remember { mutableStateOf<MapPlace?>(null) }
     // The instruction the driver unfolded by tapping; a new instruction folds again.
     var unfolded by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(live.toast) {
@@ -876,6 +882,7 @@ fun LiveNavigationRoute(
                 reportDone = live.reportDone,
                 // Places first, so reports ahead are drawn on top of them.
                 mapMarks = places.map { MapMark.Place(it.point, it) } + live.mapMarks,
+                selectedPlace = selectedPlace,
                 instructionCollapsed = foldable && unfolded != instructionKey,
                 overview =
                     if (overviewOpen) {
@@ -928,6 +935,8 @@ fun LiveNavigationRoute(
                 onAcceptReroute = viewModel::acceptReroute,
                 onDismissReroute = viewModel::dismissReroute,
                 onMapArea = onMapArea,
+                onPlaceClick = { selectedPlace = it },
+                onAddStopAt = viewModel::addStop,
             ),
     )
 }

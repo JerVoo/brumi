@@ -2,6 +2,7 @@ package app.brumi.screenshots
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,6 +16,7 @@ import androidx.test.core.app.ApplicationProvider
 import app.brumi.core.data.history.RecentDestination
 import app.brumi.core.data.routing.RouteChoice
 import app.brumi.core.data.search.PlaceCategory
+import app.brumi.core.model.Connector
 import app.brumi.core.model.DayNightMode
 import app.brumi.core.model.GeoPoint
 import app.brumi.core.model.Hazard
@@ -40,6 +42,7 @@ import app.brumi.ui.ChosenLocation
 import app.brumi.ui.arrival.ArrivalActions
 import app.brumi.ui.arrival.ArrivalScreen
 import app.brumi.ui.arrival.ArrivalState
+import app.brumi.ui.components.PlaceDetailsSheet
 import app.brumi.ui.history.HistoryActions
 import app.brumi.ui.history.HistoryScreen
 import app.brumi.ui.home.HomeActions
@@ -276,6 +279,31 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
                 onStart = {},
                 now = java.time.LocalTime.of(8, 30),
             )
+        }
+
+    @Test
+    fun placeDetails() =
+        shoot("laadpunt-details") {
+            val t = BrumiTheme.current
+            val place =
+                MapPlace(
+                    "a",
+                    PlaceKind.CHARGING,
+                    GeoPoint(52.087, 5.15),
+                    "Fastned",
+                    3,
+                    8,
+                    300,
+                    0.69,
+                    mapOf(Connector.CCS2 to 300, Connector.CHADEMO to 50, Connector.TYPE2 to 22),
+                    address = "Waterlinieweg 2, Utrecht",
+                )
+            Box(
+                Modifier.fillMaxSize().background(t.map.land).padding(12.dp),
+                contentAlignment = Alignment.BottomCenter,
+            ) {
+                PlaceDetailsSheet(place, GeoPoint(52.09, 5.12), "Route", onPrimary = {}, onClose = {})
+            }
         }
 
     @Test
