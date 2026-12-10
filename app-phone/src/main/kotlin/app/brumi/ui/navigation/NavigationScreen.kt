@@ -1,5 +1,8 @@
 package app.brumi.ui.navigation
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -8,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,10 +40,12 @@ import app.brumi.core.model.ToastMessage
 import app.brumi.core.navigation.DemoNavigation
 import app.brumi.core.navigation.NavigationUiState
 import app.brumi.core.theme.BrumiTheme
+import app.brumi.core.theme.components.Edge
+import app.brumi.core.theme.components.SlideIn
 import app.brumi.core.theme.components.themedSurface
 import app.brumi.core.theme.slots.NavigationHudActions
 import app.brumi.core.theme.slots.NavigationHudParams
-import app.brumi.ui.components.PlaceDetailsSheet
+import app.brumi.ui.components.PlaceDetailsPage
 import app.brumi.ui.components.isLandscape
 import kotlinx.coroutines.delay
 
@@ -236,8 +240,11 @@ fun NavigationScreen(state: NavigationScreenState, actions: NavigationActions) {
             Modifier.fillMaxSize(),
         )
 
-        if (state.reportOpen || state.reportDone != null) {
+        val reporting = state.reportOpen || state.reportDone != null
+        AnimatedVisibility(reporting, enter = fadeIn(), exit = fadeOut()) {
             Box(Modifier.fillMaxSize().background(t.colors.scrim).clickable(onClick = actions.onCloseReport))
+        }
+        SlideIn(reporting, Edge.BOTTOM, Modifier.align(Alignment.BottomCenter)) {
             ReportSheet(
                 types = ReportType.reportable.filterNot { state.enforcementRestricted && it.isEnforcement },
                 onReport = actions.onReportType,
@@ -247,37 +254,30 @@ fun NavigationScreen(state: NavigationScreenState, actions: NavigationActions) {
                 autoClose = state.autoClose,
                 modifier =
                     Modifier
-                        .align(Alignment.BottomCenter)
                         .then(if (landscape) Modifier.width(560.dp) else Modifier.fillMaxWidth()),
             )
         }
-        state.selectedPlace?.let { place ->
-            Box(Modifier.fillMaxSize().background(t.colors.scrim).clickable { actions.onPlaceClick(null) })
-            PlaceDetailsSheet(
+        SlideIn(state.selectedPlace, Edge.BOTTOM) { place ->
+            PlaceDetailsPage(
                 place,
                 state.camera?.let { it.vehicle ?: it.target },
-                "Tussenstop",
+                "Als tussenstop",
                 onPrimary = {
                     actions.onPlaceClick(null)
                     actions.onAddStopAt(it)
                 },
                 onClose = { actions.onPlaceClick(null) },
-                modifier =
-                    Modifier
-                        .align(Alignment.BottomCenter)
-                        .safeDrawingPadding()
-                        .padding(12.dp)
-                        .then(if (landscape) Modifier.width(560.dp) else Modifier.fillMaxWidth()),
             )
         }
-        state.overview?.let { overview ->
+        AnimatedVisibility(state.overview != null, enter = fadeIn(), exit = fadeOut()) {
             Box(Modifier.fillMaxSize().background(t.colors.scrim).clickable(onClick = actions.onCloseOverview))
+        }
+        SlideIn(state.overview, Edge.BOTTOM, Modifier.align(Alignment.BottomCenter)) { overview ->
             RouteOverviewSheet(
                 overview = overview,
                 onClose = actions.onCloseOverview,
                 modifier =
                     Modifier
-                        .align(Alignment.BottomCenter)
                         .heightIn(max = LocalConfiguration.current.screenHeightDp.dp * OVERVIEW_HEIGHT)
                         .then(if (landscape) Modifier.width(560.dp) else Modifier.fillMaxWidth()),
             )

@@ -5,12 +5,15 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.LocalActivity
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -24,6 +27,8 @@ import app.brumi.core.model.GeoPoint
 import app.brumi.core.model.Place
 import app.brumi.core.theme.BrumiTheme
 import app.brumi.core.theme.ThemeRegistry
+import app.brumi.core.theme.components.Motion
+import app.brumi.core.theme.withImagery
 import app.brumi.ui.arrival.ArrivalRoute
 import app.brumi.ui.daynight.rememberIsNight
 import app.brumi.ui.history.HistoryActions
@@ -47,8 +52,16 @@ import kotlinx.serialization.Serializable
 
 @Serializable data class MenuDest(val navigating: Boolean)
 
-/** [category] and [saveAs] hold enum names: a category search, or choosing Thuis or Werk. */
-@Serializable data class SearchDest(val category: String? = null, val saveAs: String? = null, val stop: Boolean = false)
+/**
+ * [category] and [saveAs] hold enum names: a category search, or choosing Thuis or Werk. [place]: the id of one of
+ * my places whose address is chosen.
+ */
+@Serializable data class SearchDest(
+    val category: String? = null,
+    val saveAs: String? = null,
+    val stop: Boolean = false,
+    val place: String? = null,
+)
 
 @Serializable data object HistoryDest
 
@@ -63,7 +76,7 @@ import kotlinx.serialization.Serializable
 @Composable
 fun BrumiAppRoot(themes: ThemeRegistry, appViewModel: AppViewModel = hiltViewModel()) {
     val settings = appViewModel.settings.collectAsStateWithLifecycle().value ?: return
-    val spec = themes[settings.themeId]
+    val spec = themes[settings.themeId].let { if (settings.satellite) it.withImagery() else it }
     val isNight = rememberIsNight(settings.dayNightMode)
 
     SystemBarsFollowTheme(spec.variant(isNight).colors.isDark)
@@ -107,7 +120,17 @@ fun BrumiAppRoot(themes: ThemeRegistry, appViewModel: AppViewModel = hiltViewMod
                 onFailed = { homeMessage = it },
             )
         }
-        NavHost(navController = nav, startDestination = start) {
+        // Screens slide over each other: a new one comes in from the right, back goes the other way.
+        NavHost(
+            navController = nav,
+            startDestination = start,
+            // The theme's own background behind sliding screens, never the white window.
+            modifier = Modifier.fillMaxSize().background(BrumiTheme.colors.background),
+            enterTransition = { Motion.pageEnter(forward = true) },
+            exitTransition = { Motion.pageExit(forward = true) },
+            popEnterTransition = { Motion.pageEnter(forward = false) },
+            popExitTransition = { Motion.pageExit(forward = false) },
+        ) {
             composable<OnboardingDest> {
                 OnboardingRoute(onDone = {
                     appViewModel.completeOnboarding()
@@ -121,11 +144,13 @@ fun BrumiAppRoot(themes: ThemeRegistry, appViewModel: AppViewModel = hiltViewMod
                 val unfinished by appViewModel.unfinished.collectAsStateWithLifecycle()
                 val traffic by appViewModel.trafficGeoJson.collectAsStateWithLifecycle()
                 val places by appViewModel.places.collectAsStateWithLifecycle()
+                val closures by appViewModel.closures.collectAsStateWithLifecycle()
                 HomeRoute(
                     settings = settings,
                     recent = recent,
                     position = position,
                     onToggleTraffic = { appViewModel.setShowTraffic(!settings.showTraffic) },
+                    onToggleSatellite = { appViewModel.setSatellite(!settings.satellite) },
                     onOpenMenu = { nav.navigate(MenuDest(navigating = false)) },
                     onSearch = { nav.navigate(SearchDest()) },
                     onPlace = { place ->
@@ -142,6 +167,7 @@ fun BrumiAppRoot(themes: ThemeRegistry, appViewModel: AppViewModel = hiltViewMod
                     onDismissResume = appViewModel::dismissResume,
                     traffic = traffic,
                     places = places,
+                    closures = closures,
                     onMapArea = appViewModel::mapArea,
                 )
             }
@@ -228,6 +254,7 @@ fun BrumiAppRoot(themes: ThemeRegistry, appViewModel: AppViewModel = hiltViewMod
                     },
                     onEditSaved = { nav.navigate(SearchDest(saveAs = it.name)) },
                     onAddStop = { nav.navigate(SearchDest(stop = true)) },
+                    onMyPlaceAddress = { nav.navigate(SearchDest(place = it)) },
                     showDeveloper = BuildConfig.DEBUG,
                 )
             }

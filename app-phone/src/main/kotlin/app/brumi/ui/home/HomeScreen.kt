@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -43,8 +44,12 @@ import app.brumi.core.model.MapArea
 import app.brumi.core.model.MapMark
 import app.brumi.core.model.MapPlace
 import app.brumi.core.model.Place
+import app.brumi.core.model.RoadClosure
 import app.brumi.core.model.ToastMessage
+import app.brumi.core.model.toMark
 import app.brumi.core.theme.BrumiTheme
+import app.brumi.core.theme.components.Edge
+import app.brumi.core.theme.components.SlideIn
 import app.brumi.core.theme.components.ThemedIcon
 import app.brumi.core.theme.components.themedSurface
 import app.brumi.core.theme.slots.ActionButtonParams
@@ -52,7 +57,7 @@ import app.brumi.core.theme.slots.ButtonEmphasis
 import app.brumi.core.theme.slots.ToastParams
 import app.brumi.ui.ChosenLocation
 import app.brumi.ui.components.ListRow
-import app.brumi.ui.components.PlaceDetailsSheet
+import app.brumi.ui.components.PlaceDetailsPage
 import app.brumi.ui.components.SectionTitle
 import app.brumi.ui.components.isLandscape
 import kotlinx.coroutines.delay
@@ -67,6 +72,7 @@ import kotlin.math.ln
 data class HomeUiState(
     val recent: List<RecentDestination>,
     val showTraffic: Boolean,
+    val satellite: Boolean = false,
     val zoom: Float = 1f,
     val toast: ToastMessage? = null,
     /** Real map camera; null shows the placeholder map. */
@@ -79,10 +85,18 @@ data class HomeUiState(
     val resume: Place? = null,
     /** Charging locations and fuel stations on screen, as the settings ask. */
     val places: List<MapPlace> = emptyList(),
+    /** Closures and roadworks around, always shown. */
+    val closures: List<MapMark> = emptyList(),
     /** A charging location or fuel station tapped on the map. */
     val selectedPlace: MapPlace? = null,
     /** Own position, for the distance to [selectedPlace]. */
     val position: GeoPoint? = null,
+    /** The driver moved the map away from the own position: the recent list makes room. */
+    val mapMoved: Boolean = false,
+    /** The map is turned away from north: a button turns it back. */
+    val mapRotated: Boolean = false,
+    /** Raised to turn the map back to north. */
+    val northUp: Int = 0,
 )
 
 /** Actions on the start screen. */
@@ -90,6 +104,7 @@ data class HomeActions(
     val onSearch: () -> Unit = {},
     val onOpenMenu: () -> Unit = {},
     val onToggleTraffic: () -> Unit = {},
+    val onToggleSatellite: () -> Unit = {},
     val onZoomIn: () -> Unit = {},
     val onZoomOut: () -> Unit = {},
     val onLocate: () -> Unit = {},
@@ -104,6 +119,8 @@ data class HomeActions(
     val onDismissResume: () -> Unit = {},
     val onMapArea: (MapArea) -> Unit = {},
     val onPlaceClick: (MapPlace?) -> Unit = {},
+    val onMapRotated: (Boolean) -> Unit = {},
+    val onNorthUp: () -> Unit = {},
 )
 
 @Composable
@@ -112,6 +129,7 @@ fun HomeRoute(
     recent: List<RecentDestination>,
     position: GeoPoint?,
     onToggleTraffic: () -> Unit,
+    onToggleSatellite: () -> Unit = {},
     onOpenMenu: () -> Unit,
     onSearch: () -> Unit,
     onPlace: (Place) -> Unit,
@@ -125,12 +143,15 @@ fun HomeRoute(
     onDismissResume: () -> Unit = {},
     traffic: String? = null,
     places: List<MapPlace> = emptyList(),
+    closures: List<RoadClosure> = emptyList(),
     onMapArea: (MapArea) -> Unit = {},
 ) {
     var zoom by rememberSaveable { mutableFloatStateOf(1f) }
     var follow by rememberSaveable { mutableStateOf(true) }
     var toast by remember { mutableStateOf<ToastMessage?>(null) }
     var selectedPlace by remember { mutableStateOf<MapPlace?>(null) }
+    var rotated by remember { mutableStateOf(false) }
+    var northUp by remember { mutableIntStateOf(0) }
     LaunchedEffect(toast) {
         if (toast != null) {
             delay(3_500)
@@ -143,6 +164,7 @@ fun HomeRoute(
             HomeUiState(
                 recent = recent,
                 showTraffic = settings.showTraffic,
+                satellite = settings.satellite,
                 zoom = zoom,
                 toast = toast,
                 camera = position?.let { MapCamera(it, zoom = 15.0 + ln(zoom.toDouble()) / ln(2.0), follow = follow) },
@@ -150,8 +172,12 @@ fun HomeRoute(
                 resume = resume,
                 trafficGeoJson = traffic,
                 places = places,
+                closures = remember(closures) { closures.map { it.toMark() } },
                 selectedPlace = selectedPlace,
                 position = position,
+                mapMoved = !follow,
+                mapRotated = rotated,
+                northUp = northUp,
             ),
         actions =
             HomeActions(
@@ -160,6 +186,10 @@ fun HomeRoute(
                 onToggleTraffic = {
                     onToggleTraffic()
                     toast = ToastMessage(if (settings.showTraffic) "Verkeer verborgen" else "Verkeer zichtbaar")
+                },
+                onToggleSatellite = {
+                    onToggleSatellite()
+                    toast = ToastMessage(if (settings.satellite) "Kaartweergave" else "Satellietweergave")
                 },
                 onZoomIn = { zoom = (zoom * 1.3f).coerceAtMost(4f) },
                 onZoomOut = { zoom = (zoom / 1.3f).coerceAtLeast(0.6f) },
@@ -170,7 +200,11 @@ fun HomeRoute(
                 onMapMoved = { follow = false },
                 onMapArea = onMapArea,
                 onPlaceClick = { selectedPlace = it },
+                onMapRotated = { rotated = it },
+                onNorthUp = { northUp++ },
                 onQuickPick = { pick ->
+                    // My places are the first suggestions in the search, most used first.
+                    if (pick == MY_PLACES) onSearch()
                     SavedPlace.entries.firstOrNull { it.label == pick }?.let { which ->
                         val saved = if (which == SavedPlace.HOME) settings.home else settings.work
                         if (saved != null) onPlace(saved) else onSavedPlace(which)
@@ -197,10 +231,13 @@ fun HomeRoute(
     )
 }
 
+private const val MY_PLACES = "Mijn plaatsen"
+
 private val QUICK_PICKS =
     listOf(
         "Thuis" to "home",
         "Werk" to "work",
+        MY_PLACES to "star",
         "Tanken" to "fuel",
         "Laden" to "charge",
         "Parkeren" to "parking",
@@ -222,9 +259,12 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions) {
             onLongPress = actions.onLongPress,
             pin = state.chosen?.point,
             traffic = state.trafficGeoJson,
-            marks = state.places.map { MapMark.Place(it.point, it) },
+            // Places first, so closures are drawn on top of them.
+            marks = state.places.map { MapMark.Place(it.point, it) } + state.closures,
             onVisibleArea = actions.onMapArea,
             onPlaceClick = actions.onPlaceClick,
+            onRotated = actions.onMapRotated,
+            northUp = state.northUp,
         )
 
         Box(Modifier.fillMaxSize().safeDrawingPadding().padding(12.dp)) {
@@ -260,6 +300,12 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions) {
             }
             // Map buttons on the right.
             Column(Modifier.align(Alignment.CenterEnd), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (state.mapRotated) {
+                    t.slots.actionButton(
+                        ActionButtonParams(null, "north", actions.onNorthUp, contentDescription = "Noorden boven"),
+                        Modifier,
+                    )
+                }
                 t.slots.actionButton(
                     ActionButtonParams(
                         null,
@@ -267,6 +313,16 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions) {
                         actions.onToggleTraffic,
                         contentDescription = "Verkeer tonen",
                         selected = state.showTraffic,
+                    ),
+                    Modifier,
+                )
+                t.slots.actionButton(
+                    ActionButtonParams(
+                        null,
+                        "satellite",
+                        actions.onToggleSatellite,
+                        contentDescription = "Satellietweergave",
+                        selected = state.satellite,
                     ),
                     Modifier,
                 )
@@ -293,27 +349,37 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions) {
                 state.toast?.let { t.slots.toast(ToastParams(it), Modifier.fillMaxWidth()) }
                 val chosen = state.chosen
                 val resume = state.resume
-                val selected = state.selectedPlace
-                when {
-                    selected != null ->
-                        PlaceDetailsSheet(
-                            selected,
-                            state.position,
-                            "Route",
-                            onPrimary = {
-                                actions.onPlaceClick(null)
-                                actions.onRouteToChosen(it)
-                            },
-                            onClose = { actions.onPlaceClick(null) },
-                        )
-                    chosen != null -> ChosenSheet(chosen, actions)
-                    resume != null -> ResumeSheet(resume, actions)
-                    else -> RecentSheet(state.recent, actions)
+                // One sheet at a time, sliding up from the bottom; none while the driver looks around the map.
+                val sheet =
+                    when {
+                        chosen != null -> chosen
+                        resume != null -> resume
+                        !state.mapMoved -> state.recent
+                        else -> null
+                    }
+                SlideIn(sheet, Edge.BOTTOM) { s ->
+                    when (s) {
+                        is ChosenLocation -> ChosenSheet(s, actions)
+                        is Place -> ResumeSheet(s, actions)
+                        else -> RecentSheet(state.recent, actions)
+                    }
                 }
                 Text(
                     "© OpenStreetMap-bijdragers · OpenFreeMap" + if (t.map.imagery) " · $IMAGERY_CREDITS" else "",
                     style = t.typography.caption,
                     color = t.map.label,
+                )
+            }
+            SlideIn(state.selectedPlace, Edge.BOTTOM) { selected ->
+                PlaceDetailsPage(
+                    selected,
+                    state.position,
+                    "Navigeer hierheen",
+                    onPrimary = {
+                        actions.onPlaceClick(null)
+                        actions.onRouteToChosen(it)
+                    },
+                    onClose = { actions.onPlaceClick(null) },
                 )
             }
         }

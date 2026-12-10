@@ -10,6 +10,9 @@ enum class Connector(val key: String, val label: String) {
     TESLA("tesla", "Tesla"),
     ;
 
+    /** Theme icon of the plug. */
+    val icon: String get() = if (this == CCS2) "plug_ccs" else "plug_$key"
+
     companion object {
         fun fromKey(key: String): Connector? = entries.firstOrNull { it.key == key }
     }

@@ -155,7 +155,7 @@ object Ndw {
             "RoadOrCarriagewayOrLaneManagement" ->
                 when (management) {
                     "roadClosed", "carriagewayClosures" -> "dicht" to if (cause == "roadMaintenance") "Weg dicht (werk)" else "Weg dicht"
-                    "laneClosures", "narrowLanes", "lanesDeviated" -> "werk" to "Werk in uitvoering"
+                    "laneClosures", "narrowLanes", "lanesDeviated" -> "werk" to "Werkzaamheden"
                     else -> null
                 }
             else -> null

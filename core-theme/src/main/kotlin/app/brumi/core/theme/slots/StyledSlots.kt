@@ -381,38 +381,24 @@ private fun NeonVehicle(p: VehicleParams, modifier: Modifier) {
     }
 }
 
-/** Night: red warning triangle on the road with a label beside it. */
+/** Night: a red warning triangle; the callout around it carries the text. */
 @Composable
 private fun TriangleMarker(p: MapMarkerParams, modifier: Modifier) {
-    val t = BrumiTheme.current
-    val map = t.map
-    Row(modifier.semantics { contentDescription = p.hazard.label }, verticalAlignment = Alignment.CenterVertically) {
-        Canvas(Modifier.size(36.dp)) {
-            val w = size.width
-            val h = size.height
-            val tri =
-                Path().apply {
-                    moveTo(w / 2, h * 0.1f)
-                    lineTo(w * 0.95f, h * 0.88f)
-                    lineTo(w * 0.05f, h * 0.88f)
-                    close()
-                }
-            drawPath(tri, map.hazard)
-            drawPath(tri, map.land, style = Stroke(2.dp.toPx(), join = StrokeJoin.Round))
-            drawRect(map.land, Offset(w / 2 - 1.6.dp.toPx(), h * 0.38f), Size(3.2.dp.toPx(), h * 0.25f))
-            drawCircle(map.land, 1.8.dp.toPx(), Offset(w / 2, h * 0.74f))
-        }
-        Text(
-            p.hazard.label.uppercase(),
-            style = t.typography.label.copy(fontSize = 12.sp),
-            color = t.colors.onWarning,
-            modifier =
-                Modifier
-                    .padding(start = 8.dp)
-                    .themedSurface(SurfaceRole.Warning, shape = t.shapes.chipShape, withEffect = false)
-                    .border(1.5.dp, map.hazard, t.shapes.chipShape)
-                    .padding(horizontal = 16.dp, vertical = 3.dp),
-        )
+    val map = BrumiTheme.map
+    Canvas(modifier.size(30.dp).semantics { contentDescription = p.hazard.label }) {
+        val w = size.width
+        val h = size.height
+        val tri =
+            Path().apply {
+                moveTo(w / 2, h * 0.1f)
+                lineTo(w * 0.95f, h * 0.88f)
+                lineTo(w * 0.05f, h * 0.88f)
+                close()
+            }
+        drawPath(tri, map.hazard)
+        drawPath(tri, map.land, style = Stroke(2.dp.toPx(), join = StrokeJoin.Round))
+        drawRect(map.land, Offset(w / 2 - 1.6.dp.toPx(), h * 0.38f), Size(3.2.dp.toPx(), h * 0.25f))
+        drawCircle(map.land, 1.8.dp.toPx(), Offset(w / 2, h * 0.74f))
     }
 }
 

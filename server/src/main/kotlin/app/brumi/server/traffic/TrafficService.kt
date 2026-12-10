@@ -36,6 +36,19 @@ data class TrafficEvent(
     val lengthMeters: Double,
     val lat: Double,
     val lon: Double,
+    /** Until when NDW expects it (epoch ms), when it says so. */
+    val end: Long? = null,
+)
+
+/** A closure or roadworks in an area, shown on the map whether or not a route passes it. */
+@Serializable
+data class RoadClosureDto(
+    val id: String,
+    val type: String,
+    val description: String,
+    val lat: Double,
+    val lon: Double,
+    val end: Long? = null,
 )
 
 @Serializable
@@ -101,7 +114,16 @@ class TrafficService(
                 val sameWay = sit.line.size == 1 || last.along >= first.along
                 if (!onRoute || !sameWay) return@mapNotNull null
                 val p = sit.line.first()
-                TrafficEvent(sit.id, sit.type, sit.description, first.along, (last.along - first.along).coerceAtLeast(0.0), p.lat, p.lon)
+                TrafficEvent(
+                    sit.id,
+                    sit.type,
+                    sit.description,
+                    first.along,
+                    (last.along - first.along).coerceAtLeast(0.0),
+                    p.lat,
+                    p.lon,
+                    sit.end,
+                )
             }.sortedBy { it.alongMeters }
 
         val portals =
@@ -169,6 +191,12 @@ class TrafficService(
         val delay = (length / (speed.coerceAtLeast(5.0) / 3.6) - length / (FREE_FLOW_KMH / 3.6)).coerceAtLeast(0.0)
         return JamStretch(from, to, speed.toInt(), if (speed < JAM_KMH) "file" else "druk", delay.toInt())
     }
+
+    /** Closures and roadworks that start in [box]: at the start of their stretch, with their end when known. */
+    fun closures(box: BBox): List<RoadClosureDto> =
+        snapshot.situations
+            .filter { it.type in CLOSURE_TYPES && it.line.first() in box }
+            .map { RoadClosureDto(it.id, it.type, it.description, it.line.first().lat, it.line.first().lon, it.end) }
 
     /** GeoJSON for the traffic layer on the map: situations as lines, slow sites as points. */
     /** [withFlow]: the client draws slow road as lines ("flow=1"); older apps get dots only. */
@@ -388,3 +416,6 @@ class NdwImporter(
         }
     }
 }
+
+/** Situation types that are always on the map: closed roads and roadworks. */
+private val CLOSURE_TYPES = setOf("dicht", "werk")

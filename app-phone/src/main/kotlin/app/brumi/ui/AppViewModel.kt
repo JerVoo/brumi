@@ -9,9 +9,11 @@ import app.brumi.core.data.history.RecentDestination
 import app.brumi.core.data.network.ServiceException
 import app.brumi.core.data.places.MapPlacesLoader
 import app.brumi.core.data.road.TrafficFeed
+import app.brumi.core.data.routing.RoutePreference
 import app.brumi.core.data.search.LinkResolver
 import app.brumi.core.data.search.PlaceSearch
 import app.brumi.core.data.settings.AppSettings
+import app.brumi.core.data.settings.MyPlace
 import app.brumi.core.data.settings.SavedPlace
 import app.brumi.core.data.settings.SettingsRepository
 import app.brumi.core.data.update.AvailableUpdate
@@ -21,6 +23,7 @@ import app.brumi.core.model.GeoPoint
 import app.brumi.core.model.MapArea
 import app.brumi.core.model.MapPlace
 import app.brumi.core.model.Place
+import app.brumi.core.model.RoadClosure
 import app.brumi.core.navigation.TrackReplay
 import app.brumi.trip.IncomingLinks
 import app.brumi.trip.LocationSource
@@ -174,6 +177,30 @@ class AppViewModel
                     }
                 }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+        /**
+         * Closures and roadworks around the own position, always on the home map (not only with the traffic layer).
+         * Refetched every five minutes and when the position moves to another 0.1° cell.
+         */
+        @OptIn(ExperimentalCoroutinesApi::class)
+        val closures: StateFlow<List<RoadClosure>> =
+            position
+                .filterNotNull()
+                .map { GeoPoint(round(it.lat * 10) / 10, round(it.lon * 10) / 10) }
+                .distinctUntilChanged()
+                .flatMapLatest { cell ->
+                    flow {
+                        if (!traffic.available) return@flow
+                        while (true) {
+                            try {
+                                emit(traffic.closures(cell.lon - 0.4, cell.lat - 0.25, cell.lon + 0.4, cell.lat + 0.25))
+                            } catch (_: ServiceException) {
+                                // Keep the last ones.
+                            }
+                            delay(CLOSURES_REFRESH_MS)
+                        }
+                    }
+                }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
         val recent: StateFlow<List<RecentDestination>> =
             historyRepository
                 .recent()
@@ -256,7 +283,28 @@ class AppViewModel
 
         fun setShowFuel(on: Boolean) = launch { settingsRepository.setShowFuel(on) }
 
+        fun setSatellite(on: Boolean) = launch { settingsRepository.setSatellite(on) }
+
+        fun setRoutePreference(preference: RoutePreference) =
+            launch {
+                settingsRepository.setRoutePreference(
+                    preference,
+                )
+            }
+
+        fun saveMyPlace(place: MyPlace) = launch { settingsRepository.saveMyPlace(place) }
+
+        fun removeMyPlace(id: String) = launch { settingsRepository.removeMyPlace(id) }
+
+        fun moveMyPlace(id: String, by: Int) = launch { settingsRepository.moveMyPlace(id, by) }
+
         fun setTestRangeKm(km: Int) = launch { settingsRepository.setTestRangeKm(km) }
+
+        fun saveVehicle(vehicle: app.brumi.core.model.Vehicle) = launch { settingsRepository.saveVehicle(vehicle) }
+
+        fun removeVehicle(id: String) = launch { settingsRepository.removeVehicle(id) }
+
+        fun setActiveVehicle(id: String?) = launch { settingsRepository.setActiveVehicle(id) }
 
         /** The part of the home map on screen, for the charging and fuel places. */
         private val mapArea = MutableStateFlow<MapArea?>(null)
@@ -276,3 +324,5 @@ class AppViewModel
             viewModelScope.launch { block() }
         }
     }
+
+private const val CLOSURES_REFRESH_MS = 5 * 60_000L
