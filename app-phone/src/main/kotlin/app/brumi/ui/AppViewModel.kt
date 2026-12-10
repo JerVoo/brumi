@@ -69,6 +69,14 @@ class AppViewModel
 
         fun confirmShown() = installer.confirmShown()
 
+        /** Installed "by Play" (for Android Auto): the app must not install updates itself. */
+        val installedByPlay: Boolean = installer.installedByPlay()
+
+        /** "Nu niet": only offered when the app cannot install the update itself. */
+        fun dismissUpdate() {
+            update.value = null
+        }
+
         /** Downloads and installs the APK of [update]. */
         fun install(update: AvailableUpdate) {
             val url = update.apkUrl ?: return

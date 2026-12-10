@@ -84,7 +84,9 @@ fun BrumiAppRoot(themes: ThemeRegistry, appViewModel: AppViewModel = hiltViewMod
                 newer,
                 BuildConfig.VERSION_NAME,
                 install,
+                installedByPlay = appViewModel.installedByPlay,
                 onInstall = { appViewModel.install(newer) },
+                onLater = appViewModel::dismissUpdate,
                 onOpenPage = { uri.openUri(newer.pageUrl) },
             )
             return@BrumiTheme

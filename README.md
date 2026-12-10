@@ -23,6 +23,16 @@ speed cameras and community reports. It runs on your phone and in your car throu
 
 Allow installing from unknown sources on your phone to install an APK.
 
+**Android Auto in a real car** only accepts apps from a trusted installer (issue #28). Until Brumi is on Google
+Play, install it with adb and the Play Store as installer of record; nothing is sent to Google:
+
+```
+scripts/installeer-voor-android-auto.sh            # latest release
+scripts/installeer-voor-android-auto.sh my.apk     # a given APK
+```
+
+Update the same way: an update through the app or a browser makes Android Auto refuse Brumi again.
+
 ## Screenshots
 
 <p align="center"><img src="docs/images/phone.png" alt="Home, search, route options, lane guidance, matrix signs and reporting"></p>
