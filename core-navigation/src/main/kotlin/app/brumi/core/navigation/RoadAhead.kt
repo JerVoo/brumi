@@ -2,6 +2,7 @@ package app.brumi.core.navigation
 
 import app.brumi.core.model.GeoPoint
 import app.brumi.core.model.Hazard
+import app.brumi.core.model.JamStretch
 import app.brumi.core.model.MapMark
 import app.brumi.core.model.MatrixAspect
 import app.brumi.core.model.MatrixBoardInfo
@@ -46,6 +47,9 @@ class RoadAhead(
 ) {
     var reports: List<RouteReport> = emptyList()
     var traffic: TrafficAlong = TrafficAlong()
+
+    /** Where a distance along the route is on the map (set with the route); jams are drawn there. */
+    var pointAt: (Double) -> GeoPoint? = { null }
 
     /** Reports placed by this device (no question about those) and reports already answered. */
     val own = mutableSetOf<String>()
@@ -117,7 +121,17 @@ class RoadAhead(
                 ?.let { e ->
                     Triple(e.alongMeters, e.id, Hazard(e.type, e.description, (e.alongMeters - alongMeters).toInt()))
                 }
-        val nearest = listOfNotNull(reportAhead, eventAhead).minByOrNull { it.first }
+        // The start of a jam on the route, with how long it holds you up.
+        val jamsAhead =
+            traffic.jams.filter {
+                it.startAlongMeters >= alongMeters - MARK_BEHIND &&
+                    it.delaySeconds >= MIN_JAM_DELAY_S
+            }
+        val jamAhead =
+            jamsAhead
+                .firstOrNull { it.startAlongMeters - alongMeters in 0.0..reach }
+                ?.let { j -> Triple(j.startAlongMeters, jamId(j), jamHazard(j, alongMeters)) }
+        val nearest = listOfNotNull(reportAhead, eventAhead, jamAhead).minByOrNull { it.first }
 
         val portal =
             traffic.portals
@@ -164,6 +178,13 @@ class RoadAhead(
                             focus = e.id == nearest?.second,
                         )
                     } +
+                jamsAhead
+                    .filter { ahead(it.startAlongMeters, MARK_REACH) }
+                    .mapNotNull { j ->
+                        pointAt(j.startAlongMeters)?.let { p ->
+                            MapMark.Report(p, jamHazard(j, alongMeters), focus = jamId(j) == nearest?.second)
+                        }
+                    } +
                 traffic.portals
                     .filter { ahead(it.alongMeters, PORTAL_REACH) }
                     .sortedBy { it.alongMeters }
@@ -203,6 +224,21 @@ class RoadAhead(
         const val MARK_REACH = 3_000.0
         const val MARK_BEHIND = 50.0
         const val MAX_GANTRIES = 2
+
+        /** Shorter holdups get no mark of their own; the arrival time still counts them. */
+        const val MIN_JAM_DELAY_S = 60
+
+        /** A queue grows at its tail; its head stays put, so that names it. */
+        private fun jamId(j: JamStretch) = "jam-${(j.endAlongMeters / 2_000).toInt()}"
+
+        private fun jamHazard(
+            j: JamStretch,
+            alongMeters: Double,
+        ) = Hazard(
+            ReportType.TRAFFIC_JAM,
+            "Vertraging +${(j.delaySeconds + 30) / 60} min",
+            (j.startAlongMeters - alongMeters).coerceAtLeast(0.0).toInt(),
+        )
 
         /** How far a matrix sign's limit holds when no next sign follows. */
         const val SIGN_VALID = 2_500.0

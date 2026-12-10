@@ -74,7 +74,8 @@ class NavigationEngine(
         return MapMark.LimitChange(pointAlong(at), limit)
     }
 
-    private fun pointAlong(along: Double): GeoPoint {
+    /** The point at [along] metres from the start of the route. */
+    fun pointAlong(along: Double): GeoPoint {
         val meters = along.coerceAtMost(total)
         val i = cumulative.indexOfFirst { it >= meters }.let { if (it <= 0) return route.points[maxOf(it, 0)] else it }
         val a = route.points[i - 1]
