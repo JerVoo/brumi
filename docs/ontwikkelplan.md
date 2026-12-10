@@ -597,3 +597,5 @@ Ook: zoeken werkte niet in v0.1.4 omdat de CI-secret `BRUMI_SERVER_URL` ontbrak 
 - De kaart beweegt vloeiend: lineaire animaties die even lang duren als de tijd tussen twee posities, en een rijrichting die 30 m vooruit op de route kijkt.
 
 **2026-12-09** — Eigen positie vloeiend: tijdens het volgen bleef de voertuigindicator niet op zijn plek. Hij werd direct op de nieuwe positie getekend terwijl de kaart er nog naartoe gleed, en sprong zo elke seconde vooruit. Nu staat hij vast op het ankerpunt en beweegt de kaart eronder. Alleen als de bestuurder de kaart verschuift, staat hij op zijn plek op de kaart.
+
+**2026-12-10** — Waarschuwingen naast de weg, zoals in de ontwerpen: meldingen, incidenten en snelheidswijzigingen staan niet meer op de weg. Ze staan ernaast als kaartje met het thema-icoon (of snelheidsbord) en een label, met een lijntje naar een stip op de exacte plek. Dit gebeurt via het nieuwe slot `mapCallout`, zodat thema's het kunnen vervangen. Het kaartje staat rechts van de weg, behalve als de plek links van het voertuig ligt.

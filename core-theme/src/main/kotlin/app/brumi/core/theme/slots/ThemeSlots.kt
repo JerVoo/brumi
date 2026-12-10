@@ -98,6 +98,24 @@ data class VehicleParams(val bearing: Float = 0f, val size: Dp = 52.dp)
 /** A hazard drawn on the road on the map. */
 data class MapMarkerParams(val hazard: Hazard)
 
+/** Which side of the road a [MapCalloutParams] callout stands. */
+enum class CalloutSide { LEFT, RIGHT }
+
+/**
+ * A warning beside the road on the map, as in the designs: a card with an icon (and a label) next to the road,
+ * a short line, and a dot on the exact place. Either a report or incident ([hazard]) or a new speed limit
+ * ([limitKmh], a sign without a label). The dot is [CALLOUT_DOT] wide at the outer edge on the road's side
+ * (left edge for [CalloutSide.RIGHT]) and vertically centred: the map puts its centre on the place.
+ */
+data class MapCalloutParams(
+    val hazard: Hazard? = null,
+    val limitKmh: Int? = null,
+    val side: CalloutSide = CalloutSide.RIGHT,
+)
+
+/** Width and height of the dot that ends a map callout on the road. */
+val CALLOUT_DOT: Dp = 14.dp
+
 /** The label above the nearest hazard on the map; its bottom edge is the point on the road. */
 data class ReportTooltipParams(val hazard: Hazard)
 
@@ -162,6 +180,7 @@ data class ThemeSlots(
     val vehicle: Slot<VehicleParams> = DefaultSlots.vehicle,
     val mapMarker: Slot<MapMarkerParams> = DefaultSlots.mapMarker,
     val reportTooltip: Slot<ReportTooltipParams> = DefaultSlots.reportTooltip,
+    val mapCallout: Slot<MapCalloutParams> = DefaultSlots.mapCallout,
     val compactInstruction: Slot<CompactInstructionParams> = DefaultSlots.compactInstruction,
 ) {
     companion object {
@@ -185,6 +204,7 @@ data class ThemeSlots(
                 "vehicle",
                 "mapMarker",
                 "reportTooltip",
+                "mapCallout",
                 "compactInstruction",
             )
     }
