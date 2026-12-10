@@ -10,6 +10,9 @@ import app.brumi.core.data.history.BrumiDatabase
 import app.brumi.core.data.history.RecentDestinationDao
 import app.brumi.core.data.network.JsonHttp
 import app.brumi.core.data.network.ServiceEndpoints
+import app.brumi.core.data.places.BrumiPlaces
+import app.brumi.core.data.places.MapPlacesLoader
+import app.brumi.core.data.places.PlacesFeed
 import app.brumi.core.data.road.BrumiReports
 import app.brumi.core.data.road.BrumiTraffic
 import app.brumi.core.data.road.RoadReports
@@ -104,4 +107,18 @@ object DataModule {
         endpoints: ServiceEndpoints,
         http: JsonHttp,
     ): TrafficFeed = BrumiTraffic(endpoints.brumiUrl, http)
+
+    @Provides
+    @Singleton
+    fun placesFeed(
+        endpoints: ServiceEndpoints,
+        http: JsonHttp,
+    ): PlacesFeed = BrumiPlaces(endpoints.brumiUrl, http)
+
+    @Provides
+    @Singleton
+    fun mapPlaces(
+        feed: PlacesFeed,
+        settings: SettingsRepository,
+    ): MapPlacesLoader = MapPlacesLoader(feed, settings)
 }

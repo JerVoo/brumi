@@ -39,6 +39,9 @@ import app.brumi.core.map.PlaceholderScene
 import app.brumi.core.map.ThemedMap
 import app.brumi.core.model.Format
 import app.brumi.core.model.GeoPoint
+import app.brumi.core.model.MapArea
+import app.brumi.core.model.MapMark
+import app.brumi.core.model.MapPlace
 import app.brumi.core.model.Place
 import app.brumi.core.model.ToastMessage
 import app.brumi.core.theme.BrumiTheme
@@ -73,6 +76,8 @@ data class HomeUiState(
     val chosen: ChosenLocation? = null,
     /** A trip that was stopped before arriving. */
     val resume: Place? = null,
+    /** Charging locations and fuel stations on screen, as the settings ask. */
+    val places: List<MapPlace> = emptyList(),
 )
 
 /** Actions on the start screen. */
@@ -92,6 +97,7 @@ data class HomeActions(
     val onRouteToChosen: (Place) -> Unit = {},
     val onResume: (Place) -> Unit = {},
     val onDismissResume: () -> Unit = {},
+    val onMapArea: (MapArea) -> Unit = {},
 )
 
 @Composable
@@ -112,6 +118,8 @@ fun HomeRoute(
     resume: Place? = null,
     onDismissResume: () -> Unit = {},
     traffic: String? = null,
+    places: List<MapPlace> = emptyList(),
+    onMapArea: (MapArea) -> Unit = {},
 ) {
     var zoom by rememberSaveable { mutableFloatStateOf(1f) }
     var follow by rememberSaveable { mutableStateOf(true) }
@@ -134,6 +142,7 @@ fun HomeRoute(
                 chosen = chosen,
                 resume = resume,
                 trafficGeoJson = traffic,
+                places = places,
             ),
         actions =
             HomeActions(
@@ -150,6 +159,7 @@ fun HomeRoute(
                     follow = true
                 },
                 onMapMoved = { follow = false },
+                onMapArea = onMapArea,
                 onQuickPick = { pick ->
                     SavedPlace.entries.firstOrNull { it.label == pick }?.let { which ->
                         val saved = if (which == SavedPlace.HOME) settings.home else settings.work
@@ -202,6 +212,8 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions) {
             onLongPress = actions.onLongPress,
             pin = state.chosen?.point,
             traffic = state.trafficGeoJson,
+            marks = state.places.map { MapMark.Place(it.point, it) },
+            onVisibleArea = actions.onMapArea,
         )
 
         Box(Modifier.fillMaxSize().safeDrawingPadding().padding(12.dp)) {
