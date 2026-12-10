@@ -77,6 +77,7 @@ object DefaultSlots {
     val mapMarker: Slot<MapMarkerParams> = { p, m -> DefaultMapMarker(p, m) }
     val reportTooltip: Slot<ReportTooltipParams> = { p, m -> DefaultReportTooltip(p, m) }
     val compactInstruction: Slot<CompactInstructionParams> = { p, m -> DefaultCompactInstruction(p, m) }
+    val mapCallout: Slot<MapCalloutParams> = { p, m -> DefaultMapCallout(p, m) }
 }
 
 /** Small panel: manoeuvre icon, "Afrit 16 · Houten", "over 2,4 km". */
@@ -345,6 +346,65 @@ private fun DefaultReportTooltip(p: ReportTooltipParams, modifier: Modifier) {
 }
 
 private val TOOLTIP_STEM = 34.dp
+
+/**
+ * The designs' map tip: dot on the road, a line to the side and a card with the theme's own marker (or speed
+ * sign) and the label. Marker, sign and card come from the theme, so every theme draws it in its own style.
+ */
+@Composable
+private fun DefaultMapCallout(p: MapCalloutParams, modifier: Modifier) {
+    val t = BrumiTheme.current
+    val label = p.hazard?.label
+    val dot: @Composable () -> Unit = {
+        Canvas(Modifier.size(CALLOUT_DOT)) {
+            val r = size.minDimension / 2
+            drawCircle(t.colors.panel, r)
+            drawCircle(t.map.hazard, r - 2.dp.toPx())
+        }
+    }
+    val line: @Composable () -> Unit = {
+        Box(Modifier.width(CALLOUT_LINE).height(2.5.dp).background(t.map.hazard))
+    }
+    val card: @Composable () -> Unit = {
+        Row(
+            Modifier
+                .themedSurface(shape = t.shapes.controlShape, withEffect = false)
+                .padding(start = 6.dp, end = if (label != null) 12.dp else 6.dp, top = 5.dp, bottom = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            val hazard = p.hazard
+            when {
+                hazard != null -> t.slots.mapMarker(MapMarkerParams(hazard), Modifier)
+                p.limitKmh != null -> t.slots.speedSign(SpeedSignParams(p.limitKmh, size = 30.dp), Modifier)
+            }
+            if (label != null) {
+                Text(
+                    t.typography.transform(label),
+                    style = t.typography.label.copy(fontSize = 13.sp),
+                    color = t.colors.onPanel,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+    Row(
+        modifier.semantics { contentDescription = label ?: "Maximum ${p.limitKmh}" },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (p.side == CalloutSide.RIGHT) {
+            dot()
+            line()
+            card()
+        } else {
+            card()
+            line()
+            dot()
+        }
+    }
+}
+
+private val CALLOUT_LINE = 18.dp
 
 /**
  * Average speed check, as in the prototype: icon, "Trajectcontrole · 4,2 km", the running average against the

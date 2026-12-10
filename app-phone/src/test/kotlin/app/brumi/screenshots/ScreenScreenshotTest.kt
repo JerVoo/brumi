@@ -24,10 +24,9 @@ import app.brumi.core.model.ToastMessage
 import app.brumi.core.navigation.DemoNavigation
 import app.brumi.core.theme.BrumiTheme
 import app.brumi.core.theme.ThemeRegistry
-import app.brumi.core.theme.slots.MapMarkerParams
+import app.brumi.core.theme.slots.CalloutSide
+import app.brumi.core.theme.slots.MapCalloutParams
 import app.brumi.core.theme.slots.MatrixBoardParams
-import app.brumi.core.theme.slots.ReportTooltipParams
-import app.brumi.core.theme.slots.SpeedSignParams
 import app.brumi.trip.TripSummary
 import app.brumi.ui.ChosenLocation
 import app.brumi.ui.arrival.ArrivalActions
@@ -96,12 +95,16 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(24.dp),
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    t.slots.reportTooltip(ReportTooltipParams(jam), Modifier)
-                    t.slots.mapMarker(MapMarkerParams(jam), Modifier)
-                }
-                t.slots.mapMarker(MapMarkerParams(Hazard(ReportType.SPEED_CAMERA, "Flitser", 1_200)), Modifier)
-                t.slots.speedSign(SpeedSignParams(80, size = 30.dp), Modifier)
+                // The designs' tips: beside the road, a line to the dot on the exact place.
+                t.slots.mapCallout(MapCalloutParams(hazard = jam), Modifier)
+                t.slots.mapCallout(
+                    MapCalloutParams(
+                        hazard = Hazard(ReportType.SPEED_CAMERA, "Flitser", 1_200),
+                        side = CalloutSide.LEFT,
+                    ),
+                    Modifier,
+                )
+                t.slots.mapCallout(MapCalloutParams(limitKmh = 80), Modifier)
                 t.slots.matrixBoard(
                     MatrixBoardParams(
                         MatrixBoardInfo(
