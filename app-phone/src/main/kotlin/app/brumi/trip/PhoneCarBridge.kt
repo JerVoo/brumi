@@ -9,6 +9,7 @@ import app.brumi.car.CarTrip
 import app.brumi.core.data.history.HistoryRepository
 import app.brumi.core.data.history.RecentDestination
 import app.brumi.core.data.network.ServiceEndpoints
+import app.brumi.core.data.places.MapPlacesLoader
 import app.brumi.core.data.routing.RoutePlanner
 import app.brumi.core.data.search.PlaceCategory
 import app.brumi.core.data.search.PlaceSearch
@@ -19,6 +20,8 @@ import app.brumi.core.data.settings.routeOptions
 import app.brumi.core.map.MapSource
 import app.brumi.core.model.GeoPoint
 import app.brumi.core.model.Germany
+import app.brumi.core.model.MapArea
+import app.brumi.core.model.MapPlace
 import app.brumi.core.model.Place
 import app.brumi.core.model.ReportType
 import app.brumi.core.model.Route
@@ -29,6 +32,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -51,10 +55,11 @@ class PhoneCarBridge
         endpoints: ServiceEndpoints,
         private val location: LocationSource,
         private val history: HistoryRepository,
-        private val places: PlaceSearch,
+        private val placeSearch: PlaceSearch,
         private val planner: RoutePlanner,
         private val tripRepository: TripRepository,
         private val session: NavigationSession,
+        placesLoader: MapPlacesLoader,
     ) : CarBridge {
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         private val current = settings.settings.stateIn(scope, SharingStarted.Eagerly, AppSettings())
@@ -83,7 +88,7 @@ class PhoneCarBridge
                     }
             }
 
-        override suspend fun search(query: String): List<Place> = places.search(query, location.startPoint().point)
+        override suspend fun search(query: String): List<Place> = placeSearch.search(query, location.startPoint().point)
 
         override suspend fun plan(to: Place): List<CarRouteChoice> {
             tripRepository.destination = to
@@ -206,6 +211,15 @@ class PhoneCarBridge
 
         override val stops: StateFlow<List<Place>> = tripRepository.stops
 
+        /** The car's own map area: the car and the phone can show different parts of the map. */
+        private val carArea = MutableStateFlow<MapArea?>(null)
+
+        override val places: Flow<List<MapPlace>> = placesLoader.places(carArea)
+
+        override fun mapArea(area: MapArea) {
+            carArea.value = area
+        }
+
         override val stopCategories: List<CarStopCategory> =
             PlaceCategory.entries.map { CarStopCategory(it.name, it.label, it.iconKey) }
 
@@ -216,8 +230,8 @@ class PhoneCarBridge
                 session.run.value
                     ?.state
                     ?.value
-                    ?.route ?: return places.nearby(kind, here)
-            return places.alongRoute(kind, route.points, here)
+                    ?.route ?: return placeSearch.nearby(kind, here)
+            return placeSearch.alongRoute(kind, route.points, here)
         }
 
         override fun addStop(place: Place) = tripRepository.addStop(place)

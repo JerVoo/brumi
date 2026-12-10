@@ -653,3 +653,8 @@ Nu leest de server ongeveer 17.000 meetpunten in plaats van 4.200, en zag hij om
   - Laadgegevens voor België, Duitsland en Luxemburg (daarvoor zijn accounts bij Transport Data Belgium en Mobilithek nodig).
   - Merklogo's: die zijn beschermd als merk en zijn niet vrij te gebruiken.
   - Android Auto.
+
+### 2026-12-10 — Laadpalen en tankstations in Android Auto
+
+- De kaart in de auto toont laadpalen en tankstations, net als de telefoon en met dezelfde schakelaars uit het menu: tijdens het rondkijken, in het routeoverzicht en tijdens navigatie.
+- De auto vraagt de plaatsen op voor zijn eigen kaartbeeld, los van de telefoon.

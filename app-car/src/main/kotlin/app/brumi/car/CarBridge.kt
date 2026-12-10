@@ -2,7 +2,9 @@ package app.brumi.car
 
 import app.brumi.core.map.MapSource
 import app.brumi.core.model.GeoPoint
+import app.brumi.core.model.MapArea
 import app.brumi.core.model.MapMark
+import app.brumi.core.model.MapPlace
 import app.brumi.core.model.Place
 import app.brumi.core.model.ReportType
 import app.brumi.core.model.RerouteOffer
@@ -93,6 +95,12 @@ interface CarBridge {
     fun addStop(place: Place)
 
     fun clearStops()
+
+    /** Charging locations and fuel stations for the part of the map on screen, as the phone's settings ask. */
+    val places: Flow<List<MapPlace>>
+
+    /** The car's map came to rest showing [area]. */
+    fun mapArea(area: MapArea)
 }
 
 data class CarPlace(val label: String, val place: Place, val iconKey: String)
