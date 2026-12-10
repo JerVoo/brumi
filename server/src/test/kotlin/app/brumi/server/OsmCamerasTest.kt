@@ -59,4 +59,18 @@ class OsmCamerasTest {
         assertEquals(LatLon(52.09, 5.16), sections[0].end)
         assertEquals(90.0, sections[0].heading!!, 1.0)
     }
+
+    @Test
+    fun `marks speed cameras that check the red light and adds red light cameras`() {
+        val speed = app.brumi.server.reports.SpeedCamera("a", LatLon(52.0, 5.0), null, 50, "vast", "osm")
+        val other = app.brumi.server.reports.SpeedCamera("b", LatLon(52.1, 5.1), null, 80, "vast", "osm")
+        // One device in the speed camera's box, two devices on one other crossing (one camera), one far away.
+        val devices = listOf(LatLon(52.0001, 5.0), LatLon(52.05, 5.05), LatLon(52.0501, 5.0501))
+        val all = OsmCameras.withRedLight(listOf(speed, other), devices)
+        assertEquals(3, all.size)
+        assertEquals(OsmCameras.KIND_RED_LIGHT_AND_SPEED, all[0].kind)
+        assertEquals("vast", all[1].kind)
+        assertEquals(OsmCameras.KIND_RED_LIGHT, all[2].kind)
+        assertNull(all[2].limitKmh)
+    }
 }

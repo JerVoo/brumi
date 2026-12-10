@@ -1,0 +1,154 @@
+package app.brumi.core.navigation
+
+import app.brumi.core.model.Format
+import app.brumi.core.model.Hazard
+import app.brumi.core.model.ReportType
+import app.brumi.core.model.SectionCheck
+
+/** The sound of a warning on the way; each kind has its own, so the driver knows what it is without looking. */
+enum class AlertSound {
+    CAMERA,
+    SECTION,
+
+    /** The average speed in a section went over the limit. */
+    SECTION_OVER,
+    POLICE,
+    ACCIDENT,
+    HAZARD,
+    ROADWORK,
+    JAM,
+    CLOSED,
+
+    /** Less urgent: bad road, a breakdown on the hard shoulder. */
+    NOTICE,
+}
+
+/** A sound, followed by [speech] when set. */
+data class Alert(val sound: AlertSound, val speech: String? = null)
+
+/**
+ * Decides which warning sound and spoken line belong to the hazards ahead. Every hazard gets its own sound once;
+ * serious ones get a spoken line as well. Speed cameras and average speed checks are always spoken, with the
+ * limit and, when the driver is too fast, a remark about that. Inside a section a tone sounds when the average
+ * speed goes over the limit. Germany needs nothing here: [RoadAhead] never gives enforcement there.
+ */
+class HazardAlerts {
+    private var lastHazardId: String? = null
+    private var sectionOver = false
+
+    /**
+     * The alerts for this moment. [speakAll] is the driver's choice for spoken instructions: off, only cameras
+     * and sections are spoken. [sectionTone] is the speed warning setting.
+     */
+    fun next(
+        hazardId: String?,
+        hazard: Hazard?,
+        section: SectionCheck?,
+        speedKmh: Int,
+        roadLimitKmh: Int?,
+        marginKmh: Int,
+        speakAll: Boolean,
+        sectionTone: Boolean,
+    ): List<Alert> {
+        val alerts = mutableListOf<Alert>()
+        if (hazardId != null && hazardId != lastHazardId && hazard != null) {
+            alerts += alert(hazard, speedKmh, roadLimitKmh, marginKmh, speakAll)
+        }
+        lastHazardId = hazardId
+
+        val average = section?.averageKmh
+        val limit = section?.limitKmh
+        val over = average != null && limit != null && average > limit + marginKmh
+        if (over && !sectionOver && sectionTone) alerts += Alert(AlertSound.SECTION_OVER)
+        sectionOver = over
+        return alerts
+    }
+
+    companion object {
+        /** The sound and spoken line for one hazard. */
+        fun alert(
+            hazard: Hazard,
+            speedKmh: Int,
+            roadLimitKmh: Int?,
+            marginKmh: Int,
+            speakAll: Boolean,
+        ): Alert {
+            val type = hazard.type
+            val sound = sound(type)
+            val speech =
+                when {
+                    type == ReportType.SPEED_CAMERA || type == ReportType.AVERAGE_SPEED_CHECK ->
+                        enforcement(hazard, speedKmh, hazard.limitKmh ?: roadLimitKmh, marginKmh)
+                    speakAll && type in SERIOUS -> "Let op: ${spokenName(
+                        type,
+                    )} over ${Format.distance(hazard.distanceMeters)}"
+                    else -> null
+                }
+            return Alert(sound, speech)
+        }
+
+        fun sound(type: ReportType): AlertSound =
+            when (type) {
+                ReportType.SPEED_CAMERA -> AlertSound.CAMERA
+                ReportType.AVERAGE_SPEED_CHECK -> AlertSound.SECTION
+                ReportType.POLICE -> AlertSound.POLICE
+                ReportType.ACCIDENT -> AlertSound.ACCIDENT
+                ReportType.HAZARD, ReportType.STOPPED_VEHICLE -> AlertSound.HAZARD
+                ReportType.ROADWORK -> AlertSound.ROADWORK
+                ReportType.TRAFFIC_JAM -> AlertSound.JAM
+                ReportType.ROAD_CLOSED -> AlertSound.CLOSED
+                else -> AlertSound.NOTICE
+            }
+
+        /** Serious enough for a spoken line next to the sound. */
+        val SERIOUS =
+            setOf(
+                ReportType.ACCIDENT,
+                ReportType.HAZARD,
+                ReportType.STOPPED_VEHICLE,
+                ReportType.TRAFFIC_JAM,
+                ReportType.ROAD_CLOSED,
+            )
+
+        /**
+         * "Flitser, maximum snelheid 80 kilometer per uur", "Flitser, rood licht en snelheid. Maximum snelheid
+         * 80 kilometer per uur", "Trajectcontrole, maximum snelheid 100 kilometer per uur. Je rijdt te hard."
+         */
+        fun enforcement(
+            hazard: Hazard,
+            speedKmh: Int,
+            limitKmh: Int?,
+            marginKmh: Int,
+        ): String {
+            val subtype = hazard.subtype?.lowercase()
+            val redLight = subtype?.startsWith("rood licht") == true
+            val speedChecked = !redLight || subtype == "rood licht en snelheid"
+            val what =
+                when {
+                    hazard.type == ReportType.AVERAGE_SPEED_CHECK -> "Trajectcontrole"
+                    redLight && speedChecked -> "Flitser, rood licht en snelheid."
+                    redLight -> "Flitser, rood licht"
+                    else -> "Flitser"
+                }
+            val limit = limitKmh?.takeIf { speedChecked }
+            val line =
+                when {
+                    limit == null -> what
+                    what.endsWith(".") -> "$what Maximum snelheid $limit kilometer per uur"
+                    else -> "$what, maximum snelheid $limit kilometer per uur"
+                }
+            val tooFast = limit != null && speedKmh > limit + marginKmh
+            return if (tooFast) "$line. Je rijdt te hard." else line
+        }
+
+        private fun spokenName(type: ReportType): String =
+            when (type) {
+                ReportType.STOPPED_VEHICLE -> "stilstaand voertuig"
+                ReportType.TRAFFIC_JAM -> "file"
+                ReportType.ROAD_CLOSED -> "weg afgesloten"
+                ReportType.HAZARD -> "gevaar"
+                ReportType.ACCIDENT -> "ongeluk"
+                else -> type.label.lowercase()
+            }
+    }
+}
