@@ -2,7 +2,6 @@ package app.brumi.screenshots
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,8 +15,11 @@ import androidx.test.core.app.ApplicationProvider
 import app.brumi.core.data.history.RecentDestination
 import app.brumi.core.data.routing.RouteChoice
 import app.brumi.core.data.search.PlaceCategory
+import app.brumi.core.model.ChargingTariff
 import app.brumi.core.model.Connector
 import app.brumi.core.model.DayNightMode
+import app.brumi.core.model.Drive
+import app.brumi.core.model.FuelType
 import app.brumi.core.model.GeoPoint
 import app.brumi.core.model.Hazard
 import app.brumi.core.model.MapPlace
@@ -28,7 +30,9 @@ import app.brumi.core.model.PlaceKind
 import app.brumi.core.model.ReportType
 import app.brumi.core.model.Route
 import app.brumi.core.model.ToastMessage
+import app.brumi.core.model.Vehicle
 import app.brumi.core.model.VehicleEnergy
+import app.brumi.core.model.VehicleType
 import app.brumi.core.navigation.DemoNavigation
 import app.brumi.core.theme.BrumiTheme
 import app.brumi.core.theme.ThemeRegistry
@@ -42,7 +46,7 @@ import app.brumi.ui.ChosenLocation
 import app.brumi.ui.arrival.ArrivalActions
 import app.brumi.ui.arrival.ArrivalScreen
 import app.brumi.ui.arrival.ArrivalState
-import app.brumi.ui.components.PlaceDetailsSheet
+import app.brumi.ui.components.PlaceDetailsPage
 import app.brumi.ui.history.HistoryActions
 import app.brumi.ui.history.HistoryScreen
 import app.brumi.ui.home.HomeActions
@@ -297,13 +301,32 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
                     0.69,
                     mapOf(Connector.CCS2 to 300, Connector.CHADEMO to 50, Connector.TYPE2 to 22),
                     address = "Waterlinieweg 2, Utrecht",
+                    title = "Fastned Galgenwaard",
+                    tariff =
+                        ChargingTariff(
+                            perKwh = 0.69,
+                            perSession = 0.35,
+                            idlePerHour = 6.0,
+                            idleAfterMinutes = 60,
+                        ),
                 )
-            Box(
-                Modifier.fillMaxSize().background(t.map.land).padding(12.dp),
-                contentAlignment = Alignment.BottomCenter,
-            ) {
-                PlaceDetailsSheet(place, GeoPoint(52.09, 5.12), "Route", onPrimary = {}, onClose = {})
-            }
+            PlaceDetailsPage(place, GeoPoint(52.09, 5.12), "Navigeer hierheen", onPrimary = {}, onClose = {})
+        }
+
+    @Test
+    fun fuelDetails() =
+        shoot("tankstation-details") {
+            val place =
+                MapPlace(
+                    "f",
+                    PlaceKind.FUEL,
+                    GeoPoint(52.087, 5.15),
+                    "Shell",
+                    address = "Waterlinieweg 1, Utrecht",
+                    title = "Shell Galgenwaard",
+                    fuels = setOf(FuelType.PETROL, FuelType.DIESEL, FuelType.LPG),
+                )
+            PlaceDetailsPage(place, GeoPoint(52.09, 5.12), "Navigeer hierheen", onPrimary = {}, onClose = {})
         }
 
     @Test
@@ -377,6 +400,12 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
     @Test
     fun menuAbout() = shoot("menu-over") { Menu(MenuPage.ABOUT) }
 
+    @Test
+    fun menuVehicles() = shoot("menu-voertuigen") { Menu(MenuPage.VEHICLES) }
+
+    @Test
+    fun menuVehicle() = shoot("menu-voertuig") { Menu(MenuPage.VEHICLE) }
+
     @Composable
     private fun Menu(page: MenuPage) {
         MenuScreen(
@@ -392,6 +421,8 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
                 showCharging = true,
                 home = Place("Thuis", "Biltstraat 120, Utrecht", GeoPoint(52.093, 5.135)),
                 appVersion = "0.1.11",
+                vehicles = SAMPLE_VEHICLES,
+                activeVehicleId = SAMPLE_VEHICLES.first().id,
             ),
             MenuActions(),
             initialPage = page,
@@ -495,3 +526,16 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
         private val GALLERY = setOf("start", "navigatie-stad", "melden")
     }
 }
+
+private val SAMPLE_VEHICLES =
+    listOf(
+        Vehicle(
+            "ev",
+            "Tesla Model 3",
+            "AB-123-C",
+            VehicleType.CAR,
+            Drive.ELECTRIC,
+            setOf(Connector.CCS2, Connector.TYPE2),
+        ),
+        Vehicle("bus", "Camper", "VZ-99-XY", VehicleType.CAMPER, Drive.DIESEL),
+    )

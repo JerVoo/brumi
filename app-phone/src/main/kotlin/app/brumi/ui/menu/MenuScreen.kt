@@ -16,11 +16,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -38,8 +40,12 @@ import app.brumi.core.data.settings.SavedPlace
 import app.brumi.core.map.IMAGERY_CREDITS
 import app.brumi.core.map.PlaceholderMap
 import app.brumi.core.map.PlaceholderScene
+import app.brumi.core.model.Connector
 import app.brumi.core.model.DayNightMode
+import app.brumi.core.model.Drive
 import app.brumi.core.model.Place
+import app.brumi.core.model.Vehicle
+import app.brumi.core.model.VehicleType
 import app.brumi.core.theme.BrumiTheme
 import app.brumi.core.theme.ThemeSpec
 import app.brumi.core.theme.components.themedSurface
@@ -50,8 +56,10 @@ import app.brumi.ui.AppViewModel
 import app.brumi.ui.components.ListRow
 import app.brumi.ui.components.SectionTitle
 import app.brumi.ui.components.StepperRow
+import app.brumi.ui.components.TextInputRow
 import app.brumi.ui.components.ThemedBackground
 import app.brumi.ui.components.ToggleRow
+import java.util.UUID
 
 data class MenuUiState(
     val themes: List<ThemeSpec>,
@@ -75,6 +83,8 @@ data class MenuUiState(
     val testRangeKm: Int = 0,
     val stops: List<Place> = emptyList(),
     val appVersion: String = "",
+    val vehicles: List<Vehicle> = emptyList(),
+    val activeVehicleId: String? = null,
 )
 
 data class MenuActions(
@@ -97,6 +107,9 @@ data class MenuActions(
     val onLoadTrack: () -> Unit = {},
     val onAddStop: () -> Unit = {},
     val onRemoveStops: () -> Unit = {},
+    val onSelectVehicle: (String?) -> Unit = {},
+    val onSaveVehicle: (Vehicle) -> Unit = {},
+    val onRemoveVehicle: (String) -> Unit = {},
 )
 
 @Composable
@@ -146,6 +159,8 @@ fun MenuRoute(
                 trackPoints = trackPoints,
                 stops = stops,
                 appVersion = BuildConfig.VERSION_NAME,
+                vehicles = settings.vehicles,
+                activeVehicleId = settings.activeVehicleId,
             ),
         actions =
             MenuActions(
@@ -166,6 +181,9 @@ fun MenuRoute(
                 onSimulationSpeed = appViewModel::setSimulationSpeed,
                 onTestRange = appViewModel::setTestRangeKm,
                 onAddStop = onAddStop,
+                onSelectVehicle = appViewModel::setActiveVehicle,
+                onSaveVehicle = appViewModel::saveVehicle,
+                onRemoveVehicle = appViewModel::removeVehicle,
                 onRemoveStops = {
                     appViewModel.removeStops()
                     onClose()
@@ -188,13 +206,21 @@ enum class MenuPage(val title: String) {
     WARNINGS("Waarschuwingen"),
     DEVELOPER("Ontwikkelaar"),
     ABOUT("Over Brumi"),
+    VEHICLES("Voertuigen"),
+    VEHICLE("Voertuig"),
+    ;
+
+    /** Where back goes. */
+    val parent: MenuPage get() = if (this == VEHICLE) VEHICLES else MAIN
 }
 
 @Composable
 fun MenuScreen(state: MenuUiState, actions: MenuActions, initialPage: MenuPage = MenuPage.MAIN) {
     val t = BrumiTheme.current
     var page by rememberSaveable { mutableStateOf(initialPage) }
-    BackHandler(enabled = page != MenuPage.MAIN) { page = MenuPage.MAIN }
+    // The vehicle being edited; a new one has an id that is not in the list yet.
+    var editing by remember { mutableStateOf(state.vehicles.firstOrNull()) }
+    BackHandler(enabled = page != MenuPage.MAIN) { page = page.parent }
     ThemedBackground(Modifier.fillMaxSize()) {
         Column(
             Modifier
@@ -211,7 +237,7 @@ fun MenuScreen(state: MenuUiState, actions: MenuActions, initialPage: MenuPage =
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (page != MenuPage.MAIN) {
                     t.slots.actionButton(
-                        ActionButtonParams(null, "back", { page = MenuPage.MAIN }, contentDescription = "Terug"),
+                        ActionButtonParams(null, "back", { page = page.parent }, contentDescription = "Terug"),
                         Modifier,
                     )
                 }
@@ -249,6 +275,30 @@ fun MenuScreen(state: MenuUiState, actions: MenuActions, initialPage: MenuPage =
                 }
                 MenuPage.DEVELOPER -> DeveloperPage(state, actions)
                 MenuPage.ABOUT -> AboutPage(state)
+                MenuPage.VEHICLES ->
+                    VehiclesPage(
+                        state,
+                        actions,
+                        onEdit = {
+                            editing = it
+                            page = MenuPage.VEHICLE
+                        },
+                    )
+                MenuPage.VEHICLE ->
+                    editing?.let { vehicle ->
+                        VehicleEditor(
+                            vehicle = vehicle,
+                            isNew = state.vehicles.none { it.id == vehicle.id },
+                            onSave = {
+                                actions.onSaveVehicle(it)
+                                page = MenuPage.VEHICLES
+                            },
+                            onDelete = {
+                                actions.onRemoveVehicle(vehicle.id)
+                                page = MenuPage.VEHICLES
+                            },
+                        )
+                    }
             }
         }
     }
@@ -278,6 +328,15 @@ private fun MainPage(state: MenuUiState, actions: MenuActions, open: (MenuPage) 
             Modifier.fillMaxWidth(),
         )
     }
+
+    GroupTitle("Voertuig")
+    val active = state.vehicles.firstOrNull { it.id == state.activeVehicleId }
+    ListRow(
+        title = active?.title ?: "Geen voertuig gekozen",
+        subtitle = active?.summary?.ifEmpty { null } ?: "Alle laad- en tankstations zichtbaar",
+        trailing = "Wisselen ›",
+        onClick = { open(MenuPage.VEHICLES) },
+    )
 
     GroupTitle("Snel")
     ToggleRow("Gesproken instructies", state.spokenInstructions, actions.onSpoken)
@@ -413,6 +472,139 @@ private fun AboutPage(state: MenuUiState) {
         }
     }
 }
+
+@Composable
+private fun VehiclesPage(state: MenuUiState, actions: MenuActions, onEdit: (Vehicle) -> Unit) {
+    val t = BrumiTheme.current
+    Text(
+        "Tik op een voertuig om ermee te rijden. De kaart toont dan alleen laadpunten met een passende stekker en " +
+            "tankstations met de juiste brandstof.",
+        style = t.typography.body,
+        color = t.colors.onPanel,
+    )
+    state.vehicles.forEach { v ->
+        ListRow(
+            title = v.title.ifEmpty { "Voertuig" },
+            subtitle = v.summary.ifEmpty { "Geen gegevens" },
+            selected = v.id == state.activeVehicleId,
+            onClick = { actions.onSelectVehicle(v.id) },
+            actionIcon = "edit",
+            actionLabel = "${v.title} wijzigen",
+            onAction = { onEdit(v) },
+        )
+    }
+    ListRow(
+        title = "Geen voertuig",
+        subtitle = "Alle laad- en tankstations zichtbaar",
+        selected = state.activeVehicleId == null || state.vehicles.none { it.id == state.activeVehicleId },
+        onClick = { actions.onSelectVehicle(null) },
+    )
+    t.slots.actionButton(
+        ActionButtonParams(
+            "Voertuig toevoegen",
+            "pin_add",
+            { onEdit(Vehicle(id = UUID.randomUUID().toString(), description = "")) },
+        ),
+        Modifier.fillMaxWidth(),
+    )
+}
+
+/** Description, licence plate, type, drive and, for a vehicle that charges, its plugs. */
+@Composable
+private fun VehicleEditor(vehicle: Vehicle, isNew: Boolean, onSave: (Vehicle) -> Unit, onDelete: () -> Unit) {
+    val t = BrumiTheme.current
+    val description = rememberTextFieldState(vehicle.description)
+    val plate = rememberTextFieldState(vehicle.plate)
+    var type by remember(vehicle.id) { mutableStateOf(vehicle.type) }
+    var drive by remember(vehicle.id) { mutableStateOf(vehicle.drive) }
+    var plugs by remember(vehicle.id) { mutableStateOf(vehicle.plugs) }
+    TextInputRow("Omschrijving", description, placeholder = "Bijvoorbeeld: Tesla Model 3")
+    TextInputRow("Kenteken", plate, placeholder = "AB-123-C", capitals = true)
+
+    GroupTitle("Soort voertuig")
+    Choices(VehicleType.entries, type, { it.label }) { type = it }
+
+    GroupTitle("Brandstof")
+    Choices(Drive.entries, drive, { it.label }) { drive = it }
+
+    if (drive?.charges == true) {
+        GroupTitle("Stekkers")
+        Text(
+            "Kies alle stekkers die passen. Zonder keuze toont de kaart alle laadpunten.",
+            style = t.typography.caption,
+            color = t.colors.onPanel,
+        )
+        PLUG_ORDER.forEach { c ->
+            ToggleRow(c.longLabel, c in plugs, { on -> plugs = if (on) plugs + c else plugs - c })
+        }
+    }
+
+    t.slots.actionButton(
+        ActionButtonParams(
+            "Opslaan",
+            "check",
+            {
+                onSave(
+                    vehicle.copy(
+                        description = description.text.toString().trim(),
+                        plate =
+                            plate.text
+                                .toString()
+                                .trim()
+                                .uppercase(),
+                        type = type,
+                        drive = drive,
+                        plugs = if (drive?.charges == true) plugs else emptySet(),
+                    ),
+                )
+            },
+            ButtonEmphasis.Primary,
+        ),
+        Modifier.fillMaxWidth(),
+    )
+    if (!isNew) {
+        t.slots.actionButton(
+            ActionButtonParams("Verwijderen", "trash", onDelete, ButtonEmphasis.Danger),
+            Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+/** Buttons to pick one of [options]; tapping the chosen one again leaves it open. */
+@Composable
+private fun <T> Choices(options: List<T>, chosen: T?, label: (T) -> String, onChoose: (T?) -> Unit) {
+    val t = BrumiTheme.current
+    options.chunked(2).forEach { row ->
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            row.forEach { o ->
+                t.slots.actionButton(
+                    ActionButtonParams(
+                        label(o),
+                        null,
+                        { onChoose(if (o == chosen) null else o) },
+                        selected = o == chosen,
+                    ),
+                    Modifier.weight(1f),
+                )
+            }
+            repeat(2 - row.size) { Box(Modifier.weight(1f)) }
+        }
+    }
+}
+
+private val PLUG_ORDER =
+    listOf(Connector.CCS2, Connector.TYPE2, Connector.CHADEMO, Connector.TESLA, Connector.TYPE1, Connector.CCS1)
+
+private val Connector.longLabel: String
+    get() =
+        when (this) {
+            Connector.CCS2 -> "CCS (snelladen)"
+            Connector.TYPE2 -> "Type 2 (laadpaal)"
+            Connector.CHADEMO -> "CHAdeMO (snelladen)"
+            Connector.TESLA -> "Tesla"
+            Connector.TYPE1 -> "Type 1"
+            Connector.CCS1 -> "CCS1"
+        }
 
 /** A heading for a group of rows. */
 @Composable

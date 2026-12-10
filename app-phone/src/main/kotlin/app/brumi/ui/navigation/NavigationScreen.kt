@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,7 +40,7 @@ import app.brumi.core.theme.BrumiTheme
 import app.brumi.core.theme.components.themedSurface
 import app.brumi.core.theme.slots.NavigationHudActions
 import app.brumi.core.theme.slots.NavigationHudParams
-import app.brumi.ui.components.PlaceDetailsSheet
+import app.brumi.ui.components.PlaceDetailsPage
 import app.brumi.ui.components.isLandscape
 import kotlinx.coroutines.delay
 
@@ -252,22 +251,15 @@ fun NavigationScreen(state: NavigationScreenState, actions: NavigationActions) {
             )
         }
         state.selectedPlace?.let { place ->
-            Box(Modifier.fillMaxSize().background(t.colors.scrim).clickable { actions.onPlaceClick(null) })
-            PlaceDetailsSheet(
+            PlaceDetailsPage(
                 place,
                 state.camera?.let { it.vehicle ?: it.target },
-                "Tussenstop",
+                "Als tussenstop",
                 onPrimary = {
                     actions.onPlaceClick(null)
                     actions.onAddStopAt(it)
                 },
                 onClose = { actions.onPlaceClick(null) },
-                modifier =
-                    Modifier
-                        .align(Alignment.BottomCenter)
-                        .safeDrawingPadding()
-                        .padding(12.dp)
-                        .then(if (landscape) Modifier.width(560.dp) else Modifier.fillMaxWidth()),
             )
         }
         state.overview?.let { overview ->

@@ -258,6 +258,12 @@ class AppViewModel
 
         fun setTestRangeKm(km: Int) = launch { settingsRepository.setTestRangeKm(km) }
 
+        fun saveVehicle(vehicle: app.brumi.core.model.Vehicle) = launch { settingsRepository.saveVehicle(vehicle) }
+
+        fun removeVehicle(id: String) = launch { settingsRepository.removeVehicle(id) }
+
+        fun setActiveVehicle(id: String?) = launch { settingsRepository.setActiveVehicle(id) }
+
         /** The part of the home map on screen, for the charging and fuel places. */
         private val mapArea = MutableStateFlow<MapArea?>(null)
 
