@@ -8,6 +8,7 @@ import app.brumi.core.model.Place
 import app.brumi.core.model.Route
 import app.brumi.core.model.RouteManeuver
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
@@ -29,6 +30,8 @@ data class RouteOptions(
     val shortest: Boolean = false,
     /** Stops on the way, in order. */
     val via: List<Place> = emptyList(),
+    /** Places to route around (jams): a small square around each is excluded. */
+    val avoid: List<GeoPoint> = emptyList(),
 )
 
 interface Router {
@@ -107,6 +110,29 @@ class ValhallaRouter(
                 if (options.shortest) put("shortest", true)
             }
         }
+        if (options.avoid.isNotEmpty()) {
+            put(
+                "exclude_polygons",
+                buildJsonArray {
+                    options.avoid.forEach { p ->
+                        val dLat = AVOID_HALF_METERS / 111_195.0
+                        val dLon = dLat / kotlin.math.cos(Math.toRadians(p.lat))
+                        add(
+                            buildJsonArray {
+                                listOf(-1 to -1, 1 to -1, 1 to 1, -1 to 1, -1 to -1).forEach { (x, y) ->
+                                    add(
+                                        buildJsonArray {
+                                            add(JsonPrimitive(p.lon + x * dLon))
+                                            add(JsonPrimitive(p.lat + y * dLat))
+                                        },
+                                    )
+                                }
+                            },
+                        )
+                    }
+                },
+            )
+        }
         put("units", "kilometers")
         putJsonObject("directions_options") {
             put("units", "kilometers")
@@ -116,6 +142,9 @@ class ValhallaRouter(
 
     companion object {
         private const val HEADING_TOLERANCE = 45
+
+        /** Half the side of the square excluded around a jam. */
+        private const val AVOID_HALF_METERS = 40.0
 
         internal fun parse(trip: JsonObject, destination: Place, via: List<Place> = emptyList()): Route {
             val legs = trip["legs"]?.jsonArray ?: throw ServiceException("Geen route gevonden")
@@ -127,15 +156,44 @@ class ValhallaRouter(
                 val shape = Polyline.decode(leg["shape"]?.jsonPrimitive?.contentOrNull.orEmpty(), precision = 6)
                 points += if (points.isEmpty()) shape else shape.drop(1)
                 var previousOnMotorway = false
+                var previousStreets = emptySet<String>()
                 val legManeuvers = mutableListOf<RouteManeuver>()
                 leg["maneuvers"]?.jsonArray?.forEach {
                     val raw = it.jsonObject
                     val m = maneuver(raw, offset, previousOnMotorway)
+                    val wasOnMotorway = previousOnMotorway
                     previousOnMotorway = m.onMotorway
                     val type = raw["type"]?.jsonPrimitive?.intOrNull
                     val last = legManeuvers.lastOrNull()
+                    val streets = streetsOf(raw)
+                    val before = previousStreets
+                    previousStreets = streets
+                    // At a junction or exit where the route simply stays on the same motorway ("Houd links aan om
+                    // op A12 te blijven"), the driver need not do anything: no instruction. A numbered exit or the
+                    // parallel road is a real choice and keeps it.
+                    val sign = raw["sign"]?.jsonObject
+                    val signText =
+                        sign
+                            ?.values
+                            ?.joinToString(" ")
+                            .orEmpty()
+                            .lowercase()
+                    val staysOnRoad =
+                        type in STAY_TYPES &&
+                            wasOnMotorway &&
+                            m.onMotorway &&
+                            last != null &&
+                            streets.any { it in before } &&
+                            sign?.get("exit_number_elements") == null &&
+                            "parallel" !in signText
                     // Merging onto the motorway right after its on-ramp is part of that turn: no own prompt.
-                    if (type in MERGE_TYPES && last?.entersMotorway == true) {
+                    if (staysOnRoad && last != null) {
+                        legManeuvers[legManeuvers.lastIndex] =
+                            last.copy(
+                                lengthMeters = last.lengthMeters + m.lengthMeters,
+                                durationSeconds = last.durationSeconds + m.durationSeconds,
+                            )
+                    } else if (type in MERGE_TYPES && last?.entersMotorway == true) {
                         legManeuvers[legManeuvers.lastIndex] =
                             last.copy(
                                 lengthMeters = last.lengthMeters + m.lengthMeters,
@@ -264,6 +322,14 @@ class ValhallaRouter(
 
         /** Merge, merge right, merge left. */
         private val MERGE_TYPES = setOf(25, 37, 38)
+
+        /** Stay straight, right and left; slight right and left at a fork. */
+        private val STAY_TYPES = setOf(9, 16, 22, 23, 24)
+
+        private fun streetsOf(m: JsonObject): Set<String> =
+            listOfNotNull(m["street_names"], m["begin_street_names"])
+                .flatMap { names -> names.jsonArray.mapNotNull { it.jsonPrimitive.contentOrNull } }
+                .toSet()
 
         /** Valhalla maneuver types, see the Valhalla API reference ("Maneuver types"). */
         internal fun maneuverFor(type: Int): Maneuver =

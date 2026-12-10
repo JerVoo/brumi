@@ -171,4 +171,38 @@ class RoadAheadTest {
         assertEquals(100, road.at(3_000.0, true, false).signedLimitKmh)
         assertNull(road.at(1_000.0 + RoadAhead.SIGN_VALID + 1, true, false).signedLimitKmh)
     }
+
+    @Test
+    fun `the start of a jam shows its delay, on the map and as the hazard ahead`() {
+        val road =
+            RoadAhead { false }.apply {
+                traffic =
+                    app.brumi.core.model.TrafficAlong(
+                        jams =
+                            listOf(
+                                app.brumi.core.model
+                                    .JamStretch(1_500.0, 4_000.0, 20, jam = true, delaySeconds = 400),
+                                app.brumi.core.model
+                                    .JamStretch(2_000.0, 2_200.0, 60, jam = false, delaySeconds = 20),
+                            ),
+                    )
+                pointAt = { GeoPoint(52.0, 5.0 + it / 100_000) }
+            }
+        val state = road.at(0.0, onMotorway = true, askConfirmation = false)
+        assertEquals(ReportType.TRAFFIC_JAM, state.hazard?.type)
+        assertEquals("Vertraging +7 min", state.hazard?.label)
+        assertEquals(1_500, state.hazard?.distanceMeters)
+        val marks = state.marks.filterIsInstance<app.brumi.core.model.MapMark.Report>()
+        assertEquals(listOf("Vertraging +7 min"), marks.map { it.hazard.label })
+        assertEquals(GeoPoint(52.0, 5.015), marks.single().point)
+        // The same jam, a minute later with a longer tail: no new warning id.
+        val later =
+            road.apply {
+                traffic =
+                    traffic.copy(
+                        jams = listOf(traffic.jams[0].copy(startAlongMeters = 1_200.0)),
+                    )
+            }
+        assertEquals(state.hazardId, later.at(0.0, onMotorway = true, askConfirmation = false).hazardId)
+    }
 }

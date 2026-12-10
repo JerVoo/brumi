@@ -698,3 +698,15 @@ Nu leest de server ongeveer 17.000 meetpunten in plaats van 4.200, en zag hij om
 - Getest met echte routes door Zwolle en Utrecht.
 - Eindigt de route op een parkeerterrein (OSM `parking_aisle`, hoogstens 400 m), dan geldt het oprijden van het terrein als aankomst. Dit komt mee met de bestaande `trace_attributes`-aanvraag (`edge.use`).
 - "Je hebt je bestemming bereikt" wordt niet meer afgekapt bij het sluiten van de rit.
+### 2026-12-10 — Matrixbord-piep alleen bij een ander bord
+
+- Een nieuw matrixbord wordt nu vergeleken met wat het vorige bord toonde, niet meer met de limiet van de weg. Een rij portalen met steeds 90 piept daardoor één keer.
+- Is het vorige bord leeg, of langer dan 3 minuten geleden gezien, dan telt weer de limiet van de weg.
+- Een bord dat verspringt terwijl je ernaartoe rijdt, piept nog steeds.
+- Matrixborden: per plek alleen de borden boven je eigen rijbaan. Van portalen binnen 80 m van elkaar (hoofdrijbaan, parallelbaan, verbindingsweg) blijft het portaal het dichtst bij de route staan.
+- Staat er binnen 150 m van een matrixbord een nieuwe snelheidslimiet, dan vervalt het losse limietbord. Zo loopt er geen streep meer door de matrixborden.
+- Vertraging: bij het begin van elke file op de route staat een label met de vertraging, bijvoorbeeld "Vertraging +7 min". Komt de file dichtbij, dan verschijnt hij ook als waarschuwing.
+- Alternatief: de app zoekt eerder naar een andere route.
+  - Dat gebeurt zodra er 3 minuten of meer vertraging is (was 5), en opnieuw zodra die met 2 minuten groeit.
+  - Naast de alternatieven van de routeplanner vraagt de app een route aan die om de files verderop heen gaat (Valhalla `exclude_polygons`).
+- Knooppunten: "Houd links/rechts aan" vervalt waar je op hetzelfde wegnummer blijft. Een genummerde afrit of een parallelbaan houdt de instructie wel.

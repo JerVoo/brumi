@@ -102,12 +102,14 @@ class NdwTest {
                 MsiSign("L3", "A12", "R", 3, 10.0, LatLon(52.0899, 5.14), 90.0),
                 // Other carriageway: ignored.
                 MsiSign("X1", "A12", "L", 1, 10.0, LatLon(52.0902, 5.14), 270.0),
+                // Parallel road in the same direction, 25 m beside the route: not the driver's road.
+                MsiSign("P1", "A12", "Rp", 1, 10.02, LatLon(52.09 - 25 / 111_195.0, 5.1403), 90.0),
             )
         traffic.update {
             it.copy(
                 situations = Ndw.situations(situations.byteInputStream(), now),
                 signs = signs,
-                displays = Ndw.msiDisplays(msi.byteInputStream()),
+                displays = Ndw.msiDisplays(msi.byteInputStream()).let { d -> d + ("P1" to d.getValue("L1")) },
                 sites =
                     mapOf(
                         "s1" to app.brumi.server.traffic.MeasurementSite("s1", LatLon(52.0901, 5.17), 90.0, "A12"),
