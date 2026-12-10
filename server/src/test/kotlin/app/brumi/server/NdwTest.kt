@@ -132,8 +132,15 @@ class NdwTest {
 
     @Test
     fun `the road of a measurement site from its name`() {
-        assertEquals("A28", Ndw.roadOf("0028hrr0123ra"))
-        assertEquals("A10", Ndw.roadOf("0010vwa0541ra0"))
+        assertEquals("A28", Ndw.roadOf("0281hrr0123ra"))
+        assertEquals("A1", Ndw.roadOf("0010vwa0541ra0"))
+        assertEquals("A14", Ndw.roadOf("0141hrl0132ra"))
+        assertEquals("N348", Ndw.roadOf("3481hrl0154ra"))
+        // A street or provincial road near a motorway is not the motorway.
+        assertEquals(null, Ndw.roadOf("Laan Corpus den Hoorn na afrit A7"))
+        assertEquals("N354", Ndw.roadOf("N354 na aansl IJlst ri afrit A7"))
+        assertEquals("A2", Ndw.roadOf("A2 - Lindenstraat"))
+        assertEquals(null, Ndw.roadOf("Lindenstraat - A2"))
         assertEquals("A1", Ndw.roadOf("1 HRR_van_12400_tot_12900"))
         assertEquals("A7", Ndw.roadOf("007_HRR_Bolsward Oost"))
         assertEquals("A6", Ndw.roadOf("A6_HRL_van_96600_tot_96100"))
@@ -161,8 +168,12 @@ class NdwTest {
                 <measuredValue><measuredValue><basicData><averageVehicleSpeed numberOfInputValuesUsed="4"><speed>0</speed></averageVehicleSpeed></basicData></measuredValue></measuredValue>
                 <measuredValue><measuredValue><basicData><averageVehicleSpeed numberOfInputValuesUsed="0"><speed>90</speed></averageVehicleSpeed></basicData></measuredValue></measuredValue>
               </siteMeasurements>
+              <siteMeasurements><measurementSiteReference id="lonely"/>
+                <measuredValue><measuredValue><basicData><averageVehicleSpeed numberOfInputValuesUsed="1"><speed>20</speed></averageVehicleSpeed></basicData></measuredValue></measuredValue>
+              </siteMeasurements>
             </payloadPublication></d2LogicalModel>
             """.trimIndent()
+        // One car in a minute says nothing.
         assertEquals(mapOf("rws" to 30.0, "counted" to 0.0), Ndw.speeds(xml.byteInputStream()))
     }
 
