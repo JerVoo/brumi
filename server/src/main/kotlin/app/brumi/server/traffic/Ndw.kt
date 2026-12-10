@@ -317,7 +317,7 @@ object Ndw {
                             val la = lat
                             val lo = lon
                             if (id != null && la != null && lo != null) {
-                                out[id] = MeasurementSite(id, LatLon(la, lo), SIDES[side], name?.substringBefore(' ')?.takeIf { it.matches(ROAD) })
+                                out[id] = MeasurementSite(id, LatLon(la, lo), SIDES[side], name?.let(::roadOf))
                             }
                         }
                     }
@@ -329,7 +329,22 @@ object Ndw {
         return out
     }
 
-    private val ROAD = Regex("[ANS]\\d+")
+    private val RWS_CODE = Regex("""(\d{4})[a-z]{3}\d{4}[a-z]{2}\d*""")
+    private val RWS_LEADING = Regex("""(\d{1,3})[ _]HR[LR].*""")
+    private val ROAD_IN_NAME = Regex("""(?<![A-Za-z])([ANS]) ?(\d{1,3})(?!\d)""")
+
+    /**
+     * The road a measurement site lies on, from its name. Rijkswaterstaat names its motorway sites in several
+     * ways: "0028hrr0123ra" (A28), "1 HRR_van_12400_tot_12900" (A1), "A16R hm23.2 - …", "RWS04_…_A27_Galder";
+     * provinces write "N 207 hmp 33.5 Re" or "N470 km 15.391". A motorway wins over other roads in the name.
+     */
+    fun roadOf(name: String): String? {
+        val n = name.trim()
+        RWS_CODE.matchEntire(n)?.let { return "A${it.groupValues[1].toInt()}" }
+        RWS_LEADING.matchEntire(n)?.let { return "A${it.groupValues[1].toInt()}" }
+        val found = ROAD_IN_NAME.findAll(n).map { it.groupValues[1] + it.groupValues[2].toInt() }.toList()
+        return found.firstOrNull { it.startsWith("A") } ?: found.firstOrNull()
+    }
 
     /** Average speed (km/h) per site over the lanes that measured something this minute. */
     fun speeds(input: InputStream): Map<String, Double> {
@@ -339,7 +354,8 @@ object Ndw {
         var sum = 0.0
         var n = 0
         var inSpeed = false
-        var inputs = 0
+        // Null: the feed does not say how many vehicles were measured (most Rijkswaterstaat sites).
+        var inputs: Int? = null
         val text = StringBuilder()
         while (r.hasNext()) {
             when (r.next()) {
@@ -354,7 +370,7 @@ object Ndw {
                         "measurementSiteReference" -> site = r.getAttributeValue(null, "id")
                         "averageVehicleSpeed" -> {
                             inSpeed = true
-                            inputs = r.getAttributeValue(null, "numberOfInputValuesUsed")?.toIntOrNull() ?: 0
+                            inputs = r.getAttributeValue(null, "numberOfInputValuesUsed")?.toIntOrNull()
                         }
                     }
                 }
@@ -364,7 +380,9 @@ object Ndw {
                         "speed" ->
                             if (inSpeed) {
                                 val v = text.toString().trim().toDoubleOrNull()
-                                if (v != null && v >= 0 && inputs > 0) {
+                                // Without a count, 0 km/h means "nothing measured", not a standstill.
+                                val counted = inputs?.let { it > 0 } ?: (v != null && v > 0)
+                                if (v != null && v >= 0 && counted) {
                                     sum += v
                                     n++
                                 }
