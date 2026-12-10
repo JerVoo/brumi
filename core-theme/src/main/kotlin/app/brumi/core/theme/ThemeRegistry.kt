@@ -28,7 +28,12 @@ class ThemeRegistry(source: ThemeFileSource, private val includeInternal: Boolea
 
         /** Old theme ids, kept for a choice saved before they were merged ("klassiek-donker" is now Brumi at night). */
         private val RENAMED =
-            mapOf("klassiek-licht" to "brumi", "klassiek-donker" to "brumi", "klassiek-nacht" to "brumi-nacht")
+            mapOf(
+                "klassiek-licht" to "brumi",
+                "klassiek-donker" to "brumi",
+                "klassiek-nacht" to "brumi-nacht",
+                "satelliet" to "brumi",
+            )
         const val ASSET_ROOT = "brumi-themes"
 
         fun fromAssets(context: Context, includeInternal: Boolean): ThemeRegistry {

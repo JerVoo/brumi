@@ -692,3 +692,12 @@ Nu leest de server ongeveer 17.000 meetpunten in plaats van 4.200, en zag hij om
 - Laadpunten op de kaart tonen altijd vrije plekken, vermogen en prijs ("3/8 · 300 kW · € 0,59"). Bij ver inzoomen komt de beheerder erbij. Tankstations tonen hun merk bij ver inzoomen.
 - Tik op een laadpunt of tankstation voor de details: adres, beschikbaarheid, laadsnelheid, stekkers met vermogen per type, en het tarief. De knop is "Route" op het startscherm en "Tussenstop" tijdens het rijden.
 - De server geeft nu ook het adres mee (NDW voor laadpunten, OSM voor tankstations).
+
+### 2026-12-11 — Voertuigen, Mijn plaatsen, routekeuze, afsluitingen en thema's
+
+- Voertuigen (omschrijving, kenteken, soort, brandstof, stekkers) filteren de laad- en tankstations op de kaart. Tikken op een station opent een volledige pagina met alle tarieven (per kWh, start, laadtijd, blokkeren) en stekkers met iconen.
+- Mijn plaatsen: Thuis, Werk en eigen plaatsen tot 10, met naam, een van 20 iconen en volgorde. In de zoekbalk staan ze meteen als suggestie, meest bezocht eerst (alleen op de telefoon geteld). Snelknop "Mijn plaatsen" op het startscherm.
+- Routekeuze: altijd Snelste, Kortste en Eco, plus "Zonder snelweg" en één alternatief als ze anders lopen. Standaard route instelbaar in het menu. Files ("+N min"), afsluitingen en werkzaamheden staan op de kaart van de gekozen route.
+- Afsluitingen en werkzaamheden van NDW staan altijd op de kaart, met "tot …" als NDW het einde weet. Verkeer: alleen hoofdrijbanen, echte snelwegnamen, minimaal 3 voertuigen en twee minuten traag.
+- Thema's: Brumi (licht overdag, donker 's nachts) en Brumi nacht in de huisstijlkleuren; satelliet is een knop op de kaart in plaats van een thema.
+- Kaart: noordknop, satellietknop, vrije plekken bij half inzoomen, schuivende overgangen zonder fades.

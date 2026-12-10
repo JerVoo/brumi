@@ -52,9 +52,10 @@ import kotlinx.serialization.Serializable
 
 @Serializable data class MenuDest(val navigating: Boolean)
 
-/** [category] and [saveAs] hold enum names: a category search, or choosing Thuis or Werk. */
-
-/** [place]: the id of one of my places whose address is chosen. */
+/**
+ * [category] and [saveAs] hold enum names: a category search, or choosing Thuis or Werk. [place]: the id of one of
+ * my places whose address is chosen.
+ */
 @Serializable data class SearchDest(
     val category: String? = null,
     val saveAs: String? = null,

@@ -27,9 +27,9 @@ class ThemePackageTest {
     fun `catalogue starts with the classic themes and has all prototype themes`() {
         val ids = themes.map { it.id }
         assertEquals(listOf("brumi", "brumi-nacht"), ids.take(2))
-        // The 43 themes of the prototype (prototypes/telefoon.html) plus Satelliet, each once.
-        assertEquals(44, ids.size)
-        assertEquals("satelliet", ids[3])
+        // The themes of the prototype (prototypes/telefoon.html), each once; satellite photos have their own button.
+        assertEquals(42, ids.size)
+        assertTrue("satelliet" !in ids)
         assertEquals(ids.size, ids.toSet().size)
         listOf("pixel-rpg", "retro-arcade", "steampunk", "cyberpunk", "kerst", "halloween", "e-ink").forEach {
             assertTrue("$it missing", it in ids)
