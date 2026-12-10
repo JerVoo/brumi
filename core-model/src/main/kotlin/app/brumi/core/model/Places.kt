@@ -24,7 +24,24 @@ data class MapPlace(
     val pricePerKwh: Double? = null,
     /** Plug types with the fastest power (kW) of each; empty when unknown. */
     val connectors: Map<Connector, Int?> = emptyMap(),
+    /** "Stationsweg 12, Utrecht", when known. */
+    val address: String? = null,
+    /** Station name for fuel ("Shell Waterlinieweg"). */
+    val title: String? = null,
 ) {
+    /** Short line on the map: "3/8 · 300 kW · € 0,59"; null for fuel stations. */
+    val shortSummary: String?
+        get() {
+            if (kind != PlaceKind.CHARGING) return null
+            val parts =
+                listOfNotNull(
+                    total?.let { t -> available?.let { "$it/$t" } ?: "$t×" },
+                    maxKw?.let { "$it kW" },
+                    pricePerKwh?.let { "€ " + String.format(Locale.forLanguageTag("nl-NL"), "%.2f", it) },
+                )
+            return parts.joinToString(" · ").ifEmpty { null }
+        }
+
     /** "3/8 vrij · 150 kW · € 0,59/kWh"; for fuel stations nothing. */
     val summary: String?
         get() {

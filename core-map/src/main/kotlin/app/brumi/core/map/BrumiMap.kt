@@ -1,6 +1,7 @@
 package app.brumi.core.map
 
 import android.os.SystemClock
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,6 +26,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -35,6 +37,7 @@ import app.brumi.core.model.GeoPoint
 import app.brumi.core.model.Hazard
 import app.brumi.core.model.MapArea
 import app.brumi.core.model.MapMark
+import app.brumi.core.model.MapPlace
 import app.brumi.core.theme.BrumiTheme
 import app.brumi.core.theme.components.ThemedIcon
 import app.brumi.core.theme.slots.CALLOUT_DOT
@@ -102,6 +105,8 @@ fun ThemedMap(
     marks: List<MapMark> = emptyList(),
     /** Called when the map comes to rest, with the part on screen (to load charging and fuel places for it). */
     onVisibleArea: ((MapArea) -> Unit)? = null,
+    /** A tap on a charging location or fuel station; null: not tappable. */
+    onPlaceClick: ((MapPlace) -> Unit)? = null,
 ) {
     val source = LocalMapSource.current
     if (source == null || camera == null) {
@@ -134,6 +139,7 @@ fun ThemedMap(
             traffic.takeIf { showTraffic },
             marks,
             onVisibleArea,
+            onPlaceClick,
         )
     }
 }
@@ -168,6 +174,7 @@ private fun BrumiMap(
     traffic: String?,
     marks: List<MapMark>,
     onVisibleArea: ((MapArea) -> Unit)?,
+    onPlaceClick: ((MapPlace) -> Unit)?,
 ) {
     val theme = BrumiTheme.current
     val context = LocalContext.current
@@ -383,7 +390,17 @@ private fun BrumiMap(
                                 val expanded by remember(m) {
                                     derivedStateOf { tick().let { m.cameraPosition.zoom >= PLACE_EXPANDED_ZOOM } }
                                 }
-                                theme.slots.mapPlace(MapPlaceParams(mark.place, expanded), Modifier)
+                                val tap = onPlaceClick
+                                theme.slots.mapPlace(
+                                    MapPlaceParams(mark.place, expanded),
+                                    if (tap ==
+                                        null
+                                    ) {
+                                        Modifier
+                                    } else {
+                                        Modifier.clickable(role = Role.Button) { tap(mark.place) }
+                                    },
+                                )
                             }
                         is MapMark.Gantry ->
                             AtPoint(m, mark.point, tick, bottom = true) {

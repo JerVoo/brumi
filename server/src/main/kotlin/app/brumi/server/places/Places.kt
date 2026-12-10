@@ -45,6 +45,8 @@ data class ChargingDto(
     val pricePerKwh: Double?,
     /** Plug types with the fastest power for each, so the app can pick a charger that fits the car. */
     val connectors: List<ConnectorDto> = emptyList(),
+    /** "Stationsweg 12, Utrecht". */
+    val address: String? = null,
 )
 
 /** [type]: type1, type2, ccs1, ccs2, chademo, tesla or other. */
@@ -67,7 +69,14 @@ data class PlacesAlongRequest(
 )
 
 @Serializable
-data class FuelDto(val id: String, val lat: Double, val lon: Double, val brand: String?, val name: String?)
+data class FuelDto(
+    val id: String,
+    val lat: Double,
+    val lon: Double,
+    val brand: String?,
+    val name: String?,
+    val address: String? = null,
+)
 
 @Serializable
 data class PlacesDto(val charging: List<ChargingDto>, val fuel: List<FuelDto>)
@@ -208,6 +217,8 @@ internal data class OcpiLocation(
     val owner: OcpiParty? = null,
     val evses: List<OcpiEvse>? = null,
     val publish: Boolean? = null,
+    val address: String? = null,
+    val city: String? = null,
 )
 
 @Serializable
@@ -285,6 +296,7 @@ object NdwCharging {
             total = evses.size,
             maxKw = watts?.let { (it / 1000.0).roundToInt() }?.takeIf { it > 0 },
             pricePerKwh = price?.let { (it * 100).roundToInt() / 100.0 },
+            address = listOfNotNull(l.address?.trim()?.ifEmpty { null }, l.city?.trim()?.ifEmpty { null }).joinToString(", ").ifEmpty { null },
             connectors =
                 connectors
                     .groupBy { plug(it.standard) }
@@ -343,6 +355,11 @@ object OsmFuel {
                 lon = lon,
                 brand = tags["brand"] ?: tags["operator"],
                 name = tags["name"],
+                address =
+                    listOfNotNull(
+                        listOfNotNull(tags["addr:street"], tags["addr:housenumber"]).joinToString(" ").ifEmpty { null },
+                        tags["addr:city"],
+                    ).joinToString(", ").ifEmpty { null },
             )
         }
 }

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,6 +31,8 @@ import app.brumi.core.map.ThemedMap
 import app.brumi.core.model.GeoPoint
 import app.brumi.core.model.MapArea
 import app.brumi.core.model.MapMark
+import app.brumi.core.model.MapPlace
+import app.brumi.core.model.Place
 import app.brumi.core.model.ReportType
 import app.brumi.core.model.ToastMessage
 import app.brumi.core.navigation.DemoNavigation
@@ -38,6 +41,7 @@ import app.brumi.core.theme.BrumiTheme
 import app.brumi.core.theme.components.themedSurface
 import app.brumi.core.theme.slots.NavigationHudActions
 import app.brumi.core.theme.slots.NavigationHudParams
+import app.brumi.ui.components.PlaceDetailsSheet
 import app.brumi.ui.components.isLandscape
 import kotlinx.coroutines.delay
 
@@ -66,6 +70,8 @@ data class NavigationScreenState(
     val mapMarks: List<MapMark> = emptyList(),
     /** The report sheet closes by itself; off in screenshot tests. */
     val autoClose: Boolean = true,
+    /** A charging location or fuel station tapped on the map. */
+    val selectedPlace: MapPlace? = null,
 )
 
 data class NavigationActions(
@@ -88,6 +94,9 @@ data class NavigationActions(
     val reportDone: ReportDoneActions = ReportDoneActions(),
     val onNextDemoStep: () -> Unit = {},
     val onMapArea: (MapArea) -> Unit = {},
+    val onPlaceClick: (MapPlace?) -> Unit = {},
+    /** Adds the tapped place as a stop on the way. */
+    val onAddStopAt: (Place) -> Unit = {},
 )
 
 /** Plays the fixed demo states. The real navigation engine replaces this in phase 5. */
@@ -185,6 +194,7 @@ fun NavigationScreen(state: NavigationScreenState, actions: NavigationActions) {
             traffic = state.trafficGeoJson,
             marks = state.mapMarks,
             onVisibleArea = actions.onMapArea,
+            onPlaceClick = actions.onPlaceClick,
         )
         t.slots.navigationHud(
             NavigationHudParams(
@@ -238,6 +248,25 @@ fun NavigationScreen(state: NavigationScreenState, actions: NavigationActions) {
                 modifier =
                     Modifier
                         .align(Alignment.BottomCenter)
+                        .then(if (landscape) Modifier.width(560.dp) else Modifier.fillMaxWidth()),
+            )
+        }
+        state.selectedPlace?.let { place ->
+            Box(Modifier.fillMaxSize().background(t.colors.scrim).clickable { actions.onPlaceClick(null) })
+            PlaceDetailsSheet(
+                place,
+                state.camera?.let { it.vehicle ?: it.target },
+                "Tussenstop",
+                onPrimary = {
+                    actions.onPlaceClick(null)
+                    actions.onAddStopAt(it)
+                },
+                onClose = { actions.onPlaceClick(null) },
+                modifier =
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .safeDrawingPadding()
+                        .padding(12.dp)
                         .then(if (landscape) Modifier.width(560.dp) else Modifier.fillMaxWidth()),
             )
         }

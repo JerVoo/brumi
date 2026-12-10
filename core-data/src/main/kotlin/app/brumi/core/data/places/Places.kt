@@ -106,6 +106,8 @@ class BrumiPlaces(
                 total = p.int("total"),
                 maxKw = p.int("maxKw"),
                 pricePerKwh = p.double("pricePerKwh"),
+                address = p.string("address"),
+                title = if (kind == PlaceKind.FUEL) p.string("name") else null,
                 connectors =
                     p["connectors"]
                         ?.jsonArray
