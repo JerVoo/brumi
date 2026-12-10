@@ -597,3 +597,9 @@ Ook: zoeken werkte niet in v0.1.4 omdat de CI-secret `BRUMI_SERVER_URL` ontbrak 
 - De kaart beweegt vloeiend: lineaire animaties die even lang duren als de tijd tussen twee posities, en een rijrichting die 30 m vooruit op de route kijkt.
 
 **2026-12-09** — Eigen positie vloeiend: tijdens het volgen bleef de voertuigindicator niet op zijn plek. Hij werd direct op de nieuwe positie getekend terwijl de kaart er nog naartoe gleed, en sprong zo elke seconde vooruit. Nu staat hij vast op het ankerpunt en beweegt de kaart eronder. Alleen als de bestuurder de kaart verschuift, staat hij op zijn plek op de kaart.
+
+**2026-12-10** — Themavoertuigen en kaartdecoraties volgens het prototype (`carSvg()` / `deco()`):
+- Voertuigen: arrenslee met rendier (Kerst), vuurpijl (Oud en nieuw), pompoen (Halloween), pion (Bordspel) en blokje (Bouwsteentjes).
+- Kaartdecoraties via het nieuwe slot `mapDecoration`: kerstbomen, cadeaus en sneeuwpoppen; vuurwerk; pompoenen, grafstenen, spookjes en vleermuizen.
+- De decoraties staan op vaste plekken in een raster over de wereld, dus ze bewegen met de kaart mee. Een plek op een weg, de route, water of een label blijft leeg.
+- De kleuren komen uit de extras van de dag- en nachtvariant.

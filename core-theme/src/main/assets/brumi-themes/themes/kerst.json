@@ -32,5 +32,9 @@
     "color": "#401E3A2B",
     "size": 8.0
   },
-  "mapDecor": "classic"
+  "mapDecor": "classic",
+  "slots": {
+    "vehicle": "kerst",
+    "mapDecoration": "kerst"
+  }
 }

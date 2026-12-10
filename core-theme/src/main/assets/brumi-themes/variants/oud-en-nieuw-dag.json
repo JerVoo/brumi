@@ -86,5 +86,13 @@
     "red": "#E5322B",
     "white": "#F2F2F2",
     "frame": "#0B0B0C"
+  },
+  "extras": {
+    "flame": "#FFB13B",
+    "flameCore": "#FFF3B0",
+    "fin": "#7FE0C2",
+    "rocket": "#FF4F79",
+    "fireworkPink": "#FF4F79",
+    "fireworkPurple": "#B57BFF"
   }
 }

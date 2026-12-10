@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.brumi.core.model.Hazard
 import app.brumi.core.theme.BrumiTheme
+import app.brumi.core.theme.slots.MapDecorationParams
 import app.brumi.core.theme.slots.MapMarkerParams
 import app.brumi.core.theme.slots.VehicleParams
 import kotlin.math.roundToInt
@@ -101,6 +102,11 @@ fun PlaceholderMap(
                 drawText(measurer, text, Offset(p.x, p.y - 13.sp.toPx()), TextStyle(color = color).merge(labelStyle))
             }
         }
+        theme.slots.mapDecoration?.let { ornament ->
+            world.decorations.forEachIndexed { i, at ->
+                Placed(at, scale, origin) { ornament(MapDecorationParams(i), Modifier) }
+            }
+        }
         if (hazard != null) {
             Placed(world.hazard, scale, origin) { theme.slots.mapMarker(MapMarkerParams(hazard), Modifier) }
         }
@@ -141,6 +147,9 @@ internal interface MapWorld {
     val hazard: Offset
     val labels: List<Triple<String, Offset, LabelKind>>
 
+    /** Where a theme's ornaments stand (`DP` in the prototype). */
+    val decorations: List<Offset>
+
     fun draw(p: MapPainter, showRoute: Boolean, showTraffic: Boolean)
 }
 
@@ -148,6 +157,15 @@ internal interface MapWorld {
 internal object CityWorld : MapWorld {
     override val vehicle = Offset(195f, 628f)
     override val hazard = Offset(195f, 452f)
+    override val decorations =
+        listOf(
+            Offset(28f, 640f),
+            Offset(360f, 560f),
+            Offset(260f, 620f),
+            Offset(150f, 460f),
+            Offset(360f, 170f),
+            Offset(130f, 120f),
+        )
     override val labels =
         listOf(
             Triple("Stationsweg", Offset(214f, 324f), LabelKind.Street),
@@ -252,6 +270,16 @@ internal object CityWorld : MapWorld {
 internal object MotorwayWorld : MapWorld {
     override val vehicle = Offset(207f, 628f)
     override val hazard = Offset(207f, 400f)
+    override val decorations =
+        listOf(
+            Offset(345f, 760f),
+            Offset(352f, 520f),
+            Offset(40f, 600f),
+            Offset(345f, 300f),
+            Offset(36f, 380f),
+            Offset(330f, 110f),
+            Offset(44f, 160f),
+        )
     override val labels = listOf(Triple("Houten", Offset(318f, 118f), LabelKind.Street))
 
     private val exit =
