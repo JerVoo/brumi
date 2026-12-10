@@ -38,6 +38,7 @@ import app.brumi.core.model.TrafficAlong
 import app.brumi.core.navigation.AheadState
 import app.brumi.core.navigation.HazardAlerts
 import app.brumi.core.navigation.LocationFix
+import app.brumi.core.navigation.MatrixAlerts
 import app.brumi.core.navigation.NavigationEngine
 import app.brumi.core.navigation.NavigationUpdate
 import app.brumi.core.navigation.RoadAhead
@@ -126,6 +127,7 @@ class NavigationRun(
     private val ahead = RoadAhead(Germany::enforcementRestricted)
     private var roadJob: Job? = null
     private val alerts = HazardAlerts()
+    private val matrixAlerts = MatrixAlerts()
     private var pendingQuestion: RoadReport? = null
     private var lastReportId: String? = null
     private var alternative: Route? = null
@@ -345,6 +347,8 @@ class NavigationRun(
                 speakAll = s.spokenInstructions,
                 sectionTone = s.speedWarningSound,
             ).forEach(speaker::alert)
+        // Like the other warning tones: always, also with spoken instructions off.
+        matrixAlerts.next(road.nextSign, u.state.speed.limitKmh)?.let(speaker::alert)
         ask(road, askNow = !turnNear)
         _state.update {
             it.copy(
