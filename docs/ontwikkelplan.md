@@ -646,3 +646,15 @@ Nu leest de server ongeveer 17.000 meetpunten in plaats van 4.200, en zag hij om
 - 's Nachts zijn de foto's gedimd. De bronvermelding staat op het startscherm.
 - In de kaartkleuren van een thema zet `imagery` de luchtfoto's aan, en `imageryBrightness` regelt de helderheid per dag- en nachtvariant.
 - Let op: EOX Sentinel-2 cloudless 2023 heeft licentie CC BY-NC-SA. Dat is prima zolang Brumi gratis en niet-commercieel blijft.
+### 2026-12-10 — Laadpalen en tankstations op de kaart
+
+- De server haalt elke 5 minuten de Nederlandse laadlocaties op bij NDW (nationaal toegangspunt onder AFIR, OCPI). Per locatie: vrije punten, totaal aantal punten, snelste aansluiting (kW) en het laagste ad-hoctarief per kWh. Tarieven worden elke 6 uur ververst.
+- Tankstations komen dagelijks uit OpenStreetMap (hele regio), met hun merk. Er worden geen brandstofprijzen getoond.
+- `GET /v1/places?bbox=…` geeft wat in beeld is. De app stuurt alleen het kaartgebied, afgerond op blokken van 0,05°, en dus geen ritgegevens.
+- De app toont ze vanaf zoomniveau 12,5. Vanaf 15,5 verschijnt een kaartje met de naam en "3/8 vrij · 300 kW · € 0,59/kWh". Het themaslot heet `mapPlace`.
+- Zichtbaar op het startscherm en tijdens navigatie. Schakelaars "Laadpalen tonen" en "Tankstations tonen" staan in het menu, onder Kaart; standaard staan ze uit.
+- Zoeken op "Laden" toont direct de vrije punten, de laadsnelheid en het tarief bij elk resultaat dat met een NDW-locatie overeenkomt (binnen 80 m).
+- Nog niet gedaan:
+  - Laadgegevens voor België, Duitsland en Luxemburg (daarvoor zijn accounts bij Transport Data Belgium en Mobilithek nodig).
+  - Merklogo's: die zijn beschermd als merk en zijn niet vrij te gebruiken.
+  - Android Auto.

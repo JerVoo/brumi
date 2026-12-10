@@ -61,6 +61,8 @@ data class MenuUiState(
     val work: Place? = null,
     val speedMarginKmh: Int = 2,
     val speedWarningSound: Boolean = true,
+    val showCharging: Boolean = false,
+    val showFuel: Boolean = false,
     /** Shown in debug builds only. */
     val simulationSpeed: Float? = null,
     val trackPoints: Int = 0,
@@ -76,6 +78,8 @@ data class MenuActions(
     val onStopNavigation: () -> Unit = {},
     val onClose: () -> Unit = {},
     val onAvoidTolls: (Boolean) -> Unit = {},
+    val onShowCharging: (Boolean) -> Unit = {},
+    val onShowFuel: (Boolean) -> Unit = {},
     val onAvoidFerries: (Boolean) -> Unit = {},
     val onEditSaved: (SavedPlace) -> Unit = {},
     val onSpeedMargin: (Int) -> Unit = {},
@@ -126,6 +130,8 @@ fun MenuRoute(
                 work = settings.work,
                 speedMarginKmh = settings.speedMarginKmh,
                 speedWarningSound = settings.speedWarningSound,
+                showCharging = settings.showCharging,
+                showFuel = settings.showFuel,
                 simulationSpeed = settings.simulationSpeed.takeIf { showDeveloper },
                 trackPoints = trackPoints,
                 stops = stops,
@@ -140,6 +146,8 @@ fun MenuRoute(
                 onStopNavigation = onStopNavigation,
                 onClose = onClose,
                 onAvoidTolls = appViewModel::setAvoidTolls,
+                onShowCharging = appViewModel::setShowCharging,
+                onShowFuel = appViewModel::setShowFuel,
                 onAvoidFerries = appViewModel::setAvoidFerries,
                 onEditSaved = onEditSaved,
                 onSpeedMargin = appViewModel::setSpeedMargin,
@@ -247,6 +255,10 @@ fun MenuScreen(state: MenuUiState, actions: MenuActions) {
             ToggleRow("Snelwegen vermijden", state.avoidMotorways, actions.onAvoidMotorways)
             ToggleRow("Tol vermijden", state.avoidTolls, actions.onAvoidTolls)
             ToggleRow("Veerboten vermijden", state.avoidFerries, actions.onAvoidFerries)
+
+            Text(t.typography.transform("Kaart"), style = t.typography.title, color = t.colors.onPanel)
+            ToggleRow("Laadpalen tonen", state.showCharging, actions.onShowCharging)
+            ToggleRow("Tankstations tonen", state.showFuel, actions.onShowFuel)
 
             Text(t.typography.transform("Rijden"), style = t.typography.title, color = t.colors.onPanel)
             ToggleRow("Gesproken instructies", state.spokenInstructions, actions.onSpoken)
