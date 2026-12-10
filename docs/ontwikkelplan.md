@@ -597,3 +597,9 @@ Ook: zoeken werkte niet in v0.1.4 omdat de CI-secret `BRUMI_SERVER_URL` ontbrak 
 - De kaart beweegt vloeiend: lineaire animaties die even lang duren als de tijd tussen twee posities, en een rijrichting die 30 m vooruit op de route kijkt.
 
 **2026-12-09** — Eigen positie vloeiend: tijdens het volgen bleef de voertuigindicator niet op zijn plek. Hij werd direct op de nieuwe positie getekend terwijl de kaart er nog naartoe gleed, en sprong zo elke seconde vooruit. Nu staat hij vast op het ankerpunt en beweegt de kaart eronder. Alleen als de bestuurder de kaart verschuift, staat hij op zijn plek op de kaart.
+
+**2026-12-10** — Files van NDW: in de ochtendspits zag de server voor heel Nederland maar 16 trage meetpunten. Er waren twee oorzaken:
+- Wegnummers werden alleen herkend in namen als "A12 …". Rijkswaterstaat noemt zijn meetpunten ook "0028hrr0123ra", "1 HRR_van_…" of "RWS04_…_A27_…", waardoor ongeveer 80.000 van de 88.600 meetpunten geen weg hadden.
+- Snelheden zonder het attribuut `numberOfInputValuesUsed` (de meeste RWS-metingen) werden weggegooid. Nu tellen ze mee, behalve 0 km/u zonder telling.
+
+Nu leest de server ongeveer 17.000 meetpunten in plaats van 4.200, en zag hij om 08:02 610 file- en 1.522 drukke punten. NDW-filemeldingen ("file") tellen voortaan ook mee voor de vertraging (25 km/u), op plaatsen waar geen meetpunt de file al laat zien. De server is meteen bijgewerkt.
