@@ -290,6 +290,14 @@ private fun BrumiMap(
         }
     }
     val vehicleAt = camera.vehicle ?: if (following) camera.target else lastFollowed
+    // Back to following after the driver moved the map: until the camera is back, the vehicle stays on its place on
+    // the map and rides along with it, instead of waiting at the anchor while the map moves on its own.
+    val wasFollowing = remember { booleanArrayOf(camera.follow) }
+    var catchingUp by remember { mutableStateOf(false) }
+    if (camera.follow != wasFollowing[0]) {
+        wasFollowing[0] = camera.follow
+        catchingUp = camera.follow && positioned
+    }
 
     BoxWithConstraints(modifier) {
         val density = LocalDensity.current
@@ -334,12 +342,25 @@ private fun BrumiMap(
             if (lastFollow[0] == SNAP_NEXT) {
                 lastFollow[0] = now
                 m.moveCamera(CameraUpdateFactory.newCameraPosition(position))
+                catchingUp = false
                 return@LaunchedEffect
             }
-            val interval = if (lastFollow[0] == 0L) FOLLOW_DEFAULT_MILLIS else now - lastFollow[0]
+            val interval =
+                if (lastFollow[0] == 0L || catchingUp) FOLLOW_DEFAULT_MILLIS else now - lastFollow[0]
             lastFollow[0] = now
             val duration = (interval * FOLLOW_OVERLAP).toLong().coerceIn(FOLLOW_MIN_MILLIS, FOLLOW_MAX_MILLIS)
-            m.easeCamera(CameraUpdateFactory.newCameraPosition(position), duration.toInt(), false)
+            m.easeCamera(
+                CameraUpdateFactory.newCameraPosition(position),
+                duration.toInt(),
+                false,
+                object : MapLibreMap.CancelableCallback {
+                    override fun onCancel() = Unit
+
+                    override fun onFinish() {
+                        catchingUp = false
+                    }
+                },
+            )
         }
         AndroidView({ mapView }, Modifier.fillMaxSize())
         val m = map
@@ -401,11 +422,12 @@ private fun BrumiMap(
             }
         }
         // The vehicle stays on its place on the map while the driver drags or pans the map.
-        if (showVehicle && !following && m != null && vehicleAt != null) {
+        if (showVehicle && (!following || catchingUp) && m != null && vehicleAt != null) {
             // The map keeps its own heading here, so the vehicle turns to its last heading.
             val mapBearing by remember(m) { derivedStateOf { tick().let { m.cameraPosition.bearing } } }
+            val heading = if (following) camera.bearing else vehicleBearing
             AtPoint(m, vehicleAt, tick, bottom = false) {
-                theme.slots.vehicle(VehicleParams(bearing = (vehicleBearing - mapBearing).toFloat()), Modifier)
+                theme.slots.vehicle(VehicleParams(bearing = (heading - mapBearing).toFloat()), Modifier)
             }
         } else if (showVehicle && camera.follow) {
             // While following, the vehicle stays at the anchor and the map glides underneath it. Drawing it at the

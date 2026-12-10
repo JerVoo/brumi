@@ -680,3 +680,8 @@ Nu leest de server ongeveer 17.000 meetpunten in plaats van 4.200, en zag hij om
 - Nieuwe toon (`AlertSound.MATRIX`: twee korte hoge tonen en één langere) als het volgende matrixbord (binnen 1,2 km) een andere snelheid toont dan de limiet die nu geldt (die van de weg, of van het laatste bord).
 - De toon klinkt ook als een bord tijdens het naderen een ander getal gaat tonen (NDW ververst elke minuut).
 - Borden die de geldende limiet herhalen, blijven stil. Elk bord klinkt één keer per getoond getal.
+
+### 2026-12-10 — Centreren: aanwijzer beweegt mee met de kaart
+
+- Na het verschuiven van de kaart en tikken op centreren sprong de aanwijzer direct naar zijn vaste plek in beeld, terwijl de kaart er los achteraan schoof.
+- Nu blijft de aanwijzer op zijn plek op de kaart staan en schuift hij met de kaart mee tot de camera terug is; daarna volgt hij weer zoals gewoonlijk.
