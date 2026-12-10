@@ -26,7 +26,7 @@ class ThemePackageTest {
     @Test
     fun `catalogue starts with the classic themes and has all prototype themes`() {
         val ids = themes.map { it.id }
-        assertEquals(listOf("klassiek-licht", "klassiek-donker", "klassiek-nacht"), ids.take(3))
+        assertEquals(listOf("brumi", "brumi-nacht"), ids.take(2))
         // The 43 themes of the prototype (prototypes/telefoon.html) plus Satelliet, each once.
         assertEquals(44, ids.size)
         assertEquals("satelliet", ids[3])
@@ -37,10 +37,11 @@ class ThemePackageTest {
     }
 
     @Test
-    fun `an unknown or removed theme falls back to klassiek licht`() {
+    fun `an unknown or removed theme falls back to Brumi`() {
         val registry = ThemeRegistry(TestThemes.source, includeInternal = false)
         assertTrue(registry.themes.none { it.internal })
-        assertEquals("klassiek-licht", registry["test-pixel"].id)
+        assertEquals("brumi", registry["test-pixel"].id)
+        assertEquals("brumi-nacht", registry["klassiek-nacht"].id)
     }
 
     @Test
@@ -87,7 +88,7 @@ class ThemePackageTest {
 
     @Test
     fun `pixel themes draw every icon in pixels, never a smooth fallback`() {
-        val classic = themes.single { it.id == "klassiek-licht" }.icons
+        val classic = themes.single { it.id == "brumi" }.icons
         val keys = classic.keys
         themes.filter { "pixel" in it.icons.setIds }.forEach { theme ->
             keys.forEach { key ->
@@ -97,12 +98,12 @@ class ThemePackageTest {
     }
 
     @Test
-    fun `klassiek licht and donker use the default slots, the early themes replace components`() {
-        themes.filter { it.id in listOf("klassiek-licht", "klassiek-donker") }.forEach { theme ->
+    fun `Brumi uses the default slots, the early themes replace components`() {
+        themes.filter { it.id == "brumi" }.forEach { theme ->
             assertSame(DefaultSlots.vehicle, theme.slots.vehicle)
             assertTrue(theme.overriddenSlots.isEmpty())
         }
-        val early = listOf("klassiek-nacht", "pixel-rpg", "retro-arcade", "steampunk", "cyberpunk")
+        val early = listOf("brumi-nacht", "pixel-rpg", "retro-arcade", "steampunk", "cyberpunk")
         themes.filter { it.id in early }.forEach { theme ->
             assertTrue("${theme.id} should replace components", theme.overriddenSlots.size >= 3)
             assertNotSame("${theme.id} vehicle", DefaultSlots.vehicle, theme.slots.vehicle)
@@ -133,14 +134,14 @@ class ThemePackageTest {
             ThemeFileSource { path ->
                 val text = TestThemes.source.read(path)
                 if (path ==
-                    "themes/klassiek-licht.json"
+                    "themes/brumi.json"
                 ) {
                     text.replace("\"borderWidth\"", "\"slots\": {\"vehicle\": \"bestaat-niet\"},\n  \"borderWidth\"")
                 } else {
                     text
                 }
             }
-        ThemePackageLoader(broken).load("klassiek-licht")
+        ThemePackageLoader(broken).load("brumi")
     }
 
     @Test

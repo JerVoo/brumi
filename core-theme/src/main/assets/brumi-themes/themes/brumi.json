@@ -1,9 +1,9 @@
 {
-  "id": "klassiek-licht",
-  "name": "Klassiek licht",
-  "group": "Klassiek",
+  "id": "brumi",
+  "name": "Brumi",
+  "group": "Brumi",
   "day": "licht",
-  "night": "licht-nacht",
+  "night": "donker",
   "fonts": {
     "display": "inter",
     "body": "inter",

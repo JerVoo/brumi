@@ -18,10 +18,17 @@ class ThemeRegistry(source: ThemeFileSource, private val includeInternal: Boolea
     val default: ThemeSpec get() = byId.getValue(DEFAULT_THEME_ID)
 
     /** The theme with [id], or the default theme when it does not exist or is not available. */
-    operator fun get(id: String?): ThemeSpec = themes.firstOrNull { it.id == id } ?: default
+    operator fun get(id: String?): ThemeSpec {
+        val wanted = RENAMED[id] ?: id
+        return themes.firstOrNull { it.id == wanted } ?: default
+    }
 
     companion object {
-        const val DEFAULT_THEME_ID = "klassiek-licht"
+        const val DEFAULT_THEME_ID = "brumi"
+
+        /** Old theme ids, kept for a choice saved before they were merged ("klassiek-donker" is now Brumi at night). */
+        private val RENAMED =
+            mapOf("klassiek-licht" to "brumi", "klassiek-donker" to "brumi", "klassiek-nacht" to "brumi-nacht")
         const val ASSET_ROOT = "brumi-themes"
 
         fun fromAssets(context: Context, includeInternal: Boolean): ThemeRegistry {

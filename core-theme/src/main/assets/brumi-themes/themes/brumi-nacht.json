@@ -1,7 +1,7 @@
 {
-  "id": "klassiek-nacht",
-  "name": "Klassiek nacht",
-  "group": "Klassiek",
+  "id": "brumi-nacht",
+  "name": "Brumi nacht",
+  "group": "Brumi",
   "day": "nacht",
   "night": "nacht",
   "fonts": {
