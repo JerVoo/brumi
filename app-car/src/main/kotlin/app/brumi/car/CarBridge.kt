@@ -105,6 +105,7 @@ interface CarBridge {
 
     /** Plans charging or fuel stops on [route] and returns the route through them. */
     suspend fun planEnergyStops(route: Route): List<CarRouteChoice>
+
     /** Charging locations and fuel stations for the part of the map on screen, as the phone's settings ask. */
     val places: Flow<List<MapPlace>>
 
