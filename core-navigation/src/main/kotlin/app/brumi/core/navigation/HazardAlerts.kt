@@ -29,7 +29,7 @@ data class Alert(val sound: AlertSound, val speech: String? = null)
 /**
  * Decides which warning sound and spoken line belong to the hazards ahead. Every hazard gets its own sound once;
  * serious ones get a spoken line as well. Speed cameras and average speed checks are always spoken, with the
- * limit and, when the driver is too fast, a remark about that. Inside a section a tone sounds when the average
+ * limit and, at a camera when the driver is too fast, a remark about that. Inside a section a tone sounds when the average
  * speed goes over the limit. Germany needs nothing here: [RoadAhead] never gives enforcement there.
  */
 class HazardAlerts {
@@ -112,7 +112,8 @@ class HazardAlerts {
 
         /**
          * "Flitser, maximum snelheid 80 kilometer per uur", "Flitser, rood licht en snelheid. Maximum snelheid
-         * 80 kilometer per uur", "Trajectcontrole, maximum snelheid 100 kilometer per uur. Je rijdt te hard."
+         * 80 kilometer per uur", "Trajectcontrole, maximum snelheid 100 kilometer per uur"; at a camera with "Je rijdt te hard." when
+         * the driver is over the limit
          */
         fun enforcement(
             hazard: Hazard,
@@ -137,7 +138,8 @@ class HazardAlerts {
                     what.endsWith(".") -> "$what Maximum snelheid $limit kilometer per uur"
                     else -> "$what, maximum snelheid $limit kilometer per uur"
                 }
-            val tooFast = limit != null && speedKmh > limit + marginKmh
+            // Only at a speed camera; elsewhere speeding is the plain warning tone, without words.
+            val tooFast = hazard.type == ReportType.SPEED_CAMERA && limit != null && speedKmh > limit + marginKmh
             return if (tooFast) "$line. Je rijdt te hard." else line
         }
 
