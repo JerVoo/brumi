@@ -36,7 +36,8 @@
   "slots": {
     "instructionBanner": "neon",
     "hazardNotice": "neon",
-    "vehicle": "neon",
-    "mapMarker": "neon"
+    "vehicle": "halloween",
+    "mapMarker": "neon",
+    "mapDecoration": "halloween"
   }
 }
