@@ -48,9 +48,16 @@ class TripForeground
         val notice: StateFlow<TripNotice?> = _notice
         private var running = false
 
+        /** Set by the service once it is in the foreground. */
+        @Volatile internal var serviceStarted = false
+
+        /** Stopped before the service got going: it stops itself right after going to the foreground. */
+        @Volatile internal var stopWhenStarted = false
+
         /** Shows [notice]; the first call starts the service. */
         fun show(notice: TripNotice) {
             _notice.value = notice
+            stopWhenStarted = false
             // A location service may only start with location permission; a simulated trip without it stays in the app.
             if (running || !location.hasPermission()) return
             running = true
@@ -61,7 +68,13 @@ class TripForeground
             _notice.value = null
             if (!running) return
             running = false
-            context.stopService(Intent(context, NavigationService::class.java))
+            // A service asked to start must reach the foreground before it may go; stopping it earlier (a trip that
+            // arrives at once, because the destination is right here) makes Android end the app.
+            if (serviceStarted) {
+                context.stopService(Intent(context, NavigationService::class.java))
+            } else {
+                stopWhenStarted = true
+            }
         }
     }
 
@@ -92,6 +105,13 @@ class NavigationService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        trip.serviceStarted = true
+        if (trip.stopWhenStarted) {
+            trip.stopWhenStarted = false
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+            stopSelf()
+            return START_NOT_STICKY
+        }
         scope.launch {
             trip.notice.filterNotNull().collect { n ->
                 getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(n))
@@ -101,6 +121,7 @@ class NavigationService : Service() {
     }
 
     override fun onDestroy() {
+        trip.serviceStarted = false
         scope.cancel()
         super.onDestroy()
     }
