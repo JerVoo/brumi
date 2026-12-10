@@ -42,6 +42,8 @@ data class AppSettings(
     val speedWarningSound: Boolean = true,
     /** Speed factor of "Simuleer rit" (developer setting). */
     val simulationSpeed: Float = 2f,
+    /** Developer setting: a pretend electric car with this range (km) when no car tells its own; 0 is off. */
+    val testRangeKm: Int = 0,
 )
 
 /** Which saved place. */
@@ -73,6 +75,7 @@ class SettingsRepository
                     speedMarginKmh = p[SPEED_MARGIN] ?: 2,
                     speedWarningSound = p[SPEED_SOUND] ?: true,
                     simulationSpeed = p[SIM_SPEED] ?: 2f,
+                    testRangeKm = p[TEST_RANGE] ?: 0,
                 )
             }
 
@@ -148,6 +151,10 @@ class SettingsRepository
             store.edit { it[SIM_SPEED] = factor }
         }
 
+        suspend fun setTestRangeKm(km: Int) {
+            store.edit { it[TEST_RANGE] = km.coerceIn(0, 1_000) }
+        }
+
         private companion object {
             val DEVICE_ID = stringPreferencesKey("device_id")
             val HOME = stringPreferencesKey("home")
@@ -155,6 +162,7 @@ class SettingsRepository
             val SPEED_MARGIN = intPreferencesKey("speed_margin_kmh")
             val SPEED_SOUND = booleanPreferencesKey("speed_warning_sound")
             val SIM_SPEED = floatPreferencesKey("simulation_speed")
+            val TEST_RANGE = intPreferencesKey("test_range_km")
             val THEME_ID = stringPreferencesKey("theme_id")
             val DAY_NIGHT = stringPreferencesKey("day_night_mode")
             val SPOKEN = booleanPreferencesKey("spoken_instructions")

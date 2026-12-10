@@ -273,6 +273,8 @@ class CarRoutePreviewScreen(
     private var choices: List<CarRouteChoice>? = null
     private var selected = 0
     private var error: String? = null
+    private var energy: CarEnergyAdvice? = null
+    private var planning = false
 
     init {
         lifecycleScope.launch {
@@ -281,11 +283,52 @@ class CarRoutePreviewScreen(
                 choices = c
                 c.firstOrNull()?.let { bridge.choose(it.route) }
                 map.mode = CarMapMode.Preview(c.map { it.route }, 0)
+                energy = c.firstOrNull()?.let { bridge.energyAdvice(it.route) }
             } catch (e: Exception) {
                 error = e.message ?: "Route lukt niet"
             }
             refresh()
         }
+    }
+
+    /** The driver accepted the advice: plan charging or fuel stops, then show the route through them. */
+    private fun planEnergy() {
+        val route = choices?.getOrNull(selected)?.route ?: return
+        if (planning) return
+        planning = true
+        refresh()
+        lifecycleScope.launch {
+            try {
+                val c = bridge.planEnergyStops(route)
+                if (c.isNotEmpty()) {
+                    choices = c
+                    selected = 0
+                    map.mode = CarMapMode.Preview(c.map { it.route }, 0)
+                    energy = bridge.energyAdvice(c.first().route)
+                }
+            } catch (e: Exception) {
+                energy = energy?.copy(text = e.message ?: "Stops plannen lukt niet", action = null)
+            }
+            planning = false
+            refresh()
+        }
+    }
+
+    /** Rows for the range: the advice, the planned stops and the action to plan them. */
+    private fun energyItems(): List<CarListItem> {
+        val e = energy ?: return emptyList()
+        val action = e.action
+        return listOf(CarListItem(e.text, iconKey = "charge") { }) +
+            e.stops.map { CarListItem(it, iconKey = "pin") { } } +
+            listOfNotNull(
+                action?.let {
+                    CarListItem(
+                        if (planning) "Bezig met plannen…" else it,
+                        iconKey = "charge",
+                        primary = true,
+                    ) { planEnergy() }
+                },
+            )
     }
 
     private fun select(i: Int) {
@@ -319,7 +362,12 @@ class CarRoutePreviewScreen(
                             iconKey = "route",
                             selected = i == selected,
                         ) { select(i) }
-                    } + CarListItem("Start", iconKey = "straight", primary = true) { startTrip(simulate = false) }
+                    } + energyItems() +
+                        CarListItem(
+                            "Start",
+                            iconKey = "straight",
+                            primary = energy?.action == null,
+                        ) { startTrip(simulate = false) }
             }
         return CarPanel.Items(this, place.name, items, "Geen route", onBack = { screenManager.pop() })
     }
@@ -348,20 +396,23 @@ class CarRoutePreviewScreen(
                     bridge.choose(list[i].route)
                     map.mode = CarMapMode.Preview(list.map { it.route }, i)
                 }.setSelectedIndex(selected)
-        list.forEach { c ->
+        val advice = energy
+        list.forEachIndexed { i, c ->
             items.addItem(
                 Row
                     .Builder()
                     .setTitle(c.label)
                     .addText(durationAndDistance(c.route))
+                    .apply { if (i == selected && advice != null) addText(advice.text) }
                     .build(),
             )
         }
         b.setItemList(items.build())
         b.setNavigateAction(primaryAction("Start") { startTrip(simulate = false) })
-        if (bridge.canSimulate) {
-            b.setActionStrip(ActionStrip.Builder().addAction(action("Simuleer") { startTrip(simulate = true) }).build())
-        }
+        val strip = ActionStrip.Builder()
+        advice?.action?.let { strip.addAction(action(if (planning) "Plannen…" else it) { planEnergy() }) }
+        if (bridge.canSimulate) strip.addAction(action("Simuleer") { startTrip(simulate = true) })
+        if (advice?.action != null || bridge.canSimulate) b.setActionStrip(strip.build())
         return b.build()
     }
 

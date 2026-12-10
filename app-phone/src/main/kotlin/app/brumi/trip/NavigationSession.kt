@@ -40,6 +40,8 @@ class NavigationSession
         private val settings: SettingsRepository,
         private val reports: RoadReports,
         private val trafficFeed: TrafficFeed,
+        private val energyStore: VehicleEnergyStore,
+        private val energyStops: EnergyStops,
     ) {
         private val _run = MutableStateFlow<NavigationRun?>(null)
         val run: StateFlow<NavigationRun?> = _run
@@ -68,6 +70,8 @@ class NavigationSession
                     settings,
                     reports,
                     trafficFeed,
+                    energyStore,
+                    energyStops,
                 )
         }
 
