@@ -35,4 +35,26 @@ class MatrixAlertsTest {
         assertEquals(AlertSound.MATRIX, a.next(NextSign("2", 70), currentLimitKmh = 90)?.sound)
         assertNull(a.next(NextSign("3", 70), currentLimitKmh = 70))
     }
+
+    @Test
+    fun `a row of signs showing the same speed beeps once, even when the road's limit is higher`() {
+        val a = MatrixAlerts()
+        assertEquals(AlertSound.MATRIX, a.next(NextSign("1", 90), currentLimitKmh = 130)?.sound)
+        // The engine still knows only the road's 130: the next gantries repeat 90 and stay silent.
+        assertNull(a.next(NextSign("2", 90), currentLimitKmh = 130))
+        assertNull(a.next(NextSign("3", 90), currentLimitKmh = 130))
+        assertEquals(AlertSound.MATRIX, a.next(NextSign("4", 70), currentLimitKmh = 130)?.sound)
+        // Back to blank: the road's limit again, and a new 90 beeps.
+        assertNull(a.next(NextSign("5", null), currentLimitKmh = 130))
+        assertEquals(AlertSound.MATRIX, a.next(NextSign("6", 90), currentLimitKmh = 130)?.sound)
+    }
+
+    @Test
+    fun `a sign long after the previous one compares with the road's limit`() {
+        var now = 0L
+        val a = MatrixAlerts { now }
+        a.next(NextSign("1", 90), currentLimitKmh = 130)
+        now += 10 * 60_000L
+        assertEquals(AlertSound.MATRIX, a.next(NextSign("2", 90), currentLimitKmh = 130)?.sound)
+    }
 }
