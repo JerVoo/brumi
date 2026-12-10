@@ -52,7 +52,7 @@ import app.brumi.core.theme.slots.ButtonEmphasis
 import app.brumi.core.theme.slots.ToastParams
 import app.brumi.ui.ChosenLocation
 import app.brumi.ui.components.ListRow
-import app.brumi.ui.components.PlaceDetailsSheet
+import app.brumi.ui.components.PlaceDetailsPage
 import app.brumi.ui.components.SectionTitle
 import app.brumi.ui.components.isLandscape
 import kotlinx.coroutines.delay
@@ -293,19 +293,7 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions) {
                 state.toast?.let { t.slots.toast(ToastParams(it), Modifier.fillMaxWidth()) }
                 val chosen = state.chosen
                 val resume = state.resume
-                val selected = state.selectedPlace
                 when {
-                    selected != null ->
-                        PlaceDetailsSheet(
-                            selected,
-                            state.position,
-                            "Route",
-                            onPrimary = {
-                                actions.onPlaceClick(null)
-                                actions.onRouteToChosen(it)
-                            },
-                            onClose = { actions.onPlaceClick(null) },
-                        )
                     chosen != null -> ChosenSheet(chosen, actions)
                     resume != null -> ResumeSheet(resume, actions)
                     else -> RecentSheet(state.recent, actions)
@@ -314,6 +302,18 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions) {
                     "© OpenStreetMap-bijdragers · OpenFreeMap" + if (t.map.imagery) " · $IMAGERY_CREDITS" else "",
                     style = t.typography.caption,
                     color = t.map.label,
+                )
+            }
+            state.selectedPlace?.let { selected ->
+                PlaceDetailsPage(
+                    selected,
+                    state.position,
+                    "Navigeer hierheen",
+                    onPrimary = {
+                        actions.onPlaceClick(null)
+                        actions.onRouteToChosen(it)
+                    },
+                    onClose = { actions.onPlaceClick(null) },
                 )
             }
         }

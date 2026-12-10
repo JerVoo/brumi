@@ -7,12 +7,26 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import app.brumi.core.model.Connector
 import app.brumi.core.model.DayNightMode
+import app.brumi.core.model.Drive
 import app.brumi.core.model.GeoPoint
 import app.brumi.core.model.Place
+import app.brumi.core.model.Vehicle
+import app.brumi.core.model.VehicleType
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -44,7 +58,13 @@ data class AppSettings(
     val simulationSpeed: Float = 2f,
     /** Developer setting: a pretend electric car with this range (km) when no car tells its own; 0 is off. */
     val testRangeKm: Int = 0,
-)
+    /** The driver's vehicles, on the phone only. */
+    val vehicles: List<Vehicle> = emptyList(),
+    /** The vehicle driven now; null for none, and then the map shows every place. */
+    val activeVehicleId: String? = null,
+) {
+    val activeVehicle: Vehicle? get() = vehicles.firstOrNull { it.id == activeVehicleId }
+}
 
 /** Which saved place. */
 enum class SavedPlace(val label: String) { HOME("Thuis"), WORK("Werk") }
@@ -76,6 +96,8 @@ class SettingsRepository
                     speedWarningSound = p[SPEED_SOUND] ?: true,
                     simulationSpeed = p[SIM_SPEED] ?: 2f,
                     testRangeKm = p[TEST_RANGE] ?: 0,
+                    vehicles = p[VEHICLES]?.let(::decodeVehicles).orEmpty(),
+                    activeVehicleId = p[ACTIVE_VEHICLE],
                 )
             }
 
@@ -155,7 +177,32 @@ class SettingsRepository
             store.edit { it[TEST_RANGE] = km.coerceIn(0, 1_000) }
         }
 
+        /** Adds [vehicle], or replaces the one with its id. A new vehicle becomes the one driven. */
+        suspend fun saveVehicle(vehicle: Vehicle) {
+            store.edit { p ->
+                val list = p[VEHICLES]?.let(::decodeVehicles).orEmpty()
+                val isNew = list.none { it.id == vehicle.id }
+                p[VEHICLES] =
+                    encodeVehicles(if (isNew) list + vehicle else list.map { if (it.id == vehicle.id) vehicle else it })
+                if (isNew) p[ACTIVE_VEHICLE] = vehicle.id
+            }
+        }
+
+        suspend fun removeVehicle(id: String) {
+            store.edit { p ->
+                p[VEHICLES] = encodeVehicles(p[VEHICLES]?.let(::decodeVehicles).orEmpty().filter { it.id != id })
+                if (p[ACTIVE_VEHICLE] == id) p.remove(ACTIVE_VEHICLE)
+            }
+        }
+
+        /** The vehicle driven now; null for none. */
+        suspend fun setActiveVehicle(id: String?) {
+            store.edit { if (id == null) it.remove(ACTIVE_VEHICLE) else it[ACTIVE_VEHICLE] = id }
+        }
+
         private companion object {
+            val VEHICLES = stringPreferencesKey("vehicles")
+            val ACTIVE_VEHICLE = stringPreferencesKey("active_vehicle")
             val DEVICE_ID = stringPreferencesKey("device_id")
             val HOME = stringPreferencesKey("home")
             val WORK = stringPreferencesKey("work")
@@ -182,6 +229,44 @@ val AppSettings.routeOptions: app.brumi.core.data.routing.RouteOptions
     get() =
         app.brumi.core.data.routing
             .RouteOptions(avoidMotorways, avoidTolls, avoidFerries)
+
+internal fun encodeVehicles(list: List<Vehicle>): String =
+    buildJsonArray {
+        list.forEach { v ->
+            add(
+                buildJsonObject {
+                    put("id", v.id)
+                    put("description", v.description)
+                    put("plate", v.plate)
+                    v.type?.let { put("type", it.name) }
+                    v.drive?.let { put("drive", it.name) }
+                    putJsonArray("plugs") { v.plugs.forEach { add(it.key) } }
+                },
+            )
+        }
+    }.toString()
+
+internal fun decodeVehicles(s: String): List<Vehicle> =
+    runCatching {
+        Json.parseToJsonElement(s).jsonArray.mapNotNull { e ->
+            val o = e.jsonObject
+
+            fun str(key: String) = o[key]?.jsonPrimitive?.contentOrNull
+            Vehicle(
+                id = str("id") ?: return@mapNotNull null,
+                description = str("description").orEmpty(),
+                plate = str("plate").orEmpty(),
+                type = str("type")?.let { n -> VehicleType.entries.firstOrNull { it.name == n } },
+                drive = str("drive")?.let { n -> Drive.entries.firstOrNull { it.name == n } },
+                plugs =
+                    o["plugs"]
+                        ?.jsonArray
+                        .orEmpty()
+                        .mapNotNull { it.jsonPrimitive.contentOrNull?.let(Connector::fromKey) }
+                        .toSet(),
+            )
+        }
+    }.getOrDefault(emptyList())
 
 private const val SEP = ''
 

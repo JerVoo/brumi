@@ -33,8 +33,9 @@ class PlacesTest {
     @Test
     fun `reads free points, fastest connector and the lowest price per kWh`() {
         val prices = NdwCharging.tariffs(tariffs.byteInputStream())
-        assertEquals(0.605, prices.getValue("t1"), 0.0001)
-        assertEquals(2, prices.size)
+        assertEquals(0.61, prices.getValue("t1").perKwh)
+        assertEquals(2.0, prices.getValue("t3").perHour)
+        assertEquals(3, prices.size)
         val list = NdwCharging.locations(locations.byteInputStream(), prices)
         assertEquals(listOf("a", "b"), list.map { it.id })
         val a = list[0]
@@ -47,6 +48,43 @@ class PlacesTest {
         assertNull(list[1].available)
         assertNull(list[1].pricePerKwh)
         assertNull(list[1].maxKw)
+        assertEquals(2.0, list[1].tariff?.perHour)
+    }
+
+    @Test
+    fun `session, charging time and idle fees`() {
+        val json =
+            """
+            [{"id":"t","elements":[
+               {"price_components":[{"type":"ENERGY","price":0.5,"vat":21},{"type":"FLAT","price":0.35}]},
+               {"price_components":[{"type":"TIME","price":1.0}]},
+               {"price_components":[{"type":"TIME","price":6.0}],"restrictions":{"min_duration":3600}}]},
+             {"id":"p","elements":[{"price_components":[{"type":"PARKING_TIME","price":3.0}]}]},
+             {"id":"free","elements":[{"price_components":[{"type":"ENERGY","price":0.0}]}]}]
+            """.trimIndent()
+        val t = NdwCharging.tariffs(json.byteInputStream())
+        assertEquals(setOf("t", "p"), t.keys)
+        val a = t.getValue("t")
+        assertEquals(0.61, a.perKwh)
+        assertEquals(0.35, a.perSession)
+        assertEquals(1.0, a.perHour)
+        assertEquals(6.0, a.idlePerHour)
+        assertEquals(60, a.idleAfterMinutes)
+        assertEquals(3.0, t.getValue("p").idlePerHour)
+        assertNull(t.getValue("p").idleAfterMinutes)
+    }
+
+    @Test
+    fun `fuels from the station tags`() {
+        val tags =
+            mapOf(
+                "fuel:octane_95" to "yes",
+                "fuel:e10" to "yes",
+                "fuel:diesel" to "yes",
+                "fuel:lpg" to "no",
+                "fuel:h70" to "yes",
+            )
+        assertEquals(listOf("diesel", "hydrogen", "petrol"), OsmFuel.fuels(tags))
     }
 
     @Test
