@@ -86,5 +86,16 @@
     "red": "#E5322B",
     "white": "#F2F2F2",
     "frame": "#0B0B0C"
+  },
+  "extras": {
+    "pumpkin": "#FF7A1A",
+    "pumpkinEdge": "#B34D00",
+    "pumpkinRib": "#E0650F",
+    "pumpkinFace": "#FFE27A",
+    "stem": "#3E7A2A",
+    "stone": "#5A4E66",
+    "grass": "#3A5A2A",
+    "ghost": "#F4EEFF",
+    "bat": "#120A1A"
   }
 }

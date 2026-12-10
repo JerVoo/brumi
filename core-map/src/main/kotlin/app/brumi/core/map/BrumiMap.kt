@@ -320,6 +320,8 @@ private fun BrumiMap(
         }
         AndroidView({ mapView }, Modifier.fillMaxSize())
         val m = map
+        val ornament = theme.slots.mapDecoration
+        if (m != null && ornament != null) MapOrnaments(m, tick, w, h, ornament)
         if (pin != null && m != null) {
             val pinPx = with(density) { PIN_SIZE.toPx() }
             AtPoint(m, pin, tick, bottom = true, extraLift = -pinPx) { PinMarker(Modifier) }

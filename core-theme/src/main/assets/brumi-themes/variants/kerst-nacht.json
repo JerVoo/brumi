@@ -86,5 +86,21 @@
     "red": "#E5322B",
     "white": "#F2F2F2",
     "frame": "#0B0B0C"
+  },
+  "extras": {
+    "wood": "#8B5A2B",
+    "woodDark": "#5A3A1E",
+    "gold": "#C9A227",
+    "nose": "#E02424",
+    "sleighEdge": "#7A0E1C",
+    "sack": "#2F6B3F",
+    "fir": "#3F8A52",
+    "star": "#F2C94C",
+    "bauble": "#F0425E",
+    "baubleBlue": "#2F7DD1",
+    "snow": "#FFFFFF",
+    "snowEdge": "#BFD6E6",
+    "coal": "#222222",
+    "carrot": "#FF7A1A"
   }
 }
