@@ -42,6 +42,7 @@ internal object CarGuidance {
     fun cue(i: Instruction): String =
         listOfNotNull(
             i.exitNumber?.let { "Afrit $it" }?.takeUnless { i.road.contains(it) },
+            i.roundaboutExit?.let { "${it}e afslag" },
             i.road.ifBlank { null },
             i.towards?.let { "richting $it" },
         ).joinToString(" · ").ifEmpty { "Rechtdoor" }
@@ -51,7 +52,13 @@ internal object CarGuidance {
         icons: CarIcons,
         lanes: List<BrumiLane> = emptyList(),
     ): Step {
-        val maneuver = CarManeuver.Builder(maneuverType(i.maneuver))
+        val exit = i.roundaboutExit
+        val maneuver =
+            if (i.maneuver == Maneuver.ROUNDABOUT && exit != null) {
+                CarManeuver.Builder(CarManeuver.TYPE_ROUNDABOUT_ENTER_AND_EXIT_CCW).setRoundaboutExitNumber(exit)
+            } else {
+                CarManeuver.Builder(maneuverType(i.maneuver))
+            }
         icons.glyph(i.maneuver.iconKey)?.let(maneuver::setIcon)
         val step =
             Step

@@ -132,4 +132,43 @@ class RoadAheadTest {
         assertEquals(3, ahead.at(5_800.0, true, true).delayMinutes)
         assertEquals(0, ahead.at(7_100.0, true, true).delayMinutes)
     }
+
+    @Test
+    fun `a binding matrix limit holds after the gantry until the next sign`() {
+        val road =
+            RoadAhead { false }.apply {
+                traffic =
+                    TrafficAlong(
+                        portals =
+                            listOf(
+                                MatrixPortal(
+                                    1_000.0,
+                                    nl,
+                                    "A2",
+                                    listOf(MatrixAspect.SpeedLimit(90), MatrixAspect.SpeedLimit(90)),
+                                ),
+                                MatrixPortal(2_000.0, nl, "A2", listOf(MatrixAspect.Blank, MatrixAspect.Blank)),
+                                MatrixPortal(3_000.0, nl, "A2", listOf(MatrixAspect.SpeedLimit(70, redRing = false))),
+                            ),
+                    )
+            }
+        assertNull(road.at(900.0, true, false).signedLimitKmh)
+        assertEquals(90, road.at(1_500.0, true, false).signedLimitKmh)
+        assertNull(road.at(2_100.0, true, false).signedLimitKmh)
+        // Advice without a red ring does not change the limit.
+        assertNull(road.at(3_100.0, true, false).signedLimitKmh)
+    }
+
+    @Test
+    fun `a matrix limit lapses far behind the last gantry`() {
+        val road =
+            RoadAhead { false }.apply {
+                traffic =
+                    TrafficAlong(
+                        portals = listOf(MatrixPortal(1_000.0, nl, "A2", listOf(MatrixAspect.SpeedLimit(100)))),
+                    )
+            }
+        assertEquals(100, road.at(3_000.0, true, false).signedLimitKmh)
+        assertNull(road.at(1_000.0 + RoadAhead.SIGN_VALID + 1, true, false).signedLimitKmh)
+    }
 }

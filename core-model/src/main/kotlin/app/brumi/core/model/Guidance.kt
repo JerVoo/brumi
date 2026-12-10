@@ -28,6 +28,8 @@ data class Instruction(
     val thenManeuver: Maneuver? = null,
     val thenRoad: String? = null,
     val exitNumber: String? = null,
+    /** On a roundabout: which exit to take (1 = the first). */
+    val roundaboutExit: Int? = null,
 )
 
 /** Direction a lane allows, as in OSM `turn:lanes`. */
@@ -68,7 +70,8 @@ sealed interface MatrixAspect {
 
     data object EndOfRestrictions : MatrixAspect
 
-    data class SpeedLimit(val kmh: Int, val flashing: Boolean = false) : MatrixAspect
+    /** [redRing]: a binding limit; without the ring it is only advice. */
+    data class SpeedLimit(val kmh: Int, val flashing: Boolean = false, val redRing: Boolean = true) : MatrixAspect
 }
 
 /** Driving through an average speed check: shown as a bar for as long as the section lasts. */

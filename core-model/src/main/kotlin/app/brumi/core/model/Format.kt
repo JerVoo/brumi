@@ -34,9 +34,13 @@ object Format {
             Maneuver.WAYPOINT -> "tussenstop"
         }
 
-    /** Main line under the distance: "Afrit 16 · Houten" or "Stationsweg". */
+    /** Main line under the distance: "Afrit 16 · Houten", "2e afslag · Stationsweg" or "Stationsweg". */
     fun roadLine(instruction: Instruction): String =
-        instruction.exitNumber?.let { "Afrit $it · ${instruction.road}" } ?: instruction.road
+        instruction.exitNumber?.let { "Afrit $it · ${instruction.road}" }
+            ?: instruction.roundaboutExit?.let { n ->
+                listOf("${n}e afslag", instruction.road).filter { it.isNotBlank() }.joinToString(" · ")
+            }
+            ?: instruction.road
 
     /** "Daarna rechts · N201", or null when nothing follows. */
     fun thenLine(instruction: Instruction): String? {

@@ -73,6 +73,34 @@ class RoutingAndSearchTest {
     }
 
     @Test
+    fun `a roundabout is one instruction with its exit and the road after it`() =
+        runTest {
+            server.enqueue(MockResponse.Builder().body(ROUNDABOUT).build())
+            val router = ValhallaRouter(server.url("/").toString(), http)
+            val route = router.route(GeoPoint(38.5, -120.2), Place("Thuis", "", GeoPoint(43.252, -126.453)))
+
+            assertEquals(listOf(Maneuver.ROUNDABOUT, Maneuver.ARRIVE), route.maneuvers.map { it.maneuver })
+            assertEquals(1, route.maneuvers[0].roundaboutExit)
+            assertEquals("Schutstraat", route.maneuvers[0].road)
+            assertEquals(320.0, route.maneuvers[0].lengthMeters, 0.1)
+        }
+
+    @Test
+    fun `an exit taken from an ordinary road is a turn onto the motorway`() =
+        runTest {
+            server.enqueue(MockResponse.Builder().body(ONTO_MOTORWAY).build())
+            val router = ValhallaRouter(server.url("/").toString(), http)
+            val route = router.route(GeoPoint(38.5, -120.2), Place("Groningen", "", GeoPoint(43.252, -126.453)))
+
+            val entry = route.maneuvers[1]
+            assertEquals(Maneuver.RIGHT, entry.maneuver)
+            assertTrue(entry.entersMotorway)
+            assertEquals("A28", entry.road)
+            assertEquals("Assen / Groningen", entry.towards)
+            assertEquals(null, entry.exitNumber)
+        }
+
+    @Test
     fun `valhalla route is parsed into points and maneuvers`() =
         runTest {
             server.enqueue(MockResponse.Builder().body(VALHALLA).build())
@@ -178,9 +206,36 @@ class RoutingAndSearchTest {
         val VALHALLA =
             """
             {"trip":{"summary":{"length":4.2,"time":300},"legs":[{"shape":"_izlhA~rlgdF_{geC~ywl@_kwzCn`{nI","maneuvers":[
-              {"type":1,"instruction":"Rijd naar het noorden.","street_names":["A12"],"begin_shape_index":0,"length":3.0,"time":200},
+              {"type":1,"instruction":"Rijd naar het noorden.","street_names":["A12"],"begin_shape_index":0,"length":3.0,"time":200,
+               "highway":true},
               {"type":20,"instruction":"Neem afrit 16.","begin_shape_index":1,"length":1.2,"time":100,"highway":true,
                "sign":{"exit_number_elements":[{"text":"16"}],"exit_toward_elements":[{"text":"Houten"}]}},
+              {"type":4,"instruction":"U bent aangekomen.","begin_shape_index":2,"length":0,"time":0}
+            ]}]}}
+            """.trimIndent()
+
+        /** A roundabout as Valhalla gives it: enter (with the exit count), then leave onto the road. */
+        val ROUNDABOUT =
+            """
+            {"trip":{"summary":{"length":1,"time":60},"legs":[{"shape":"_izlhA~rlgdF_{geC~ywl@_kwzCn`{nI","maneuvers":[
+              {"type":26,"instruction":"Ga de rotonde op en neem de 1e afslag naar Schutstraat.","roundabout_exit_count":1,
+               "begin_shape_index":0,"length":0.02,"time":5},
+              {"type":27,"instruction":"Verlaat de rotonde naar Schutstraat.","street_names":["Schutstraat"],
+               "begin_shape_index":1,"length":0.3,"time":30},
+              {"type":4,"instruction":"U bent aangekomen.","begin_shape_index":2,"length":0,"time":0}
+            ]}]}}
+            """.trimIndent()
+
+        /** Onto the A28 at Hoogeveen, as Valhalla describes it: an "exit" from a town road. */
+        val ONTO_MOTORWAY =
+            """
+            {"trip":{"summary":{"length":30,"time":1200},"legs":[{"shape":"_izlhA~rlgdF_{geC~ywl@_kwzCn`{nI","maneuvers":[
+              {"type":27,"instruction":"Verlaat de rotonde naar Schutstraat.","street_names":["Schutstraat"],
+               "begin_shape_index":0,"length":0.3,"time":30},
+              {"type":20,"instruction":"Neem afslag 26 naar A28 richting Assen/Groningen.","street_names":["A28","E 232"],
+               "begin_shape_index":1,"length":28.7,"time":1100,"highway":true,
+               "sign":{"exit_number_elements":[{"text":"26"}],"exit_branch_elements":[{"text":"A28"}],
+                       "exit_toward_elements":[{"text":"Assen"},{"text":"Groningen"}]}},
               {"type":4,"instruction":"U bent aangekomen.","begin_shape_index":2,"length":0,"time":0}
             ]}]}}
             """.trimIndent()
