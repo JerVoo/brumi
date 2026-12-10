@@ -329,6 +329,10 @@ class CarScreensTest {
         override fun clearStops() {
             stops.value = emptyList()
         }
+
+        override val places = kotlinx.coroutines.flow.flowOf(emptyList<app.brumi.core.model.MapPlace>())
+
+        override fun mapArea(area: app.brumi.core.model.MapArea) = Unit
     }
 
     private companion object {
