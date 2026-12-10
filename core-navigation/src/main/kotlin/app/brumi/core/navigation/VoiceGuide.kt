@@ -6,9 +6,10 @@ import app.brumi.core.model.RouteManeuver
 import kotlin.math.max
 
 /**
- * Decides when to speak and what to say, in Dutch. Each maneuver gets at most three prompts: early
- * (about 1 km in town, 2 km on the motorway), near (200 m / 500 m) and now (a few seconds before the
- * turn). Prompts that were overtaken are skipped, so a short leg gets only the last one.
+ * Decides when to speak and what to say, in Dutch. In town a maneuver gets up to three prompts: at 1 km, at
+ * 200 m and "now" (a few seconds before the turn). On the motorway: at 5 km (only after a long stretch without
+ * any), 2 km, 1 km and 300 m, which is the last. Prompts that were overtaken are skipped; a maneuver that
+ * follows soon after the previous one is first announced at its real distance.
  * Pure Kotlin: the app hands the text to the platform text-to-speech.
  */
 class VoiceGuide(
@@ -22,7 +23,7 @@ class VoiceGuide(
     /** A maneuver already announced as "en daarna ..." only gets its final "now" prompt. */
     private var chained = -1
 
-    private enum class Stage { NONE, EARLY, NEAR, NOW }
+    private enum class Stage { NONE, FAR, EARLY, MID, NEAR, NOW }
 
     /** Returns the sentence to speak for this update, or null when nothing new has to be said. */
     fun next(update: NavigationUpdate): String? {
@@ -38,11 +39,19 @@ class VoiceGuide(
             stage = if (index == chained) Stage.NEAR else Stage.NONE
         }
         val d = update.distanceToManeuverMeters
-        val wanted = stageFor(m, d, update.speedMps)
+        val wanted = stageFor(m, index, d, update.speedMps)
         if (!started) {
             // First prompt: always say what comes next, with the distance unless it is right here.
             started = true
-            stage = if (wanted == Stage.NONE) Stage.EARLY else wanted
+            // The opening prompt replaces the next early one in town; on the motorway the 5 km one still follows.
+            stage =
+                if (wanted != Stage.NONE) {
+                    wanted
+                } else if (motorway(m, index)) {
+                    Stage.NONE
+                } else {
+                    Stage.EARLY
+                }
             return "Volg de route. " + say(m, index, d, stage)
         }
         if (wanted <= stage) return null
@@ -52,20 +61,36 @@ class VoiceGuide(
 
     private fun stageFor(
         m: RouteManeuver,
+        index: Int,
         d: Double,
         speedMps: Double,
     ): Stage {
-        val motorway = m.onMotorway || m.maneuver == Maneuver.EXIT_LEFT || m.maneuver == Maneuver.EXIT_RIGHT
+        if (motorway(m, index)) {
+            return when {
+                d <= NEAR_MOTORWAY -> Stage.NEAR
+                d <= MID_MOTORWAY && d > NEAR_MOTORWAY * GAP -> Stage.MID
+                d <= EARLY_MOTORWAY && d > MID_MOTORWAY * GAP -> Stage.EARLY
+                d <= FAR_MOTORWAY && d > EARLY_MOTORWAY * GAP -> Stage.FAR
+                else -> Stage.NONE
+            }
+        }
         val now = max(NOW_MIN_METERS, speedMps * NOW_SECONDS)
-        val near = if (motorway) NEAR_MOTORWAY else NEAR_TOWN
-        val early = if (motorway) EARLY_MOTORWAY else EARLY_TOWN
         return when {
             d <= now -> Stage.NOW
-            d <= near -> Stage.NEAR
-            d <= early && d > near * 2 -> Stage.EARLY
+            d <= NEAR_TOWN -> Stage.NEAR
+            d <= EARLY_TOWN && d > NEAR_TOWN * 2 -> Stage.EARLY
             else -> Stage.NONE
         }
     }
+
+    /** Driving on the motorway towards [m], or taking an exit: the motorway distances apply. */
+    private fun motorway(
+        m: RouteManeuver,
+        index: Int,
+    ): Boolean =
+        m.maneuver == Maneuver.EXIT_LEFT ||
+            m.maneuver == Maneuver.EXIT_RIGHT ||
+            route.maneuvers.getOrNull(index - 1)?.onMotorway == true
 
     private fun say(
         m: RouteManeuver,
@@ -73,10 +98,19 @@ class VoiceGuide(
         d: Double,
         stage: Stage,
     ): String {
-        val main = phrase(m, d, withDistance = stage != Stage.NOW)
+        // A motorway prompt at its own mark says the round distance ("over 1 kilometer", not "990 meter").
+        val mark =
+            when (stage) {
+                Stage.FAR -> FAR_MOTORWAY
+                Stage.EARLY -> EARLY_MOTORWAY
+                Stage.MID -> MID_MOTORWAY
+                Stage.NEAR -> NEAR_MOTORWAY
+                else -> null
+            }?.takeIf { motorway(m, index) && d >= it * MARK_SHARE }
+        val main = phrase(m, mark ?: d, withDistance = stage != Stage.NOW)
         val after = route.maneuvers.getOrNull(index + 1)
         val chain =
-            stage != Stage.EARLY &&
+            stage >= Stage.NEAR &&
                 after != null &&
                 m.maneuver != Maneuver.ARRIVE &&
                 m.lengthMeters <= CHAIN_METERS
@@ -109,9 +143,17 @@ class VoiceGuide(
         const val NOW_SECONDS = 6.0
         const val NOW_MIN_METERS = 40.0
         const val NEAR_TOWN = 200.0
-        const val NEAR_MOTORWAY = 600.0
-        const val EARLY_TOWN = 1_000.0
+        const val NEAR_MOTORWAY = 300.0
+        const val MID_MOTORWAY = 1_000.0
         const val EARLY_MOTORWAY = 2_000.0
+        const val FAR_MOTORWAY = 5_000.0
+
+        /** A motorway prompt only when the next one is still well away ([GAP] times its distance). */
+        const val GAP = 1.3
+
+        /** Within this share of a motorway mark, the prompt says the mark itself. */
+        const val MARK_SHARE = 0.9
+        const val EARLY_TOWN = 1_000.0
         const val CHAIN_METERS = 150.0
 
         /** The action in words; [withNames] false leaves out road and direction (for short list titles). */
@@ -125,8 +167,8 @@ class VoiceGuide(
             if (m.entersMotorway) return motorwayEntry(m.maneuver, road, towards)
             return when (m.maneuver) {
                 Maneuver.STRAIGHT -> "ga rechtdoor" + (road?.let { " op $it" } ?: "")
-                Maneuver.SLIGHT_LEFT -> "houd links aan" + (towards?.let { " richting $it" } ?: "")
-                Maneuver.SLIGHT_RIGHT -> "houd rechts aan" + (towards?.let { " richting $it" } ?: "")
+                Maneuver.SLIGHT_LEFT -> "houd links aan" + (towards?.let { " richting $it" } ?: onto)
+                Maneuver.SLIGHT_RIGHT -> "houd rechts aan" + (towards?.let { " richting $it" } ?: onto)
                 Maneuver.LEFT -> "sla linksaf$onto"
                 Maneuver.RIGHT -> "sla rechtsaf$onto"
                 Maneuver.SHARP_LEFT -> "sla scherp linksaf"
