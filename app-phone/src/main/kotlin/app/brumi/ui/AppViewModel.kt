@@ -1,5 +1,6 @@
 package app.brumi.ui
 
+import android.content.Intent
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.brumi.BuildConfig
@@ -22,6 +23,8 @@ import app.brumi.trip.IncomingLinks
 import app.brumi.trip.LocationSource
 import app.brumi.trip.NavigationSession
 import app.brumi.trip.TripRepository
+import app.brumi.update.ApkInstaller
+import app.brumi.update.InstallState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -59,7 +62,19 @@ class AppViewModel
         private val traffic: TrafficFeed,
         private val session: NavigationSession,
         private val updates: UpdateCheck,
+        private val installer: ApkInstaller,
     ) : ViewModel() {
+        val installState: StateFlow<InstallState> = installer.state
+        val installConfirm: StateFlow<Intent?> = installer.confirm
+
+        fun confirmShown() = installer.confirmShown()
+
+        /** Downloads and installs the APK of [update]. */
+        fun install(update: AvailableUpdate) {
+            val url = update.apkUrl ?: return
+            viewModelScope.launch { installer.install(url) }
+        }
+
         /**
          * A newer release on GitHub, checked once at start; while set, the app asks to update first. Never while a
          * trip is running (on the phone or in the car): then it waits until the trip has ended.

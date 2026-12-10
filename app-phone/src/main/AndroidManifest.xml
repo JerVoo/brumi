@@ -10,6 +10,8 @@
     <!-- Keeps navigation running with the screen off or another app in front. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <!-- Installs a downloaded update from GitHub; Android always asks the user to confirm. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
         android:name=".BrumiApplication"
@@ -62,6 +64,9 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+        <receiver
+            android:name=".update.InstallResultReceiver"
+            android:exported="false" />
         <service
             android:name=".trip.NavigationService"
             android:exported="false"
