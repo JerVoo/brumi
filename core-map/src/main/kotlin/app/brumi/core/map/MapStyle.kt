@@ -34,6 +34,18 @@ object MapStyle {
                     put("type", "vector")
                     put("url", source.tilesUrl)
                 }
+                if (m.imagery) {
+                    Imagery.layers.forEach { l ->
+                        putJsonObject(l.id) {
+                            put("type", "raster")
+                            put("tiles", JsonArray(listOf(JsonPrimitive(l.tiles))))
+                            put("tileSize", 256)
+                            put("bounds", JsonArray(l.bounds.map { JsonPrimitive(it) }))
+                            put("maxzoom", l.maxZoom)
+                            put("attribution", l.attribution)
+                        }
+                    }
+                }
                 putJsonObject(ALTERNATIVES_SOURCE) {
                     put("type", "geojson")
                     put(
@@ -71,43 +83,67 @@ object MapStyle {
     private fun layers(m: MapPalette, font: String): List<JsonElement> =
         buildList {
             add(layer("background", "background", paint = mapOf("background-color" to c(m.land))))
-            add(fill("landcover-wood", "landcover", m.park, filter = inClass("wood", "forest")))
-            add(fill("landcover-grass", "landcover", m.field, filter = inClass("grass", "farmland", "meadow")))
-            add(fill("park", "park", m.park))
-            add(fill("water", "water", m.water))
-            add(
-                layer(
-                    "waterway",
-                    "line",
-                    "waterway",
-                    paint = mapOf("line-color" to c(m.water), "line-width" to zoomed(10 to 1.0, 16 to 4.0)),
-                ),
-            )
-            add(fill("building", "building", m.block, minZoom = 14))
-            // Casings first, then fills, from minor to motorway, so bigger roads lie on top.
-            add(road("road-minor-casing", m.roadEdge, minor, zoomed(13 to 1.5, 18 to 16.0), minZoom = 13))
-            add(road("road-major-casing", m.roadEdge, major, zoomed(9 to 1.5, 18 to 24.0)))
-            add(road("road-motorway-casing", m.motorwayEdge, motorway, zoomed(6 to 1.5, 18 to 30.0)))
-            add(road("road-minor", m.minorRoad, minor, zoomed(13 to 1.0, 18 to 13.0), minZoom = 13))
-            add(road("road-major", m.majorRoad, major, zoomed(9 to 1.0, 18 to 20.0)))
-            add(road("road-motorway", m.motorway, motorway, zoomed(6 to 1.0, 18 to 26.0)))
-            // Dashed centre lines on bigger roads (the designs' lane markings); also keeps dark themes' roads readable.
-            add(
-                layer(
-                    "road-marking",
-                    "line",
-                    "transportation",
-                    filter = inClass("motorway", "trunk", "primary", "secondary", "tertiary"),
-                    minZoom = 13,
-                    paint =
-                        mapOf(
-                            "line-color" to c(m.laneMarking),
-                            "line-width" to zoomed(13 to 0.6, 18 to 2.5),
-                            "line-dasharray" to JsonArray(listOf(JsonPrimitive(3), JsonPrimitive(3))),
-                            "line-opacity" to JsonPrimitive(0.8),
+            if (m.imagery) {
+                // Aerial photos instead of drawn land; roads stay as a thin, see-through hybrid layer on top.
+                Imagery.layers.forEach { l ->
+                    add(
+                        layer(
+                            l.id,
+                            "raster",
+                            source = l.id,
+                            paint =
+                                mapOf(
+                                    "raster-brightness-max" to JsonPrimitive(m.imageryBrightness),
+                                    "raster-fade-duration" to JsonPrimitive(0),
+                                ),
                         ),
-                ),
-            )
+                    )
+                }
+                add(road("road-minor", m.minorRoad, minor, zoomed(13 to 0.5, 18 to 4.0), minZoom = 14, opacity = 0.45))
+                add(road("road-major", m.majorRoad, major, zoomed(9 to 0.8, 18 to 7.0), opacity = 0.55))
+                add(road("road-motorway", m.motorway, motorway, zoomed(6 to 1.0, 18 to 9.0), opacity = 0.6))
+            } else {
+                add(fill("landcover-wood", "landcover", m.park, filter = inClass("wood", "forest")))
+                add(fill("landcover-grass", "landcover", m.field, filter = inClass("grass", "farmland", "meadow")))
+                add(fill("park", "park", m.park))
+                add(fill("water", "water", m.water))
+                add(
+                    layer(
+                        "waterway",
+                        "line",
+                        "waterway",
+                        paint = mapOf("line-color" to c(m.water), "line-width" to zoomed(10 to 1.0, 16 to 4.0)),
+                    ),
+                )
+                add(fill("building", "building", m.block, minZoom = 14))
+                // Casings first, then fills, from minor to motorway, so bigger roads lie on top.
+                add(road("road-minor-casing", m.roadEdge, minor, zoomed(13 to 1.5, 18 to 16.0), minZoom = 13))
+                add(road("road-major-casing", m.roadEdge, major, zoomed(9 to 1.5, 18 to 24.0)))
+                add(road("road-motorway-casing", m.motorwayEdge, motorway, zoomed(6 to 1.5, 18 to 30.0)))
+                add(road("road-minor", m.minorRoad, minor, zoomed(13 to 1.0, 18 to 13.0), minZoom = 13))
+                add(road("road-major", m.majorRoad, major, zoomed(9 to 1.0, 18 to 20.0)))
+                add(road("road-motorway", m.motorway, motorway, zoomed(6 to 1.0, 18 to 26.0)))
+            }
+            // Dashed centre lines on bigger roads (the designs' lane markings); also keeps dark themes' roads readable.
+            // Not over photos: there the real markings show.
+            if (!m.imagery) {
+                add(
+                    layer(
+                        "road-marking",
+                        "line",
+                        "transportation",
+                        filter = inClass("motorway", "trunk", "primary", "secondary", "tertiary"),
+                        minZoom = 13,
+                        paint =
+                            mapOf(
+                                "line-color" to c(m.laneMarking),
+                                "line-width" to zoomed(13 to 0.6, 18 to 2.5),
+                                "line-dasharray" to JsonArray(listOf(JsonPrimitive(3), JsonPrimitive(3))),
+                                "line-opacity" to JsonPrimitive(0.8),
+                            ),
+                    ),
+                )
+            }
             add(
                 layer(
                     "alternative-route",
@@ -245,16 +281,22 @@ object MapStyle {
     private val major = inClass("primary", "secondary")
     private val minor = inClass("tertiary", "minor", "service")
 
-    private fun road(id: String, color: Color, filter: JsonElement, width: JsonElement, minZoom: Int? = null) =
-        layer(
-            id,
-            "line",
-            "transportation",
-            filter = filter,
-            minZoom = minZoom,
-            layout = mapOf("line-cap" to JsonPrimitive("round"), "line-join" to JsonPrimitive("round")),
-            paint = mapOf("line-color" to c(color), "line-width" to width),
-        )
+    private fun road(
+        id: String,
+        color: Color,
+        filter: JsonElement,
+        width: JsonElement,
+        minZoom: Int? = null,
+        opacity: Double = 1.0,
+    ) = layer(
+        id,
+        "line",
+        "transportation",
+        filter = filter,
+        minZoom = minZoom,
+        layout = mapOf("line-cap" to JsonPrimitive("round"), "line-join" to JsonPrimitive("round")),
+        paint = mapOf("line-color" to c(color), "line-width" to width, "line-opacity" to JsonPrimitive(opacity)),
+    )
 
     private fun fill(id: String, sourceLayer: String, color: Color, filter: JsonElement? = null, minZoom: Int? = null) =
         layer(id, "fill", sourceLayer, filter = filter, minZoom = minZoom, paint = mapOf("fill-color" to c(color)))

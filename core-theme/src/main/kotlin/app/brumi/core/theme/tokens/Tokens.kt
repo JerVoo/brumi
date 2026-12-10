@@ -85,6 +85,10 @@ data class MapPalette(
     /** Road number shield (A12). */
     val shield: Color = jam,
     val onShield: Color = vehicleInner,
+    /** Aerial photos instead of drawn land, water and buildings (roads, labels and the route stay on top). */
+    val imagery: Boolean = false,
+    /** Brightness of the photos, 0 to 1: lower at night. */
+    val imageryBrightness: Float = 1f,
 )
 
 /** How the map is decorated and drawn, beyond its colours. */

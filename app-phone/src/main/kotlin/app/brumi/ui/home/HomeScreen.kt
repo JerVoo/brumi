@@ -32,6 +32,7 @@ import app.brumi.core.data.history.RecentDestination
 import app.brumi.core.data.search.PlaceCategory
 import app.brumi.core.data.settings.AppSettings
 import app.brumi.core.data.settings.SavedPlace
+import app.brumi.core.map.IMAGERY_CREDITS
 import app.brumi.core.map.MapAnchor
 import app.brumi.core.map.MapCamera
 import app.brumi.core.map.PlaceholderScene
@@ -274,7 +275,11 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions) {
                     resume != null -> ResumeSheet(resume, actions)
                     else -> RecentSheet(state.recent, actions)
                 }
-                Text("© OpenStreetMap-bijdragers · OpenFreeMap", style = t.typography.caption, color = t.map.label)
+                Text(
+                    "© OpenStreetMap-bijdragers · OpenFreeMap" + if (t.map.imagery) " · $IMAGERY_CREDITS" else "",
+                    style = t.typography.caption,
+                    color = t.map.label,
+                )
             }
         }
     }
