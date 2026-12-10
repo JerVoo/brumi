@@ -28,16 +28,21 @@ import app.brumi.core.model.Format
 import app.brumi.core.model.GeoPoint
 import app.brumi.core.model.Germany
 import app.brumi.core.model.Maneuver
+import app.brumi.core.model.MapArea
 import app.brumi.core.model.MapMark
+import app.brumi.core.model.MapPlace
 import app.brumi.core.model.ReportType
 import app.brumi.core.model.RerouteOffer
 import app.brumi.core.model.RoadReport
 import app.brumi.core.model.Route
 import app.brumi.core.model.ToastMessage
 import app.brumi.core.model.TrafficAlong
+import app.brumi.core.model.VehicleEnergy
 import app.brumi.core.navigation.AheadState
+import app.brumi.core.navigation.EnergyPlanner
 import app.brumi.core.navigation.HazardAlerts
 import app.brumi.core.navigation.LocationFix
+import app.brumi.core.navigation.MatrixAlerts
 import app.brumi.core.navigation.NavigationEngine
 import app.brumi.core.navigation.NavigationUpdate
 import app.brumi.core.navigation.RoadAhead
@@ -45,6 +50,7 @@ import app.brumi.core.navigation.RouteSimulator
 import app.brumi.core.navigation.TrackReplay
 import app.brumi.core.navigation.UpcomingManeuver
 import app.brumi.core.navigation.VoiceGuide
+import app.brumi.trip.EnergyStops
 import app.brumi.trip.LocationSource
 import app.brumi.trip.NavigationSession
 import app.brumi.trip.TripForeground
@@ -52,6 +58,7 @@ import app.brumi.trip.TripMode
 import app.brumi.trip.TripNotice
 import app.brumi.trip.TripRepository
 import app.brumi.trip.TripSummary
+import app.brumi.trip.VehicleEnergyStore
 import app.brumi.trip.VoiceSpeaker
 import app.brumi.ui.LiveNavigationDest
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -65,6 +72,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -110,6 +118,8 @@ class NavigationRun(
     private val settings: SettingsRepository,
     private val reports: RoadReports,
     private val trafficFeed: TrafficFeed,
+    private val energyStore: VehicleEnergyStore,
+    private val energyStops: EnergyStops,
 ) {
     private val current =
         settings.settings.stateIn(scope, SharingStarted.Eagerly, AppSettings())
@@ -126,6 +136,7 @@ class NavigationRun(
     private val ahead = RoadAhead(Germany::enforcementRestricted)
     private var roadJob: Job? = null
     private val alerts = HazardAlerts()
+    private val matrixAlerts = MatrixAlerts()
     private var pendingQuestion: RoadReport? = null
     private var lastReportId: String? = null
     private var alternative: Route? = null
@@ -138,6 +149,10 @@ class NavigationRun(
     private var lastBearing: Double? = null
     private var passedStops = 0
 
+    // Range: asked once whether to plan a stop (twice when the destination is out of reach altogether).
+    private var energyAsks = 0
+    private var energyQuestion: VehicleEnergy? = null
+
     init {
         trip.reportsMade = 0
         trip.markUnfinished(null)
@@ -146,6 +161,13 @@ class NavigationRun(
         }
         scope.launch {
             trip.stopsEdited.collect { lastPoint?.let { p -> reroute(p, lastBearing, force = true) } }
+        }
+        scope.launch {
+            delay(ENERGY_FIRST_CHECK_MS)
+            while (isActive) {
+                checkEnergy()
+                delay(ENERGY_CHECK_MS)
+            }
         }
         val route = trip.route
         if (route == null) {
@@ -345,6 +367,8 @@ class NavigationRun(
                 speakAll = s.spokenInstructions,
                 sectionTone = s.speedWarningSound,
             ).forEach(speaker::alert)
+        // Like the other warning tones: always, also with spoken instructions off.
+        matrixAlerts.next(road.nextSign, u.state.speed.limitKmh)?.let(speaker::alert)
         ask(road, askNow = !turnNear)
         _state.update {
             it.copy(
@@ -478,8 +502,102 @@ class NavigationRun(
         withdrawLast()
     }
 
+    /**
+     * Every five minutes: with charging or fuel stops planned, move them when the range changed so much that the
+     * next one is out of reach (or drop them when they are no longer needed); without, ask the driver to plan
+     * one when the destination cannot be reached within the rules of [EnergyPlanner].
+     */
+    private suspend fun checkEnergy() {
+        val e = energyStore.now() ?: return
+        val route = _state.value.route ?: return
+        val here = _state.value.update?.distanceAlongMeters ?: return
+        val remaining = route.lengthMeters - here
+        val planned = trip.energyStops.value
+        val word = e.stopWord
+        if (planned.isNotEmpty()) {
+            if (!EnergyPlanner.needsStop(e, remaining)) {
+                trip.setEnergyStops(emptyList(), trip.ownStops)
+                toast(
+                    ToastMessage(
+                        "${word.replaceFirstChar { it.uppercase() }} niet meer nodig: de actieradius is genoeg",
+                    ),
+                )
+                return
+            }
+            val toNext = EnergyStops.alongOf(route)(planned.first().place.point) - here
+            if (!EnergyPlanner.needsStop(e, toNext)) return
+            planEnergy(e, route, here, moved = true)
+            return
+        }
+        if (!EnergyPlanner.needsStop(e, remaining)) return
+        val outOfReach = (e.rangeMeters ?: Double.MAX_VALUE) < remaining
+        if (energyAsks >= (if (outOfReach) 2 else 1)) return
+        if (pendingQuestion != null || _state.value.toast != null) return
+        energyAsks = if (outOfReach) 2 else energyAsks + 1
+        energyQuestion = e
+        _state.update {
+            it.copy(
+                toast =
+                    ToastMessage(
+                        "Je actieradius is te klein voor deze rit. ${word.replaceFirstChar { c ->
+                            c.uppercase()
+                        }} inplannen?",
+                        "Inplannen",
+                        "Nee",
+                    ),
+            )
+        }
+    }
+
+    private suspend fun planEnergy(
+        e: VehicleEnergy,
+        route: Route,
+        here: Double,
+        moved: Boolean,
+    ) {
+        val stops =
+            try {
+                energyStops.plan(EnergyStops.rest(route, here), e, current.value.routeOptions, trip.ownStops)
+            } catch (ex: ServiceException) {
+                toast(
+                    ToastMessage("${e.stopWord.replaceFirstChar { it.uppercase() }} plannen lukt niet: ${ex.message}"),
+                )
+                return
+            }
+        if (stops.isEmpty()) {
+            toast(ToastMessage("Geen geschikte ${e.stopWord} binnen 10 minuten van de route gevonden"))
+            return
+        }
+        // The new stops lie on the rest of the route: their distance counts from here.
+        val rest = EnergyStops.rest(route, here)
+        trip.setEnergyStops(stops, EnergyStops.ordered(rest, trip.ownStops, stops))
+        val first = stops.first().label
+        toast(
+            ToastMessage(
+                if (moved) {
+                    "${e.stopWord.replaceFirstChar {
+                        it.uppercase()
+                    }} verplaatst: $first"
+                } else {
+                    "${e.stopWord.replaceFirstChar {
+                        it
+                            .uppercase()
+                    }} ingepland: $first"
+                },
+            ),
+        )
+    }
+
     /** The main button of the message: answer the question ("Staat er nog") or take a report back. */
     fun toastPrimary() {
+        energyQuestion?.let { e ->
+            energyQuestion = null
+            val route = _state.value.route ?: return
+            val here = _state.value.update?.distanceAlongMeters ?: 0.0
+            toast(null)
+            scope.launch { planEnergy(e, route, here, moved = false) }
+            return
+        }
         val q = pendingQuestion
         if (q != null) return answer(q, stillThere = true)
         withdrawLast()
@@ -501,6 +619,11 @@ class NavigationRun(
     }
 
     fun toastSecondary() {
+        if (energyQuestion != null) {
+            energyQuestion = null
+            toast(null)
+            return
+        }
         pendingQuestion?.let { answer(it, stillThere = false) }
     }
 
@@ -518,7 +641,10 @@ class NavigationRun(
 
     fun toast(message: ToastMessage?) {
         // An unanswered question disappears with its message: no vote.
-        if (message == null) pendingQuestion = null
+        if (message == null) {
+            pendingQuestion = null
+            energyQuestion = null
+        }
         _state.update { it.copy(toast = message) }
     }
 
@@ -655,6 +781,10 @@ private const val WIDE_ZOOM = 15.1
 internal fun instructionFoldable(onMotorway: Boolean, toManeuver: Double): Boolean =
     toManeuver > if (onMotorway) 2_000.0 else 500.0
 
+/** Range is checked a minute after the start, then every five minutes. */
+private const val ENERGY_FIRST_CHECK_MS = 60_000L
+private const val ENERGY_CHECK_MS = 5 * 60_000L
+
 /** The overview sheet covers the lower half, so the whole route has to fit in the top part. */
 private const val OVERVIEW_ZOOM_OUT = 0.8
 
@@ -667,6 +797,8 @@ fun LiveNavigationRoute(
     onStop: () -> Unit,
     onArrived: () -> Unit,
     onAddStop: () -> Unit,
+    places: List<MapPlace> = emptyList(),
+    onMapArea: (MapArea) -> Unit = {},
     viewModel: LiveNavigationViewModel = hiltViewModel(),
 ) {
     val live by viewModel.state.collectAsStateWithLifecycle()
@@ -742,7 +874,8 @@ fun LiveNavigationRoute(
                 enforcementRestricted = Germany.enforcementRestricted(update.snapped),
                 trafficGeoJson = live.trafficGeoJson,
                 reportDone = live.reportDone,
-                mapMarks = live.mapMarks,
+                // Places first, so reports ahead are drawn on top of them.
+                mapMarks = places.map { MapMark.Place(it.point, it) } + live.mapMarks,
                 instructionCollapsed = foldable && unfolded != instructionKey,
                 overview =
                     if (overviewOpen) {
@@ -794,6 +927,7 @@ fun LiveNavigationRoute(
                     ),
                 onAcceptReroute = viewModel::acceptReroute,
                 onDismissReroute = viewModel::dismissReroute,
+                onMapArea = onMapArea,
             ),
     )
 }

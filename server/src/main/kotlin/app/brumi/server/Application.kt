@@ -2,6 +2,9 @@ package app.brumi.server
 
 import app.brumi.server.admin.adminRoutes
 import app.brumi.server.limits.ConditionalLimitImporter
+import app.brumi.server.places.PlacesAlongRequest
+import app.brumi.server.places.PlacesImporter
+import app.brumi.server.places.PlacesService
 import app.brumi.server.reports.AlongItem
 import app.brumi.server.reports.MemoryReportStore
 import app.brumi.server.reports.NewReport
@@ -62,6 +65,8 @@ data class ServerConfig(
     val importCameras: Boolean = true,
     /** Time-dependent speed limits from OpenStreetMap, daily. */
     val importLimits: Boolean = true,
+    /** Charging locations (NDW, every 5 minutes) and fuel stations (OpenStreetMap, daily). */
+    val importPlaces: Boolean = true,
     /** Vector tiles (TileJSON) and label fonts; the app builds the map style per theme itself. */
     val tilesUrl: String = "https://tiles.openfreemap.org/planet",
     val glyphsUrl: String = "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
@@ -80,6 +85,7 @@ data class ServerConfig(
                 importTraffic = env["IMPORT_TRAFFIC"] != "false",
                 importCameras = env["IMPORT_CAMERAS"] != "false",
                 importLimits = env["IMPORT_LIMITS"] != "false",
+                importPlaces = env["IMPORT_PLACES"] != "false",
                 tilesUrl = env["TILES_URL"] ?: "https://tiles.openfreemap.org/planet",
                 glyphsUrl = env["GLYPHS_URL"] ?: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
                 routingUrl = env["ROUTING_URL"] ?: "https://valhalla1.openstreetmap.de",
@@ -123,8 +129,10 @@ fun main() {
     if (config.importCameras) OsmCameraImporter(store).start(scope)
     val limits = ConditionalLimitImporter()
     if (config.importLimits) limits.start(scope)
+    val places = PlacesService()
+    if (config.importPlaces) PlacesImporter(places).start(scope)
     embeddedServer(Netty, port = config.port) {
-        brumi(config, ReportService(store, config.deviceSecret), traffic, scope, limits)
+        brumi(config, ReportService(store, config.deviceSecret), traffic, scope, limits, places)
     }.start(wait = true)
 }
 
@@ -154,6 +162,7 @@ fun Application.brumi(
     traffic: TrafficService,
     scope: CoroutineScope? = null,
     limits: ConditionalLimitImporter = ConditionalLimitImporter(),
+    places: PlacesService = PlacesService(),
 ) {
     install(ContentNegotiation) { json(BrumiJson) }
     // Saves mobile data, above all on the daily limit table.
@@ -226,6 +235,20 @@ fun Application.brumi(
                 require((box.maxLon - box.minLon) * (box.maxLat - box.minLat) <= MAX_AREA) { "Gebied te groot" }
                 call.respondText(traffic.area(box), ContentType.Application.Json)
             }
+        }
+
+        // Charging locations and fuel stations on screen. Only the box is asked: nothing about the trip.
+        get("/v1/places") {
+            val box = BBox.parse(call.request.queryParameters["bbox"]) ?: throw IllegalArgumentException("bbox ontbreekt")
+            require((box.maxLon - box.minLon) * (box.maxLat - box.minLat) <= PlacesService.MAX_AREA) { "Gebied te groot" }
+            call.respond(places.area(box))
+        }
+        // Charging or fuel stops along a planned route: the route is used for this answer and not stored.
+        post("/v1/places/along") {
+            val body = call.receive<PlacesAlongRequest>()
+            require(body.corridorMeters in 0.0..10_000.0) { "Gang te breed" }
+            val line = RouteLine.decode(body.polyline, body.precision)
+            call.respond(places.along(line, body.kind, body.fromMeters, body.toMeters, body.corridorMeters))
         }
 
         adminRoutes(config, reports, traffic)

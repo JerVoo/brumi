@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.brumi.core.model.Format
 import app.brumi.core.model.MatrixAspect
+import app.brumi.core.model.PlaceKind
 import app.brumi.core.theme.BrumiTheme
 import app.brumi.core.theme.components.ReportBadge
 import app.brumi.core.theme.components.SurfaceRole
@@ -78,6 +79,7 @@ object DefaultSlots {
     val reportTooltip: Slot<ReportTooltipParams> = { p, m -> DefaultReportTooltip(p, m) }
     val compactInstruction: Slot<CompactInstructionParams> = { p, m -> DefaultCompactInstruction(p, m) }
     val mapCallout: Slot<MapCalloutParams> = { p, m -> DefaultMapCallout(p, m) }
+    val mapPlace: Slot<MapPlaceParams> = { p, m -> DefaultMapPlace(p, m) }
 }
 
 /** Small panel: manoeuvre icon, "Afrit 16 · Houten", "over 2,4 km". */
@@ -405,6 +407,59 @@ private fun DefaultMapCallout(p: MapCalloutParams, modifier: Modifier) {
 }
 
 private val CALLOUT_LINE = 18.dp
+
+/**
+ * Charging location or fuel station: a disc with the icon (fast chargers in the accent colour, full ones muted);
+ * zoomed in, a card with the operator or brand and free points, power and price.
+ */
+@Composable
+private fun DefaultMapPlace(p: MapPlaceParams, modifier: Modifier) {
+    val t = BrumiTheme.current
+    val place = p.place
+    val fill =
+        when {
+            place.full -> t.colors.onPanelMuted
+            place.kind == PlaceKind.CHARGING && !place.fast -> t.colors.positive
+            else -> t.colors.accent
+        }
+    val name = place.name ?: if (place.kind == PlaceKind.CHARGING) "Laadpunt" else "Tankstation"
+    val disc: @Composable () -> Unit = {
+        Box(Modifier.size(26.dp), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.size(26.dp)) {
+                val r = size.minDimension / 2
+                drawCircle(t.colors.panel, r)
+                drawCircle(fill, r - 2.dp.toPx())
+            }
+            ThemedIcon(place.kind.icon, t.colors.panel, size = 14.dp)
+        }
+    }
+    val description = listOfNotNull(name, place.summary).joinToString(", ")
+    if (!p.expanded) {
+        Box(modifier.semantics { contentDescription = description }) { disc() }
+        return
+    }
+    Row(
+        modifier
+            .semantics { contentDescription = description }
+            .themedSurface(shape = t.shapes.controlShape, withEffect = false)
+            .padding(start = 3.dp, end = 10.dp, top = 3.dp, bottom = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        disc()
+        Column {
+            Text(
+                t.typography.transform(name),
+                style = t.typography.label.copy(fontSize = 12.sp),
+                color = t.colors.onPanel,
+                maxLines = 1,
+            )
+            place.summary?.let {
+                Text(it, style = t.typography.body.copy(fontSize = 11.sp), color = t.colors.onPanelMuted, maxLines = 1)
+            }
+        }
+    }
+}
 
 /**
  * Average speed check, as in the prototype: icon, "Trajectcontrole · 4,2 km", the running average against the

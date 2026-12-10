@@ -28,6 +28,10 @@ data class AppSettings(
     val avoidFerries: Boolean = false,
     val askReportConfirmation: Boolean = true,
     val showTraffic: Boolean = true,
+    /** Charging locations on the map (free points, power, price). */
+    val showCharging: Boolean = false,
+    /** Fuel stations on the map, with their brand. */
+    val showFuel: Boolean = false,
     /** Set after the first-run explanation (permissions and disclaimer) has been shown. */
     val onboardingDone: Boolean = false,
     val home: Place? = null,
@@ -38,6 +42,8 @@ data class AppSettings(
     val speedWarningSound: Boolean = true,
     /** Speed factor of "Simuleer rit" (developer setting). */
     val simulationSpeed: Float = 2f,
+    /** Developer setting: a pretend electric car with this range (km) when no car tells its own; 0 is off. */
+    val testRangeKm: Int = 0,
 )
 
 /** Which saved place. */
@@ -61,12 +67,15 @@ class SettingsRepository
                     avoidFerries = p[AVOID_FERRIES] ?: false,
                     askReportConfirmation = p[ASK_CONFIRM] ?: true,
                     showTraffic = p[SHOW_TRAFFIC] ?: true,
+                    showCharging = p[SHOW_CHARGING] ?: false,
+                    showFuel = p[SHOW_FUEL] ?: false,
                     onboardingDone = p[ONBOARDING_DONE] ?: false,
                     home = p[HOME]?.let(::decodePlace),
                     work = p[WORK]?.let(::decodePlace),
                     speedMarginKmh = p[SPEED_MARGIN] ?: 2,
                     speedWarningSound = p[SPEED_SOUND] ?: true,
                     simulationSpeed = p[SIM_SPEED] ?: 2f,
+                    testRangeKm = p[TEST_RANGE] ?: 0,
                 )
             }
 
@@ -113,6 +122,14 @@ class SettingsRepository
             store.edit { it[SHOW_TRAFFIC] = on }
         }
 
+        suspend fun setShowCharging(on: Boolean) {
+            store.edit { it[SHOW_CHARGING] = on }
+        }
+
+        suspend fun setShowFuel(on: Boolean) {
+            store.edit { it[SHOW_FUEL] = on }
+        }
+
         suspend fun setOnboardingDone() {
             store.edit { it[ONBOARDING_DONE] = true }
         }
@@ -134,6 +151,10 @@ class SettingsRepository
             store.edit { it[SIM_SPEED] = factor }
         }
 
+        suspend fun setTestRangeKm(km: Int) {
+            store.edit { it[TEST_RANGE] = km.coerceIn(0, 1_000) }
+        }
+
         private companion object {
             val DEVICE_ID = stringPreferencesKey("device_id")
             val HOME = stringPreferencesKey("home")
@@ -141,6 +162,7 @@ class SettingsRepository
             val SPEED_MARGIN = intPreferencesKey("speed_margin_kmh")
             val SPEED_SOUND = booleanPreferencesKey("speed_warning_sound")
             val SIM_SPEED = floatPreferencesKey("simulation_speed")
+            val TEST_RANGE = intPreferencesKey("test_range_km")
             val THEME_ID = stringPreferencesKey("theme_id")
             val DAY_NIGHT = stringPreferencesKey("day_night_mode")
             val SPOKEN = booleanPreferencesKey("spoken_instructions")
@@ -149,6 +171,8 @@ class SettingsRepository
             val AVOID_FERRIES = booleanPreferencesKey("avoid_ferries")
             val ASK_CONFIRM = booleanPreferencesKey("ask_report_confirmation")
             val SHOW_TRAFFIC = booleanPreferencesKey("show_traffic")
+            val SHOW_CHARGING = booleanPreferencesKey("show_charging")
+            val SHOW_FUEL = booleanPreferencesKey("show_fuel")
             val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
         }
     }

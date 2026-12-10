@@ -61,9 +61,12 @@ data class MenuUiState(
     val work: Place? = null,
     val speedMarginKmh: Int = 2,
     val speedWarningSound: Boolean = true,
+    val showCharging: Boolean = false,
+    val showFuel: Boolean = false,
     /** Shown in debug builds only. */
     val simulationSpeed: Float? = null,
     val trackPoints: Int = 0,
+    val testRangeKm: Int = 0,
     val stops: List<Place> = emptyList(),
 )
 
@@ -76,11 +79,14 @@ data class MenuActions(
     val onStopNavigation: () -> Unit = {},
     val onClose: () -> Unit = {},
     val onAvoidTolls: (Boolean) -> Unit = {},
+    val onShowCharging: (Boolean) -> Unit = {},
+    val onShowFuel: (Boolean) -> Unit = {},
     val onAvoidFerries: (Boolean) -> Unit = {},
     val onEditSaved: (SavedPlace) -> Unit = {},
     val onSpeedMargin: (Int) -> Unit = {},
     val onSpeedWarningSound: (Boolean) -> Unit = {},
     val onSimulationSpeed: (Float) -> Unit = {},
+    val onTestRange: (Int) -> Unit = {},
     val onLoadTrack: () -> Unit = {},
     val onAddStop: () -> Unit = {},
     val onRemoveStops: () -> Unit = {},
@@ -126,7 +132,10 @@ fun MenuRoute(
                 work = settings.work,
                 speedMarginKmh = settings.speedMarginKmh,
                 speedWarningSound = settings.speedWarningSound,
+                showCharging = settings.showCharging,
+                showFuel = settings.showFuel,
                 simulationSpeed = settings.simulationSpeed.takeIf { showDeveloper },
+                testRangeKm = settings.testRangeKm,
                 trackPoints = trackPoints,
                 stops = stops,
             ),
@@ -140,11 +149,14 @@ fun MenuRoute(
                 onStopNavigation = onStopNavigation,
                 onClose = onClose,
                 onAvoidTolls = appViewModel::setAvoidTolls,
+                onShowCharging = appViewModel::setShowCharging,
+                onShowFuel = appViewModel::setShowFuel,
                 onAvoidFerries = appViewModel::setAvoidFerries,
                 onEditSaved = onEditSaved,
                 onSpeedMargin = appViewModel::setSpeedMargin,
                 onSpeedWarningSound = appViewModel::setSpeedWarningSound,
                 onSimulationSpeed = appViewModel::setSimulationSpeed,
+                onTestRange = appViewModel::setTestRangeKm,
                 onAddStop = onAddStop,
                 onRemoveStops = {
                     appViewModel.removeStops()
@@ -248,6 +260,10 @@ fun MenuScreen(state: MenuUiState, actions: MenuActions) {
             ToggleRow("Tol vermijden", state.avoidTolls, actions.onAvoidTolls)
             ToggleRow("Veerboten vermijden", state.avoidFerries, actions.onAvoidFerries)
 
+            Text(t.typography.transform("Kaart"), style = t.typography.title, color = t.colors.onPanel)
+            ToggleRow("Laadpalen tonen", state.showCharging, actions.onShowCharging)
+            ToggleRow("Tankstations tonen", state.showFuel, actions.onShowFuel)
+
             Text(t.typography.transform("Rijden"), style = t.typography.title, color = t.colors.onPanel)
             ToggleRow("Gesproken instructies", state.spokenInstructions, actions.onSpoken)
             ToggleRow("Vragen of meldingen kloppen", state.askReportConfirmation, actions.onAskReportConfirmation)
@@ -266,6 +282,13 @@ fun MenuScreen(state: MenuUiState, actions: MenuActions) {
                     "${speed.formatFactor()}×",
                     onMinus = { actions.onSimulationSpeed(SIM_SPEEDS.lastOrNull { it < speed } ?: speed) },
                     onPlus = { actions.onSimulationSpeed(SIM_SPEEDS.firstOrNull { it > speed } ?: speed) },
+                )
+                // A pretend electric car, to try charging stops without Android Auto.
+                StepperRow(
+                    "Test-actieradius",
+                    if (state.testRangeKm == 0) "uit" else "${state.testRangeKm} km",
+                    onMinus = { actions.onTestRange(state.testRangeKm - 25) },
+                    onPlus = { actions.onTestRange(state.testRangeKm + 25) },
                 )
                 ListRow(
                     title = "GPS-spoor (GPX) laden",

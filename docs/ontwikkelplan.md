@@ -640,3 +640,43 @@ Nu leest de server ongeveer 17.000 meetpunten in plaats van 4.200, en zag hij om
 - In een trajectcontrole klinkt een waarschuwingstoon zodra het gemiddelde boven de limiet komt (instelling snelheidswaarschuwing).
 - De server herkent roodlichtcamera's uit OSM (`enforcement=traffic_signals`).
 - Duitsland blijft ongemoeid: daar komen geen flitsers binnen.
+
+**2026-12-10** — Thema "Satelliet": de schermen van Klassiek op luchtfoto's (hybride). Wegen staan er half doorzichtig op, met straatnamen, plaatsnamen en de route erboven.
+- Bronnen, allemaal open overheidsdata zonder sleutel: PDOK luchtfoto (NL), Digitaal Vlaanderen en SPW Wallonië (BE), geoportail.lu (LU), Geobasis NRW en LGLN Niedersachsen (DE). Daaronder overal Sentinel-2 cloudless van EOX.
+- 's Nachts zijn de foto's gedimd. De bronvermelding staat op het startscherm.
+- In de kaartkleuren van een thema zet `imagery` de luchtfoto's aan, en `imageryBrightness` regelt de helderheid per dag- en nachtvariant.
+- Let op: EOX Sentinel-2 cloudless 2023 heeft licentie CC BY-NC-SA. Dat is prima zolang Brumi gratis en niet-commercieel blijft.
+### 2026-12-10 — Laadpalen en tankstations op de kaart
+
+- De server haalt elke 5 minuten de Nederlandse laadlocaties op bij NDW (nationaal toegangspunt onder AFIR, OCPI). Per locatie: vrije punten, totaal aantal punten, snelste aansluiting (kW) en het laagste ad-hoctarief per kWh. Tarieven worden elke 6 uur ververst.
+- Tankstations komen dagelijks uit OpenStreetMap (hele regio), met hun merk. Er worden geen brandstofprijzen getoond.
+- `GET /v1/places?bbox=…` geeft wat in beeld is. De app stuurt alleen het kaartgebied, afgerond op blokken van 0,05°, en dus geen ritgegevens.
+- De app toont ze vanaf zoomniveau 12,5. Vanaf 15,5 verschijnt een kaartje met de naam en "3/8 vrij · 300 kW · € 0,59/kWh". Het themaslot heet `mapPlace`.
+- Zichtbaar op het startscherm en tijdens navigatie. Schakelaars "Laadpalen tonen" en "Tankstations tonen" staan in het menu, onder Kaart; standaard staan ze uit.
+- Zoeken op "Laden" toont direct de vrije punten, de laadsnelheid en het tarief bij elk resultaat dat met een NDW-locatie overeenkomt (binnen 80 m).
+- Nog niet gedaan:
+  - Laadgegevens voor België, Duitsland en Luxemburg (daarvoor zijn accounts bij Transport Data Belgium en Mobilithek nodig).
+  - Merklogo's: die zijn beschermd als merk en zijn niet vrij te gebruiken.
+  - Android Auto.
+
+### 2026-12-10 — Actieradius en laad-/tankstops
+
+- In Android Auto leest Brumi uit de auto: accu- of tankniveau, de verwachte actieradius en de stekkertypes (car API 3+, toestemming `CAR_FUEL`; er wordt één keer om gevraagd).
+- Geeft de auto die gegevens niet (oudere host, geen toestemming of waarden "onbekend"), dan toont Brumi geen actieradius en plant het niets. Zonder bekend percentage geldt alleen de 80 %-regel; zonder bekende stekkers telt het snelste laadpunt.
+- Routeoverzicht (telefoon en auto) toont bijvoorbeeld "Actieradius 312 km · bij aankomst nog 34 %". Er is een stop nodig als de rit langer is dan 80 % van de actieradius, of als er bij aankomst niet meer dan 10 % over zou zijn. In dat geval verschijnt de knop "Laadstop inplannen" of "Tankstop inplannen".
+- Een stop ligt binnen het bruikbare bereik, maar niet vóór de helft daarvan. Laadpunten moeten een passende stekker hebben. Volgorde van belang bij de keuze: vermogen, dan prijs, dan of er een plek vrij is. Een stop wordt alleen voorgesteld als de omweg volgens Valhalla hooguit 10 minuten is.
+- Tijdens de rit wordt elke 5 minuten (de eerste keer na 1 minuut) gecontroleerd:
+  - Een geplande stop die buiten bereik raakt, wordt verplaatst.
+  - Een stop die niet meer nodig is, vervalt.
+  - Is er geen stop gepland en blijkt die nodig, dan vraagt Brumi de bestuurder of er een stop ingepland moet worden.
+- Server: `POST /v1/places/along` zoekt laadpunten of tankstations binnen 4 km langs de route en slaat de route niet op. Laadpunten krijgen hun stekkertypes met het vermogen per type.
+- Ontwikkelaarsinstelling "Test-actieradius" (een denkbeeldige elektrische auto), om dit zonder auto te proberen.
+### 2026-12-10 — Laadpalen en tankstations in Android Auto
+
+- De kaart in de auto toont laadpalen en tankstations, net als de telefoon en met dezelfde schakelaars uit het menu: tijdens het rondkijken, in het routeoverzicht en tijdens navigatie.
+- De auto vraagt de plaatsen op voor zijn eigen kaartbeeld, los van de telefoon.
+### 2026-12-10 — Waarschuwingstoon bij matrixborden
+
+- Nieuwe toon (`AlertSound.MATRIX`: twee korte hoge tonen en één langere) als het volgende matrixbord (binnen 1,2 km) een andere snelheid toont dan de limiet die nu geldt (die van de weg, of van het laatste bord).
+- De toon klinkt ook als een bord tijdens het naderen een ander getal gaat tonen (NDW ververst elke minuut).
+- Borden die de geldende limiet herhalen, blijven stil. Elk bord klinkt één keer per getoond getal.

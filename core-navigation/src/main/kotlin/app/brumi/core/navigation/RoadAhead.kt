@@ -12,6 +12,9 @@ import app.brumi.core.model.SectionCheck
 import app.brumi.core.model.TrafficAlong
 import kotlin.math.roundToInt
 
+/** A matrix sign ahead: [key] tells signs apart, [limitKmh] is what it shows (null: no speed). */
+data class NextSign(val key: String, val limitKmh: Int?)
+
 /** What the screen shows about the road ahead at one moment. */
 data class AheadState(
     val hazard: Hazard? = null,
@@ -23,6 +26,8 @@ data class AheadState(
      * shows none: then the road's own limit holds.
      */
     val signedLimitKmh: Int? = null,
+    /** The next matrix sign ahead with the limit it shows (lowest over the lanes), for the warning tone. */
+    val nextSign: NextSign? = null,
     val sectionCheck: SectionCheck? = null,
     /** A driver report we just passed: ask whether it is still there. */
     val question: RoadReport? = null,
@@ -171,6 +176,16 @@ class RoadAhead(
             hazardId = nearest?.second,
             matrixBoard = board,
             signedLimitKmh = signed,
+            nextSign =
+                traffic.portals
+                    .filter { it.alongMeters - alongMeters in 0.0..PORTAL_REACH }
+                    .minByOrNull { it.alongMeters }
+                    ?.let { p ->
+                        NextSign(
+                            "${p.point.lat},${p.point.lon}",
+                            p.aspects.filterIsInstance<MatrixAspect.SpeedLimit>().minOfOrNull { it.kmh },
+                        )
+                    },
             sectionCheck = check,
             question = question,
             delayMinutes = (traffic.delayAhead(alongMeters) + 30) / 60,

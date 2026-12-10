@@ -3,6 +3,7 @@ package app.brumi.screenshots
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -12,21 +13,28 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import app.brumi.core.data.history.RecentDestination
+import app.brumi.core.data.routing.RouteChoice
 import app.brumi.core.data.search.PlaceCategory
 import app.brumi.core.model.DayNightMode
 import app.brumi.core.model.GeoPoint
 import app.brumi.core.model.Hazard
+import app.brumi.core.model.MapPlace
 import app.brumi.core.model.MatrixAspect
 import app.brumi.core.model.MatrixBoardInfo
 import app.brumi.core.model.Place
+import app.brumi.core.model.PlaceKind
 import app.brumi.core.model.ReportType
+import app.brumi.core.model.Route
 import app.brumi.core.model.ToastMessage
+import app.brumi.core.model.VehicleEnergy
 import app.brumi.core.navigation.DemoNavigation
 import app.brumi.core.theme.BrumiTheme
 import app.brumi.core.theme.ThemeRegistry
 import app.brumi.core.theme.slots.CalloutSide
 import app.brumi.core.theme.slots.MapCalloutParams
+import app.brumi.core.theme.slots.MapPlaceParams
 import app.brumi.core.theme.slots.MatrixBoardParams
+import app.brumi.trip.EnergyAdvice
 import app.brumi.trip.TripSummary
 import app.brumi.ui.ChosenLocation
 import app.brumi.ui.arrival.ArrivalActions
@@ -47,6 +55,8 @@ import app.brumi.ui.navigation.OverviewRow
 import app.brumi.ui.navigation.ReportDone
 import app.brumi.ui.navigation.RouteOverview
 import app.brumi.ui.onboarding.OnboardingScreen
+import app.brumi.ui.route.RoutePreviewScreen
+import app.brumi.ui.route.RoutePreviewState
 import app.brumi.ui.search.SearchMode
 import app.brumi.ui.search.SearchScreen
 import app.brumi.ui.search.SearchUiState
@@ -125,6 +135,15 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
                     ),
                     Modifier.scale(0.55f),
                 )
+                // Charging and fuel places: small, and as a card when zoomed in.
+                val fast = MapPlace("a", PlaceKind.CHARGING, GeoPoint(52.0, 5.0), "Fastned", 3, 8, 300, 0.59)
+                val slow = MapPlace("b", PlaceKind.CHARGING, GeoPoint(52.0, 5.0), "Vattenfall", 0, 2, 11, 0.42)
+                val fuel = MapPlace("c", PlaceKind.FUEL, GeoPoint(52.0, 5.0), "Shell")
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    listOf(fast, slow, fuel).forEach { t.slots.mapPlace(MapPlaceParams(it), Modifier) }
+                }
+                t.slots.mapPlace(MapPlaceParams(fast, expanded = true), Modifier)
+                t.slots.mapPlace(MapPlaceParams(fuel, expanded = true), Modifier)
             }
         }
 
@@ -223,6 +242,64 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
                 onBack = {},
                 onPick = {},
                 mode = SearchMode(category = PlaceCategory.FUEL),
+            )
+        }
+
+    @Test
+    fun routeRange() =
+        shoot("route-actieradius") {
+            val to = Place("Maastricht", "Markt, Maastricht", GeoPoint(50.85, 5.69))
+            val route =
+                Route(
+                    listOf(GeoPoint(52.09, 5.12), GeoPoint(51.44, 5.47), GeoPoint(50.85, 5.69)),
+                    emptyList(),
+                    212_000.0,
+                    7_600.0,
+                    to,
+                )
+            RoutePreviewScreen(
+                state =
+                    RoutePreviewState(
+                        destination = to,
+                        choices = listOf(RouteChoice("Snelste route", route)),
+                        loading = false,
+                        energy =
+                            EnergyAdvice(
+                                VehicleEnergy(electric = true, percent = 45.0, rangeMeters = 180_000.0),
+                                route.lengthMeters,
+                            ),
+                    ),
+                showSimulate = false,
+                onBack = {},
+                onRetry = {},
+                onStart = {},
+                now = java.time.LocalTime.of(8, 30),
+            )
+        }
+
+    @Test
+    fun searchCharging() =
+        shoot("zoeken-laden") {
+            val origin = GeoPoint(52.09, 5.12)
+            val fast = Place("Fastned Galgenwaard", "Waterlinieweg 2, Utrecht", GeoPoint(52.087, 5.15))
+            val street = Place("Laadpunt", "Biltstraat 12, Utrecht", GeoPoint(52.093, 5.13))
+            val unknown = Place("Laadplein Papendorp", "Papendorpseweg, Utrecht", GeoPoint(52.07, 5.09))
+            SearchScreen(
+                query = "",
+                state =
+                    SearchUiState(
+                        results = listOf(fast, street, unknown),
+                        origin = origin,
+                        charging =
+                            mapOf(
+                                fast to MapPlace("a", PlaceKind.CHARGING, fast.point, "Fastned", 3, 8, 300, 0.69),
+                                street to MapPlace("b", PlaceKind.CHARGING, street.point, "Vattenfall", 0, 2, 11, 0.42),
+                            ),
+                    ),
+                onQuery = {},
+                onBack = {},
+                onPick = {},
+                mode = SearchMode(category = PlaceCategory.CHARGING),
             )
         }
 
