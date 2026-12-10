@@ -597,3 +597,8 @@ Ook: zoeken werkte niet in v0.1.4 omdat de CI-secret `BRUMI_SERVER_URL` ontbrak 
 - De kaart beweegt vloeiend: lineaire animaties die even lang duren als de tijd tussen twee posities, en een rijrichting die 30 m vooruit op de route kijkt.
 
 **2026-12-09** — Eigen positie vloeiend: tijdens het volgen bleef de voertuigindicator niet op zijn plek. Hij werd direct op de nieuwe positie getekend terwijl de kaart er nog naartoe gleed, en sprong zo elke seconde vooruit. Nu staat hij vast op het ankerpunt en beweegt de kaart eronder. Alleen als de bestuurder de kaart verschuift, staat hij op zijn plek op de kaart.
+
+**2026-12-10** — Kaart tijdens het rijden:
+- Het voertuig staat hoger in beeld (60 % van de hoogte, 52 % met rijstroken, liggend 70 %). Het verdwijnt niet meer achter de ingeklapte instructie, zoals bij Cyberpunk.
+- De zoom volgt de snelheid: 17 tot 30 km/u, en geleidelijk uit tot ongeveer 15,1 bij 130 km/u. Vlak voor een afslag zoomt de kaart nog steeds in.
+- Terug uit de achtergrond: het positiefilter begint opnieuw, de app vraagt meteen een verse positie op, en de kaart springt daar direct heen in plaats van erheen te glijden.
