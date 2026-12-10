@@ -623,15 +623,22 @@ class LiveNavigationViewModel
     }
 
 /**
- * Wide view on the motorway, closer in town, and zoomed in on the junction just before a turn so the
- * lanes and the exit are easy to see.
+ * Zoom by speed: close in at walking and town speeds (17), wider the faster the car goes (about 15.1 at
+ * 130 km/h), so the road ahead covers a similar number of seconds. Just before a turn it zooms in on the
+ * junction so the lanes and the exit are easy to see.
  */
-internal fun followZoom(onMotorway: Boolean, toManeuver: Double, maneuver: Maneuver): Double {
-    val base = if (onMotorway) 15.3 else 16.6
+internal fun followZoom(onMotorway: Boolean, toManeuver: Double, maneuver: Maneuver, speedKmh: Int): Double {
+    val fast = ((speedKmh - SLOW_KMH) / (FAST_KMH - SLOW_KMH)).coerceIn(0.0, 1.0)
+    val base = CLOSE_ZOOM - fast * (CLOSE_ZOOM - WIDE_ZOOM)
     val turnAhead = maneuver != Maneuver.STRAIGHT && maneuver != Maneuver.ARRIVE
     val near = if (onMotorway) 800.0 else 250.0
-    return if (turnAhead && toManeuver < near) base + 0.8 else base
+    return if (turnAhead && toManeuver < near) (base + 0.8).coerceAtMost(CLOSE_ZOOM) else base
 }
+
+private const val SLOW_KMH = 30.0
+private const val FAST_KMH = 130.0
+private const val CLOSE_ZOOM = 17.0
+private const val WIDE_ZOOM = 15.1
 
 /**
  * Whether the instruction may fold small: only while the next real action is still far away
@@ -717,6 +724,7 @@ fun LiveNavigationRoute(
                                     nav.onMotorway,
                                     update.distanceToManeuverMeters,
                                     nav.instruction.maneuver,
+                                    nav.speed.currentKmh,
                                 ),
                             bearing = update.bearing,
                             tilt = 45.0,

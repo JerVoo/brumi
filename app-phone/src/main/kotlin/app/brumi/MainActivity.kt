@@ -11,6 +11,7 @@ import app.brumi.core.map.LocalMapSource
 import app.brumi.core.map.MapSource
 import app.brumi.core.theme.ThemeRegistry
 import app.brumi.trip.IncomingLinks
+import app.brumi.trip.LocationSource
 import app.brumi.ui.BrumiAppRoot
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -22,6 +23,14 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var endpoints: ServiceEndpoints
 
     @Inject lateinit var links: IncomingLinks
+
+    @Inject lateinit var location: LocationSource
+
+    override fun onStart() {
+        super.onStart()
+        // Back in front: a fresh position at once instead of the one from before the background.
+        location.refresh()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
