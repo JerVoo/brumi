@@ -49,6 +49,7 @@ import app.brumi.ui.home.HomeActions
 import app.brumi.ui.home.HomeScreen
 import app.brumi.ui.home.HomeUiState
 import app.brumi.ui.menu.MenuActions
+import app.brumi.ui.menu.MenuPage
 import app.brumi.ui.menu.MenuScreen
 import app.brumi.ui.menu.MenuUiState
 import app.brumi.ui.navigation.NavigationActions
@@ -368,22 +369,34 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
     fun navigationOverview() = shoot("route-overzicht") { Navigation(4, overview = SAMPLE_OVERVIEW) }
 
     @Test
-    fun menu() =
-        shoot("menu") {
-            MenuScreen(
-                MenuUiState(
-                    themes = registry.themes,
-                    selectedThemeId = themeId,
-                    dayNightMode = DayNightMode.SUN,
-                    spokenInstructions = true,
-                    avoidMotorways = false,
-                    askReportConfirmation = true,
-                    navigating = true,
-                    home = Place("Thuis", "Biltstraat 120, Utrecht", GeoPoint(52.093, 5.135)),
-                ),
-                MenuActions(),
-            )
-        }
+    fun menu() = shoot("menu") { Menu(MenuPage.MAIN) }
+
+    @Test
+    fun menuDisplay() = shoot("menu-weergave") { Menu(MenuPage.DISPLAY) }
+
+    @Test
+    fun menuAbout() = shoot("menu-over") { Menu(MenuPage.ABOUT) }
+
+    @Composable
+    private fun Menu(page: MenuPage) {
+        MenuScreen(
+            MenuUiState(
+                themes = registry.themes,
+                selectedThemeId = themeId,
+                dayNightMode = DayNightMode.SUN,
+                spokenInstructions = true,
+                avoidMotorways = false,
+                askReportConfirmation = true,
+                navigating = true,
+                avoidTolls = true,
+                showCharging = true,
+                home = Place("Thuis", "Biltstraat 120, Utrecht", GeoPoint(52.093, 5.135)),
+                appVersion = "0.1.11",
+            ),
+            MenuActions(),
+            initialPage = page,
+        )
+    }
 
     @Composable
     private fun Navigation(

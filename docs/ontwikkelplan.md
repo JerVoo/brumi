@@ -714,3 +714,9 @@ Nu leest de server ongeveer 17.000 meetpunten in plaats van 4.200, en zag hij om
 
 - Na het verschuiven van de kaart en tikken op centreren sprong de aanwijzer direct naar zijn vaste plek in beeld, terwijl de kaart er los achteraan schoof.
 - Nu blijft de aanwijzer op zijn plek op de kaart staan en schuift hij met de kaart mee tot de camera terug is; daarna volgt hij weer zoals gewoonlijk.
+### 2026-12-10 — Menu opgedeeld, pagina "Over Brumi"
+
+- Het menu was één lange lijst. Nu staat op de hoofdpagina alleen: de rit (tussenstop, navigatie stoppen), gesproken instructies en geluid bij te hard rijden, Thuis en Werk, en per groep instellingen één regel met de huidige keuze eronder.
+- Onderpagina's: Weergave (dag/nacht als vier knoppen, thema's), Route, Kaart, Waarschuwingen (marge, geluid, meldingen bevestigen) en in testbuilds Ontwikkelaar. Terug-knop en de terugtoets gaan naar de hoofdpagina.
+- Nieuwe pagina "Over Brumi": wat de app is, versie, privacy en de gebruikte bronnen (OpenStreetMap, OpenFreeMap, Valhalla, Photon, NDW, luchtfoto's, MapLibre).
+- Screenshottests: `menu`, `menu-weergave`, `menu-over`.
