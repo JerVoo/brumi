@@ -122,6 +122,7 @@ class VoiceGuide(
             val road = m.road.takeIf { withNames && it.isNotBlank() && !it.startsWith("Afrit") }
             val towards = m.towards?.takeIf { withNames && it.isNotBlank() }
             val onto = road?.let { " naar $it" } ?: ""
+            if (m.entersMotorway) return motorwayEntry(m.maneuver, road, towards)
             return when (m.maneuver) {
                 Maneuver.STRAIGHT -> "ga rechtdoor" + (road?.let { " op $it" } ?: "")
                 Maneuver.SLIGHT_LEFT -> "houd links aan" + (towards?.let { " richting $it" } ?: "")
@@ -138,6 +139,26 @@ class VoiceGuide(
                         ?: "ga de rotonde op"
                 Maneuver.ARRIVE -> "bereik je je bestemming"
                 Maneuver.WAYPOINT -> "bereik je je tussenstop"
+            }
+        }
+
+        /** "sla rechtsaf de A28 richting Assen / Groningen op", or "neem de oprit rechts" without a road. */
+        private fun motorwayEntry(
+            maneuver: Maneuver,
+            road: String?,
+            towards: String?,
+        ): String {
+            val toward = towards?.let { " richting $it" } ?: ""
+            val side =
+                when (maneuver) {
+                    Maneuver.LEFT, Maneuver.SLIGHT_LEFT, Maneuver.SHARP_LEFT -> "links"
+                    Maneuver.RIGHT, Maneuver.SLIGHT_RIGHT, Maneuver.SHARP_RIGHT -> "rechts"
+                    else -> null
+                }
+            return when {
+                road == null -> "neem de oprit" + (side?.let { " $it" } ?: "") + toward
+                side == null -> "rijd de $road$toward op"
+                else -> "sla ${side}af de $road$toward op"
             }
         }
 

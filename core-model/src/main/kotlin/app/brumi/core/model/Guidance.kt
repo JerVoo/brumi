@@ -68,7 +68,8 @@ sealed interface MatrixAspect {
 
     data object EndOfRestrictions : MatrixAspect
 
-    data class SpeedLimit(val kmh: Int, val flashing: Boolean = false) : MatrixAspect
+    /** [redRing]: a binding limit; without the ring it is only advice. */
+    data class SpeedLimit(val kmh: Int, val flashing: Boolean = false, val redRing: Boolean = true) : MatrixAspect
 }
 
 /** Driving through an average speed check: shown as a bar for as long as the section lasts. */

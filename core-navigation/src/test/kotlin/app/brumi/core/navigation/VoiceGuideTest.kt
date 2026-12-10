@@ -69,6 +69,24 @@ class VoiceGuideTest {
     }
 
     @Test
+    fun `onto the motorway by its on-ramp`() {
+        assertEquals(
+            "sla rechtsaf de A28 richting Assen / Groningen op",
+            VoiceGuide.action(
+                RouteManeuver(Maneuver.RIGHT, 0, "A28", "Assen / Groningen", entersMotorway = true),
+            ),
+        )
+        assertEquals(
+            "rijd de A7 op",
+            VoiceGuide.action(RouteManeuver(Maneuver.STRAIGHT, 0, "A7", entersMotorway = true)),
+        )
+        assertEquals(
+            "neem de oprit links richting Zwolle",
+            VoiceGuide.action(RouteManeuver(Maneuver.LEFT, 0, "", "Zwolle", entersMotorway = true)),
+        )
+    }
+
+    @Test
     fun `exits and roundabouts`() {
         assertEquals(
             "neem afrit 12 richting Utrecht",
