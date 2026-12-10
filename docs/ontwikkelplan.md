@@ -680,3 +680,9 @@ Nu leest de server ongeveer 17.000 meetpunten in plaats van 4.200, en zag hij om
 - Nieuwe toon (`AlertSound.MATRIX`: twee korte hoge tonen en één langere) als het volgende matrixbord (binnen 1,2 km) een andere snelheid toont dan de limiet die nu geldt (die van de weg, of van het laatste bord).
 - De toon klinkt ook als een bord tijdens het naderen een ander getal gaat tonen (NDW ververst elke minuut).
 - Borden die de geldende limiet herhalen, blijven stil. Elk bord klinkt één keer per getoond getal.
+
+### 2026-12-10 — Verkeer als gekleurde weg, met vertraging
+
+- Langzame stukken snelweg worden een doorlopende lijn over de weg, net als in andere verkeerskaarten: geel bij druk (onder 70 km/u), rood bij file (onder 35 km/u), in de kleuren van het thema. Dit vervangt de losse puntjes.
+- De server koppelt elk NDW-meetpunt aan het volgende meetpunt op dezelfde weg en rijbaan (`FlowLinks`). Het stuk daartussen volgt de echte weg: die vorm vraagt de server één keer op bij de routeplanner (`SegmentShapes`, één verzoek per seconde) en onthoudt hem. Tot die vorm er is, is het een rechte lijn.
+- Bij elke aaneengesloten file of drukte staat de vertraging ten opzichte van 100 km/u, bijvoorbeeld "+6 min".

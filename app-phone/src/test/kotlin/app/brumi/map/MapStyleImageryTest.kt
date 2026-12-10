@@ -70,4 +70,12 @@ class MapStyleImageryTest {
         val nl = style.jsonObject["sources"]!!.jsonObject["imagery-nl"]!!.jsonObject
         assertEquals("raster", nl["type"]!!.jsonPrimitive.content)
     }
+
+    @Test
+    fun `traffic is drawn as coloured road with delay labels, above the route`() {
+        val ids = layerIds(palette)
+        listOf("traffic-flow", "traffic-lines", "traffic-points", "traffic-delay").forEach { assertTrue(it, it in ids) }
+        assertTrue(ids.indexOf("route") < ids.indexOf("traffic-flow"))
+        assertTrue(ids.indexOf("traffic-flow") < ids.indexOf("traffic-delay"))
+    }
 }
