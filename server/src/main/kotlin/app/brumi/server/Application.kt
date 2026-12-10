@@ -236,7 +236,7 @@ fun Application.brumi(
             get("/area") {
                 val box = BBox.parse(call.request.queryParameters["bbox"]) ?: throw IllegalArgumentException("bbox ontbreekt")
                 require((box.maxLon - box.minLon) * (box.maxLat - box.minLat) <= MAX_AREA) { "Gebied te groot" }
-                call.respondText(traffic.area(box), ContentType.Application.Json)
+                call.respondText(traffic.area(box, call.request.queryParameters["flow"] == "1"), ContentType.Application.Json)
             }
         }
 
