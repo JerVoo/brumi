@@ -73,6 +73,19 @@ class RoutingAndSearchTest {
     }
 
     @Test
+    fun `a roundabout is one instruction with its exit and the road after it`() =
+        runTest {
+            server.enqueue(MockResponse.Builder().body(ROUNDABOUT).build())
+            val router = ValhallaRouter(server.url("/").toString(), http)
+            val route = router.route(GeoPoint(38.5, -120.2), Place("Thuis", "", GeoPoint(43.252, -126.453)))
+
+            assertEquals(listOf(Maneuver.ROUNDABOUT, Maneuver.ARRIVE), route.maneuvers.map { it.maneuver })
+            assertEquals(1, route.maneuvers[0].roundaboutExit)
+            assertEquals("Schutstraat", route.maneuvers[0].road)
+            assertEquals(320.0, route.maneuvers[0].lengthMeters, 0.1)
+        }
+
+    @Test
     fun `an exit taken from an ordinary road is a turn onto the motorway`() =
         runTest {
             server.enqueue(MockResponse.Builder().body(ONTO_MOTORWAY).build())
@@ -197,6 +210,18 @@ class RoutingAndSearchTest {
                "highway":true},
               {"type":20,"instruction":"Neem afrit 16.","begin_shape_index":1,"length":1.2,"time":100,"highway":true,
                "sign":{"exit_number_elements":[{"text":"16"}],"exit_toward_elements":[{"text":"Houten"}]}},
+              {"type":4,"instruction":"U bent aangekomen.","begin_shape_index":2,"length":0,"time":0}
+            ]}]}}
+            """.trimIndent()
+
+        /** A roundabout as Valhalla gives it: enter (with the exit count), then leave onto the road. */
+        val ROUNDABOUT =
+            """
+            {"trip":{"summary":{"length":1,"time":60},"legs":[{"shape":"_izlhA~rlgdF_{geC~ywl@_kwzCn`{nI","maneuvers":[
+              {"type":26,"instruction":"Ga de rotonde op en neem de 1e afslag naar Schutstraat.","roundabout_exit_count":1,
+               "begin_shape_index":0,"length":0.02,"time":5},
+              {"type":27,"instruction":"Verlaat de rotonde naar Schutstraat.","street_names":["Schutstraat"],
+               "begin_shape_index":1,"length":0.3,"time":30},
               {"type":4,"instruction":"U bent aangekomen.","begin_shape_index":2,"length":0,"time":0}
             ]}]}}
             """.trimIndent()

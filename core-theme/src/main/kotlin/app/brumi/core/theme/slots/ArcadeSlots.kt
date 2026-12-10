@@ -110,6 +110,7 @@ private fun PaperNote(p: NavigationHudParams, modifier: Modifier) {
     val line =
         when {
             i.exitNumber != null -> "→ neem afrit ${i.exitNumber}\n${i.road}"
+            i.roundaboutExit != null -> "→ rotonde, ${i.roundaboutExit}e afslag\n${i.road}"
             i.maneuver == Maneuver.STRAIGHT -> "→ volg de ${i.road}" + (i.towards?.let { "\nrichting $it" } ?: "")
             else -> "→ $word de\n${i.road} op"
         }

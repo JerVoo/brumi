@@ -70,6 +70,8 @@ data class RouteManeuver(
     val onMotorway: Boolean = false,
     /** Turning onto a motorway via its on-ramp: [road] is the motorway ("A28"), [towards] its signed destinations. */
     val entersMotorway: Boolean = false,
+    /** On a roundabout: which exit to take (1 = the first). */
+    val roundaboutExit: Int? = null,
 )
 
 data class Route(

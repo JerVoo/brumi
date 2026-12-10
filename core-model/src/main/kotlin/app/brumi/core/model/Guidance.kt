@@ -28,6 +28,8 @@ data class Instruction(
     val thenManeuver: Maneuver? = null,
     val thenRoad: String? = null,
     val exitNumber: String? = null,
+    /** On a roundabout: which exit to take (1 = the first). */
+    val roundaboutExit: Int? = null,
 )
 
 /** Direction a lane allows, as in OSM `turn:lanes`. */
