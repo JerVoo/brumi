@@ -434,7 +434,9 @@ private fun DefaultMapPlace(p: MapPlaceParams, modifier: Modifier) {
         }
     }
     val description = listOfNotNull(name, place.summary).joinToString(", ")
-    if (!p.expanded) {
+    // Chargers always show free points, power and price; zoomed in, also the operator. Fuel: the brand.
+    val line = place.shortSummary
+    if (line == null && !p.expanded) {
         Box(modifier.semantics { contentDescription = description }) { disc() }
         return
     }
@@ -442,20 +444,27 @@ private fun DefaultMapPlace(p: MapPlaceParams, modifier: Modifier) {
         modifier
             .semantics { contentDescription = description }
             .themedSurface(shape = t.shapes.controlShape, withEffect = false)
-            .padding(start = 3.dp, end = 10.dp, top = 3.dp, bottom = 3.dp),
+            .padding(start = 3.dp, end = 8.dp, top = 3.dp, bottom = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         disc()
         Column {
-            Text(
-                t.typography.transform(name),
-                style = t.typography.label.copy(fontSize = 12.sp),
-                color = t.colors.onPanel,
-                maxLines = 1,
-            )
-            place.summary?.let {
-                Text(it, style = t.typography.body.copy(fontSize = 11.sp), color = t.colors.onPanelMuted, maxLines = 1)
+            if (p.expanded || line == null) {
+                Text(
+                    t.typography.transform(name),
+                    style = t.typography.label.copy(fontSize = 12.sp),
+                    color = t.colors.onPanel,
+                    maxLines = 1,
+                )
+            }
+            line?.let {
+                Text(
+                    it,
+                    style = t.typography.label.copy(fontSize = 11.sp),
+                    color = if (p.expanded) t.colors.onPanelMuted else t.colors.onPanel,
+                    maxLines = 1,
+                )
             }
         }
     }

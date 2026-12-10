@@ -687,3 +687,8 @@ Nu leest de server ongeveer 17.000 meetpunten in plaats van 4.200, en zag hij om
 - Onderpagina's: Weergave (dag/nacht als vier knoppen, thema's), Route, Kaart, Waarschuwingen (marge, geluid, meldingen bevestigen) en in testbuilds Ontwikkelaar. Terug-knop en de terugtoets gaan naar de hoofdpagina.
 - Nieuwe pagina "Over Brumi": wat de app is, versie, privacy en de gebruikte bronnen (OpenStreetMap, OpenFreeMap, Valhalla, Photon, NDW, luchtfoto's, MapLibre).
 - Screenshottests: `menu`, `menu-weergave`, `menu-over`.
+### 2026-12-10 — Laadpunten: info direct op de kaart, details bij tikken
+
+- Laadpunten op de kaart tonen altijd vrije plekken, vermogen en prijs ("3/8 · 300 kW · € 0,59"). Bij ver inzoomen komt de beheerder erbij. Tankstations tonen hun merk bij ver inzoomen.
+- Tik op een laadpunt of tankstation voor de details: adres, beschikbaarheid, laadsnelheid, stekkers met vermogen per type, en het tarief. De knop is "Route" op het startscherm en "Tussenstop" tijdens het rijden.
+- De server geeft nu ook het adres mee (NDW voor laadpunten, OSM voor tankstations).
