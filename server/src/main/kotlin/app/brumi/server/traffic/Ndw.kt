@@ -35,7 +35,14 @@ data class MsiSign(
 data class MsiDisplay(val aspect: String, val speed: Int? = null, val flashing: Boolean = false, val redRing: Boolean = false)
 
 /** A measurement site (loop detectors) for speeds. */
-data class MeasurementSite(val id: String, val position: LatLon, val heading: Double?, val road: String?)
+data class MeasurementSite(
+    val id: String,
+    val position: LatLon,
+    val heading: Double?,
+    val road: String?,
+    /** On the main carriageway; false for slip roads, connectors and parallel roads, which are slower anyway. */
+    val main: Boolean = true,
+)
 
 /**
  * Streaming readers for the NDW open data feeds (opendata.ndw.nu). The feeds are large, so everything is read
@@ -289,6 +296,7 @@ object Ndw {
         var side: String? = null
         var lat: Double? = null
         var lon: Double? = null
+        var carriageway: String? = null
         var inName = false
         val text = StringBuilder()
         while (r.hasNext()) {
@@ -302,6 +310,7 @@ object Ndw {
                         side = null
                         lat = null
                         lon = null
+                        carriageway = null
                     }
                 }
                 XMLStreamConstants.CHARACTERS -> text.append(r.text)
@@ -311,13 +320,23 @@ object Ndw {
                         "value" -> if (inName && name == null && v.isNotEmpty()) name = v
                         "measurementSiteName" -> inName = false
                         "measurementSide" -> side = v
+                        "carriageway" -> if (carriageway == null) carriageway = v
                         "latitude" -> if (lat == null) lat = v.toDoubleOrNull()
                         "longitude" -> if (lon == null) lon = v.toDoubleOrNull()
                         "measurementSiteRecord" -> {
                             val la = lat
                             val lo = lon
-                            if (id != null && la != null && lo != null) {
-                                out[id] = MeasurementSite(id, LatLon(la, lo), SIDES[side], name?.let(::roadOf))
+                            // Only the main carriageway: slip roads and connectors are slow by design, not jammed.
+                            val main = carriageway == null || carriageway == "mainCarriageway"
+                            if (id != null && la != null && lo != null && main) {
+                                out[id] =
+                                    MeasurementSite(
+                                        id,
+                                        LatLon(la, lo),
+                                        SIDES[side],
+                                        name?.let(::roadOf),
+                                        main = carriageway == null || carriageway == "mainCarriageway",
+                                    )
                             }
                         }
                     }
@@ -328,6 +347,12 @@ object Ndw {
         r.close()
         return out
     }
+
+    /** Rijkswaterstaat roads below this number are motorways; above it, its own N roads. */
+    private const val RWS_MOTORWAYS = 100
+
+    /** Fewer vehicles than this in a minute (where the feed counts them) says nothing about the traffic. */
+    const val MIN_VEHICLES = 3
 
     private val RWS_CODE = Regex("""(\d{4})[a-z]{3}\d{4}[a-z]{2}\d*""")
     private val RWS_LEADING = Regex("""(\d{1,3})[ _]HR[LR].*""")
@@ -340,19 +365,38 @@ object Ndw {
      */
     fun roadOf(name: String): String? {
         val n = name.trim()
-        RWS_CODE.matchEntire(n)?.let { return "A${it.groupValues[1].toInt()}" }
+        // Rijkswaterstaat: three digits of road number and one of variant ("0281hrr…" is the A28; "3481…" the N348).
+        RWS_CODE.matchEntire(n)?.let {
+            val road = it.groupValues[1].take(3).toInt()
+            return if (road < RWS_MOTORWAYS) "A$road" else "N$road"
+        }
         RWS_LEADING.matchEntire(n)?.let { return "A${it.groupValues[1].toInt()}" }
-        val found = ROAD_IN_NAME.findAll(n).map { it.groupValues[1] + it.groupValues[2].toInt() }.toList()
-        return found.firstOrNull { it.startsWith("A") } ?: found.firstOrNull()
+        val found = ROAD_IN_NAME.findAll(n).toList()
+        fun road(m: MatchResult) = m.groupValues[1] + m.groupValues[2].toInt()
+        // A motorway only when the name is about it ("A2 - Lindenstraat", "A16R hm23.2", "…_A27_…"); in
+        // "Laan Corpus den Hoorn na afrit A7" it is a city street near it.
+        val start = n.indexOfFirst { it.isLetterOrDigit() }
+        fun aboutIt(m: MatchResult): Boolean {
+            val after = n.substring(m.range.last + 1)
+            return m.range.first == start || n.getOrNull(m.range.first - 1) == '_' ||
+                after.startsWith("R") || after.startsWith("L") || after.startsWith("_")
+        }
+        found.firstOrNull { road(it).startsWith("A") && aboutIt(it) }?.let { return road(it) }
+        return found.map(::road).firstOrNull { !it.startsWith("A") }
     }
 
-    /** Average speed (km/h) per site over the lanes that measured something this minute. */
+    /**
+     * Average speed (km/h) per site over the lanes that measured something this minute. Where the feed counts the
+     * vehicles, a site with fewer than [MIN_VEHICLES] is left out: one slow car at night is not a jam.
+     */
     fun speeds(input: InputStream): Map<String, Double> {
         val r = reader(input)
         val out = HashMap<String, Double>()
         var site: String? = null
         var sum = 0.0
         var n = 0
+        var vehicles = 0
+        var uncounted = false
         var inSpeed = false
         // Null: the feed does not say how many vehicles were measured (most Rijkswaterstaat sites).
         var inputs: Int? = null
@@ -366,6 +410,8 @@ object Ndw {
                             site = null
                             sum = 0.0
                             n = 0
+                            vehicles = 0
+                            uncounted = false
                         }
                         "measurementSiteReference" -> site = r.getAttributeValue(null, "id")
                         "averageVehicleSpeed" -> {
@@ -385,10 +431,13 @@ object Ndw {
                                 if (v != null && v >= 0 && counted) {
                                     sum += v
                                     n++
+                                    val count = inputs
+                                    if (count == null) uncounted = true else vehicles += count
                                 }
                             }
                         "averageVehicleSpeed" -> inSpeed = false
-                        "siteMeasurements" -> site?.let { if (n > 0) out[it] = sum / n }
+                        "siteMeasurements" ->
+                            site?.let { if (n > 0 && (uncounted || vehicles >= MIN_VEHICLES)) out[it] = sum / n }
                     }
                     text.setLength(0)
                 }
