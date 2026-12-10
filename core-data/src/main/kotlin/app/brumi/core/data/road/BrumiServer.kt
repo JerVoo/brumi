@@ -213,7 +213,9 @@ object BrumiServer {
         val flashing = o["flashing"]?.jsonPrimitive?.content == "true"
         return when (val a = o.string("aspect")) {
             "speedlimit" ->
-                o["speed"]?.jsonPrimitive?.intOrNull?.let { MatrixAspect.SpeedLimit(it, flashing) }
+                o["speed"]?.jsonPrimitive?.intOrNull?.let {
+                    MatrixAspect.SpeedLimit(it, flashing, redRing = o["redRing"]?.jsonPrimitive?.content == "true")
+                }
                     ?: MatrixAspect.Blank
             "lane_closed" -> MatrixAspect.LaneClosed
             "restriction_end" -> MatrixAspect.EndOfRestrictions

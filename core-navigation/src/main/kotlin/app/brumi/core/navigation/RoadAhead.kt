@@ -18,6 +18,11 @@ data class AheadState(
     /** Identifies [hazard], to announce each one only once. */
     val hazardId: String? = null,
     val matrixBoard: MatrixBoardInfo? = null,
+    /**
+     * The binding limit on the last matrix sign we drove under (the Dutch dynamic limit), or null when that sign
+     * shows none: then the road's own limit holds.
+     */
+    val signedLimitKmh: Int? = null,
     val sectionCheck: SectionCheck? = null,
     /** A driver report we just passed: ask whether it is still there. */
     val question: RoadReport? = null,
@@ -108,6 +113,11 @@ class RoadAhead(
                 .filter { it.alongMeters - alongMeters in -PORTAL_PASSED..PORTAL_REACH }
                 .minByOrNull { it.alongMeters }
         val board = portal?.let { MatrixBoardInfo(it.aspects, advice(it.aspects)) }
+        val signed =
+            traffic.portals
+                .filter { alongMeters - it.alongMeters in 0.0..SIGN_VALID }
+                .maxByOrNull { it.alongMeters }
+                ?.let { signedLimit(it.aspects) }
 
         val question =
             if (!askConfirmation) {
@@ -154,6 +164,7 @@ class RoadAhead(
             hazard = nearest?.third,
             hazardId = nearest?.second,
             matrixBoard = board,
+            signedLimitKmh = signed,
             sectionCheck = check,
             question = question,
             delayMinutes = (traffic.delayAhead(alongMeters) + 30) / 60,
@@ -171,6 +182,13 @@ class RoadAhead(
         const val MARK_REACH = 3_000.0
         const val MARK_BEHIND = 50.0
         const val MAX_GANTRIES = 2
+
+        /** How far a matrix sign's limit holds when no next sign follows. */
+        const val SIGN_VALID = 2_500.0
+
+        /** The limit a gantry sets: the lowest binding (red-ringed) speed over the lanes, or null without one. */
+        fun signedLimit(aspects: List<MatrixAspect>): Int? =
+            aspects.filterIsInstance<MatrixAspect.SpeedLimit>().filter { it.redRing }.minOfOrNull { it.kmh }
 
         fun label(r: RoadReport): String = r.subtype?.let { "${r.type.label} · $it" } ?: r.type.label
 

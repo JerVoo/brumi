@@ -9,6 +9,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
@@ -43,6 +44,9 @@ class ValhallaSpeedLimits(
                             add(JsonPrimitive("edge.speed_limit"))
                             add(JsonPrimitive("edge.length"))
                             add(JsonPrimitive("edge.way_id"))
+                            add(JsonPrimitive("edge.road_class"))
+                            add(JsonPrimitive("node.admin_index"))
+                            add(JsonPrimitive("admin.country_code"))
                         },
                     )
                     put("action", "include")
@@ -62,11 +66,21 @@ class ValhallaSpeedLimits(
         /** Above this a limit is Valhalla's "unlimited" marker (German Autobahn): no sign. */
         private const val MAX_REAL_LIMIT = 150
 
+        private const val NL_DAY_KMH = 100
+
+        /** 100 km/h every day from 6:00 to 19:00. */
+        private val NL_DAY = TimedLimit(NL_DAY_KMH, days = 0b1111111, from = 6 * 60, to = 19 * 60)
+
         internal fun parse(
             response: JsonObject,
             timed: Map<Long, List<TimedLimit>> = emptyMap(),
         ): SpeedProfile {
             val edges = response["edges"]?.jsonArray ?: throw ServiceException("Geen snelheidslimieten gevonden")
+            val countries =
+                response["admins"]
+                    ?.jsonArray
+                    ?.map { it.jsonObject["country_code"]?.jsonPrimitive?.contentOrNull }
+                    .orEmpty()
             val starts = DoubleArray(edges.size)
             val limits = ArrayList<Int?>(edges.size)
             val conditional = ArrayList<List<TimedLimit>>(edges.size)
@@ -74,13 +88,26 @@ class ValhallaSpeedLimits(
             edges.forEachIndexed { i, e ->
                 val edge = e.jsonObject
                 starts[i] = at
-                limits += edge["speed_limit"]?.jsonPrimitive?.intOrNull?.takeIf { it in 1..MAX_REAL_LIMIT }
-                conditional +=
+                val limit = edge["speed_limit"]?.jsonPrimitive?.intOrNull?.takeIf { it in 1..MAX_REAL_LIMIT }
+                limits += limit
+                val fromOsm =
                     edge["way_id"]
                         ?.jsonPrimitive
                         ?.longOrNull
                         ?.let { timed[it] }
                         .orEmpty()
+                val country =
+                    edge["end_node"]
+                        ?.jsonObject
+                        ?.get("admin_index")
+                        ?.jsonPrimitive
+                        ?.intOrNull
+                        ?.let { countries.getOrNull(it) }
+                val motorway = edge["road_class"]?.jsonPrimitive?.contentOrNull == "motorway"
+                // Dutch law since 2020: on every motorway at most 100 from 6:00 to 19:00, also where OSM only
+                // has the night limit. Comes first, so it wins over OSM's own daytime rules.
+                val dutchDay = country == "NL" && motorway && (limit ?: NL_DAY_KMH + 1) > NL_DAY_KMH
+                conditional += if (dutchDay) listOf(NL_DAY) + fromOsm else fromOsm
                 at += (edge["length"]?.jsonPrimitive?.doubleOrNull ?: 0.0) * 1_000
             }
             return SpeedProfile(starts, limits, if (conditional.any { it.isNotEmpty() }) conditional else emptyList())

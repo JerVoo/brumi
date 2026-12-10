@@ -17,7 +17,7 @@ class BrumiServerTest {
             {"events":[{"id":"R1","type":"werk","description":"Werk in uitvoering","alongMeters":1200.5,"lengthMeters":300,
               "lat":52.09,"lon":5.12},{"id":"R2","type":"onbekend","description":"x","alongMeters":1,"lengthMeters":0,"lat":0,"lon":0}],
              "matrixSigns":[{"alongMeters":800,"lat":52.1,"lon":5.1,"road":"A12","lanes":[
-               {"aspect":"speedlimit","speed":70,"flashing":true},{"aspect":"lane_closed_ahead_merge_left"},
+               {"aspect":"speedlimit","speed":70,"flashing":true,"redRing":true},{"aspect":"lane_closed_ahead_merge_left"},
                {"aspect":"lane_closed"},{"aspect":"restriction_end"},{"aspect":"lane_open"}]}],
              "jams":[{"startAlongMeters":2000,"endAlongMeters":4000,"speedKmh":20,"level":"file","delaySeconds":240}],
              "delaySeconds":240,"updatedAt":1}
