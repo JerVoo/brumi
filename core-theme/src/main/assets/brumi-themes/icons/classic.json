@@ -1274,6 +1274,24 @@
           "join": "round"
         }
       ]
+    },
+    "satellite": {
+      "parts": [
+        {
+          "d": "M7.5 4.5l4 4l-3 3l-4-4ZM15.5 12.5l4 4l-3 3l-4-4ZM10.5 10.5l3 3",
+          "mode": "stroke",
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        },
+        {
+          "d": "M14 4.5a5.5 5.5 0 0 1 5.5 5.5M14 7.5a2.5 2.5 0 0 1 2.5 2.5",
+          "mode": "stroke",
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        }
+      ]
     }
   }
 }

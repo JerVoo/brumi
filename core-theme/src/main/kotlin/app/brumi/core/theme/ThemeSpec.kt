@@ -51,3 +51,22 @@ data class ThemeSpec(
     /** The theme's word for [key], or [default]. */
     fun word(key: String, default: String): String = words[key] ?: default
 }
+
+/**
+ * The same theme on aerial photos: its roads, labels and route stay, drawn over the photos instead of its own land.
+ * The photos are dimmer at night.
+ */
+fun ThemeSpec.withImagery(): ThemeSpec =
+    copy(
+        day = day.copy(map = day.map.copy(imagery = true)),
+        night =
+            night.copy(
+                map =
+                    night.map.copy(
+                        imagery = true,
+                        imageryBrightness = minOf(night.map.imageryBrightness, NIGHT_PHOTOS),
+                    ),
+            ),
+    )
+
+private const val NIGHT_PHOTOS = 0.7f
