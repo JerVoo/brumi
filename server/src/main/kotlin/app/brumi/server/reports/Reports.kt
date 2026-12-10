@@ -69,7 +69,7 @@ data class SpeedCamera(
     val position: LatLon,
     val heading: Double?,
     val limitKmh: Int?,
-    /** "vast" or "traject". */
+    /** "vast", "roodlicht", "roodlicht-snelheid" or "traject". */
     val kind: String,
     val source: String,
     /** End of an average speed check section. */

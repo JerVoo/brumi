@@ -162,7 +162,13 @@ class ReportService(
         ReportDto(
             id = "cam-${c.id}",
             type = if (c.kind == "traject") ReportKind.AVERAGE_SPEED_CHECK.key else ReportKind.SPEED_CAMERA.key,
-            subtype = if (c.kind == "traject") "Traject" else "Vast",
+            subtype =
+                when (c.kind) {
+                    "traject" -> "Traject"
+                    OsmCameras.KIND_RED_LIGHT -> "Rood licht"
+                    OsmCameras.KIND_RED_LIGHT_AND_SPEED -> "Rood licht en snelheid"
+                    else -> "Vast"
+                },
             lat = c.position.lat,
             lon = c.position.lon,
             heading = c.heading,
