@@ -1292,6 +1292,241 @@
           "join": "round"
         }
       ]
+    },
+    "heart": {
+      "parts": [
+        {
+          "d": "M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10Z",
+          "mode": "stroke",
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        }
+      ]
+    },
+    "shop": {
+      "parts": [
+        {
+          "d": "M5 8h14l-1 12H6Z",
+          "mode": "stroke",
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        },
+        {
+          "d": "M9 8V6a3 3 0 0 1 6 0v2",
+          "mode": "stroke",
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        }
+      ]
+    },
+    "food": {
+      "parts": [
+        {
+          "d": "M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10",
+          "mode": "stroke",
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        },
+        {
+          "d": "M17 21V3c-2 1-3 4-3 8h3",
+          "mode": "stroke",
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        }
+      ]
+    },
+    "cafe": {
+      "parts": [
+        {
+          "d": "M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5Z",
+          "mode": "stroke",
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        },
+        {
+          "d": "M16 10h1.5a2.5 2.5 0 0 1 0 5H16M8 3v3M12 3v3",
+          "mode": "stroke",
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        }
+      ]
+    },
+    "people": {
+      "parts": [
+        {
+          "d": "M9 11a3 3 0 1 0 0-6a3 3 0 0 0 0 6ZM3 20a6 6 0 0 1 12 0",
+          "mode": "stroke",
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        },
+        {
+          "d": "M16 5.2a3 3 0 0 1 0 5.6M18 14.5a6 6 0 0 1 3 5.5",
+          "mode": "stroke",
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        }
+      ]
+    },
+    "medical": {
+      "parts": [
+        {
+          "d": "M9 4h6v5h5v6h-5v5H9v-5H4V9h5Z",
+          "mode": "stroke",
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        }
+      ]
+    },
+    "sport": {
+      "parts": [
+        {
+          "d": "M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11",
+          "mode": "stroke",
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        }
+      ]
+    },
+    "tree": {
+      "parts": [
+        {
+          "d": "M12 3l6 8h-3l4 5H5l4-5H6Z",
+          "mode": "stroke",
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        },
+        {
+          "d": "M12 16v5",
+          "mode": "stroke",
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        }
+      ]
+    },
+    "beach": {
+      "parts": [
+        {
+          "d": "M3 20h18",
+          "mode": "stroke",
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        },
+        {
+          "d": "M12 20L8.5 8",
+          "mode": "stroke",
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        },
+        {
+          "d": "M3 9a9 6 0 0 1 16-2Z",
+          "mode": "stroke",
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        }
+      ]
+    },
+    "train": {
+      "parts": [
+        {
+          "d": "M7 3h10a2 2 0 0 1 2 2v9a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V5a2 2 0 0 1 2-2ZM5 10h14",
+          "mode": "stroke",
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        },
+        {
+          "d": "M8 21l2-4M16 21l-2-4",
+          "mode": "stroke",
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        },
+        {
+          "d": "M8.5 13.5a1 1 0 1 0 0.01 0ZM15.5 13.5a1 1 0 1 0 0.01 0Z",
+          "mode": "fill"
+        }
+      ]
+    },
+    "plane": {
+      "parts": [
+        {
+          "d": "M10.5 4.5a1.5 1.5 0 0 1 3 0V9l7 4v2l-7-2v4l2 1.5V20L12 19l-3.5 1v-1.5l2-1.5v-4l-7 2v-2l7-4Z",
+          "mode": "stroke",
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        }
+      ]
+    },
+    "hotel": {
+      "parts": [
+        {
+          "d": "M3 6v14M3 16h18v4M21 16v-3a3 3 0 0 0-3-3h-7v6",
+          "mode": "stroke",
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        },
+        {
+          "d": "M7 13a1.5 1.5 0 1 0 0-3a1.5 1.5 0 0 0 0 3Z",
+          "mode": "stroke",
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        }
+      ]
+    },
+    "music": {
+      "parts": [
+        {
+          "d": "M9 18V5l11-2v13",
+          "mode": "stroke",
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        },
+        {
+          "d": "M6 21a3 3 0 1 0 0-6a3 3 0 0 0 0 6ZM17 19a3 3 0 1 0 0-6a3 3 0 0 0 0 6Z",
+          "mode": "stroke",
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        }
+      ]
+    },
+    "paw": {
+      "parts": [
+        {
+          "d": "M12 13c-3 0-5.5 3-5.5 5.2c0 1.5 1.2 2 2.5 1.6c1.2-.4 2-.6 3-.6s1.8.2 3 .6c1.3.4 2.5-.1 2.5-1.6C17.5 16 15 13 12 13Z",
+          "mode": "stroke",
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        },
+        {
+          "d": "M5 10.5a1.8 2.2 0 1 0 0.01 0ZM19 10.5a1.8 2.2 0 1 0 0.01 0ZM9 5a1.8 2.3 0 1 0 0.01 0ZM15 5a1.8 2.3 0 1 0 0.01 0Z",
+          "mode": "stroke",
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        }
+      ]
     }
   }
 }
