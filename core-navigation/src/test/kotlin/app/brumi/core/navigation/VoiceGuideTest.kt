@@ -144,7 +144,11 @@ class VoiceGuideTest {
         )
         assertEquals(
             "neem op de rotonde de tweede afslag",
-            VoiceGuide.action(RouteManeuver(Maneuver.ROUNDABOUT, 0, "", exitNumber = "2")),
+            VoiceGuide.action(RouteManeuver(Maneuver.ROUNDABOUT, 0, "", roundaboutExit = 2)),
+        )
+        assertEquals(
+            "neem op de rotonde de eerste afslag naar Schutstraat",
+            VoiceGuide.action(RouteManeuver(Maneuver.ROUNDABOUT, 0, "Schutstraat", roundaboutExit = 1)),
         )
     }
 

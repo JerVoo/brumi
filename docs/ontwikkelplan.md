@@ -608,3 +608,7 @@ Ook: zoeken werkte niet in v0.1.4 omdat de CI-secret `BRUMI_SERVER_URL` ontbrak 
 - Het invoegen direct na een oprit krijgt geen eigen instructie meer.
 - Rijstroken ontbraken op bijna elke route: de rijstrookaanvraag stuurde 12 punten, en de routeserver accepteert er maximaal 10 (fout 400). Nu zijn het er 10. Bij Assen staan de twee aanbevolen rijstroken vanaf ongeveer 1,1 km in beeld.
 - Aankondigingen op de snelweg: na een lang stuk zonder instructies op 5 km, daarna op 2 km, 1 km en 300 m, met ronde afstanden. Een instructie die snel na de vorige volgt, krijgt eerst de werkelijke afstand. In de stad blijft het 1 km, 200 m en "nu".
+
+**2026-12-10** — Rotondes en de 100-regel:
+- Rotonde: Valhalla geeft "rotonde op" en "rotonde af" als twee stappen, en het afslagnummer las de app niet. Daardoor klonk "Ga nu de rotonde op, en daarna ga de rotonde op". Nu is het één instructie: "neem op de rotonde de eerste afslag naar Schutstraat". De kaart toont "Rotonde · 1e afslag · Schutstraat", en Android Auto krijgt het afslagnummer mee.
+- Nederlandse snelwegen: van 6:00 tot 19:00 maximaal 100, ook waar OpenStreetMap alleen 130 heeft. De app vraagt per wegdeel het land en het wegtype op. Waar de limiet lager is, blijft die gelden.

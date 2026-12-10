@@ -141,6 +141,16 @@ class ValhallaRouter(
                                 lengthMeters = last.lengthMeters + m.lengthMeters,
                                 durationSeconds = last.durationSeconds + m.durationSeconds,
                             )
+                    } else if (type == EXIT_ROUNDABOUT && last?.maneuver == Maneuver.ROUNDABOUT) {
+                        // "Verlaat de rotonde" is the second half of "neem de 2e afslag": one instruction, with
+                        // the road it leads to.
+                        legManeuvers[legManeuvers.lastIndex] =
+                            last.copy(
+                                road = last.road.ifBlank { m.road },
+                                towards = last.towards ?: m.towards,
+                                lengthMeters = last.lengthMeters + m.lengthMeters,
+                                durationSeconds = last.durationSeconds + m.durationSeconds,
+                            )
                     } else {
                         legManeuvers += m
                     }
@@ -243,11 +253,14 @@ class ValhallaRouter(
                 lengthMeters = (m["length"]?.jsonPrimitive?.doubleOrNull ?: 0.0) * 1000,
                 durationSeconds = m["time"]?.jsonPrimitive?.doubleOrNull ?: 0.0,
                 onMotorway = onMotorway,
+                roundaboutExit = m["roundabout_exit_count"]?.jsonPrimitive?.intOrNull?.takeIf { type == 26 && it > 0 },
             )
         }
 
         /** Valhalla's ramp types: onto a slip road from an ordinary road (straight, right, left). */
         private val RAMP_TYPES = 17..19
+
+        private const val EXIT_ROUNDABOUT = 27
 
         /** Merge, merge right, merge left. */
         private val MERGE_TYPES = setOf(25, 37, 38)

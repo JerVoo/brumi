@@ -177,8 +177,8 @@ class VoiceGuide(
                 Maneuver.EXIT_LEFT, Maneuver.EXIT_RIGHT ->
                     "neem afrit" + (m.exitNumber?.let { " $it" } ?: "") + (towards?.let { " richting $it" } ?: "")
                 Maneuver.ROUNDABOUT ->
-                    m.exitNumber?.toIntOrNull()?.let { "neem op de rotonde de ${ordinal(it)} afslag" }
-                        ?: "ga de rotonde op"
+                    m.roundaboutExit?.let { "neem op de rotonde de ${ordinal(it)} afslag$onto" }
+                        ?: "ga de rotonde op$onto"
                 Maneuver.ARRIVE -> "bereik je je bestemming"
                 Maneuver.WAYPOINT -> "bereik je je tussenstop"
             }
