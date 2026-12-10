@@ -35,6 +35,8 @@ object AlertTones {
             AlertSound.JAM to listOf(n(G5, 160), rest(20), n(E5, 240)),
             AlertSound.CLOSED to listOf(n(C5, 140), n(G4, 140), n(E4, 260)),
             AlertSound.NOTICE to listOf(n(A5, 140)),
+            // Two quick high notes and one held: the matrix sign over the road.
+            AlertSound.MATRIX to listOf(n(D6, 70), rest(25), n(D6, 70), rest(25), n(G6, 160)),
         )
 
     /** 16-bit mono samples of [sound]. */
