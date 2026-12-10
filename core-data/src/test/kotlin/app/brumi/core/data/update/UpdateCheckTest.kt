@@ -32,32 +32,53 @@ class UpdateCheckTest {
     }
 
     @Test
-    fun `offers the apk of a newer release`() =
+    fun `offers the apk of the newest release with the notes since the installed one`() =
         runTest {
             server.enqueue(
                 MockResponse().setBody(
-                    """{"tag_name":"v0.1.5","html_url":"https://github.com/JerVoo/brumi/releases/tag/v0.1.5",
+                    """[
+                      {"tag_name":"v0.1.6","html_url":"https://r/v0.1.6","assets":[],
+                       "body":"## What's Changed\n* GPS verspringt niet meer by @JerVoo in https://github.com/JerVoo/brumi/pull/21\n"},
+                      {"tag_name":"v0.1.7","html_url":"https://r/v0.1.7","draft":false,
+                       "body":"## What's Changed\n* Eigen positie vloeiend by @JerVoo in https://github.com/JerVoo/brumi/pull/22\n\n**Full Changelog**: https://x",
                        "assets":[{"name":"notes.txt","browser_download_url":"https://x/notes.txt"},
-                                 {"name":"Brumi-0.1.5.apk","browser_download_url":"https://x/Brumi-0.1.5.apk"}]}""",
+                                 {"name":"Brumi-0.1.7.apk","browser_download_url":"https://x/Brumi-0.1.7.apk"}]},
+                      {"tag_name":"v0.2.0-rc1","prerelease":true,"html_url":"https://r/rc","assets":[]},
+                      {"tag_name":"v0.1.5","html_url":"https://r/v0.1.5","assets":[],"body":"* Oud"}
+                    ]""",
                 ),
             )
-            assertEquals(AvailableUpdate("0.1.5", "https://x/Brumi-0.1.5.apk"), check.newerThan("0.1.4"))
-            assertEquals("/repos/JerVoo/brumi/releases/latest", server.takeRequest().path)
+            assertEquals(
+                AvailableUpdate(
+                    "0.1.7",
+                    "https://x/Brumi-0.1.7.apk",
+                    "https://r/v0.1.7",
+                    listOf(
+                        ReleaseNotes("0.1.7", listOf("Eigen positie vloeiend")),
+                        ReleaseNotes("0.1.6", listOf("GPS verspringt niet meer")),
+                    ),
+                ),
+                check.newerThan("0.1.5"),
+            )
+            assertEquals("/repos/JerVoo/brumi/releases?per_page=20", server.takeRequest().path)
         }
 
     @Test
-    fun `falls back to the release page without an apk`() =
+    fun `without an apk only the release page`() =
         runTest {
             server.enqueue(
-                MockResponse().setBody("""{"tag_name":"v0.2.0","html_url":"https://r/v0.2.0","assets":[]}"""),
+                MockResponse().setBody("""[{"tag_name":"v0.2.0","html_url":"https://r/v0.2.0","assets":[]}]"""),
             )
-            assertEquals(AvailableUpdate("0.2.0", "https://r/v0.2.0"), check.newerThan("0.1.4"))
+            assertEquals(
+                AvailableUpdate("0.2.0", null, "https://r/v0.2.0", listOf(ReleaseNotes("0.2.0", emptyList()))),
+                check.newerThan("0.1.4"),
+            )
         }
 
     @Test
     fun `nothing when up to date or unreachable`() =
         runTest {
-            server.enqueue(MockResponse().setBody("""{"tag_name":"v0.1.4","html_url":"https://r","assets":[]}"""))
+            server.enqueue(MockResponse().setBody("""[{"tag_name":"v0.1.4","html_url":"https://r","assets":[]}]"""))
             assertNull(check.newerThan("0.1.4"))
             server.enqueue(MockResponse().setResponseCode(403).setBody("""{"message":"rate limited"}"""))
             assertNull(check.newerThan("0.1.4"))
