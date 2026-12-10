@@ -156,15 +156,44 @@ class ValhallaRouter(
                 val shape = Polyline.decode(leg["shape"]?.jsonPrimitive?.contentOrNull.orEmpty(), precision = 6)
                 points += if (points.isEmpty()) shape else shape.drop(1)
                 var previousOnMotorway = false
+                var previousStreets = emptySet<String>()
                 val legManeuvers = mutableListOf<RouteManeuver>()
                 leg["maneuvers"]?.jsonArray?.forEach {
                     val raw = it.jsonObject
                     val m = maneuver(raw, offset, previousOnMotorway)
+                    val wasOnMotorway = previousOnMotorway
                     previousOnMotorway = m.onMotorway
                     val type = raw["type"]?.jsonPrimitive?.intOrNull
                     val last = legManeuvers.lastOrNull()
+                    val streets = streetsOf(raw)
+                    val before = previousStreets
+                    previousStreets = streets
+                    // At a junction or exit where the route simply stays on the same motorway ("Houd links aan om
+                    // op A12 te blijven"), the driver need not do anything: no instruction. A numbered exit or the
+                    // parallel road is a real choice and keeps it.
+                    val sign = raw["sign"]?.jsonObject
+                    val signText =
+                        sign
+                            ?.values
+                            ?.joinToString(" ")
+                            .orEmpty()
+                            .lowercase()
+                    val staysOnRoad =
+                        type in STAY_TYPES &&
+                            wasOnMotorway &&
+                            m.onMotorway &&
+                            last != null &&
+                            streets.any { it in before } &&
+                            sign?.get("exit_number_elements") == null &&
+                            "parallel" !in signText
                     // Merging onto the motorway right after its on-ramp is part of that turn: no own prompt.
-                    if (type in MERGE_TYPES && last?.entersMotorway == true) {
+                    if (staysOnRoad && last != null) {
+                        legManeuvers[legManeuvers.lastIndex] =
+                            last.copy(
+                                lengthMeters = last.lengthMeters + m.lengthMeters,
+                                durationSeconds = last.durationSeconds + m.durationSeconds,
+                            )
+                    } else if (type in MERGE_TYPES && last?.entersMotorway == true) {
                         legManeuvers[legManeuvers.lastIndex] =
                             last.copy(
                                 lengthMeters = last.lengthMeters + m.lengthMeters,
@@ -293,6 +322,14 @@ class ValhallaRouter(
 
         /** Merge, merge right, merge left. */
         private val MERGE_TYPES = setOf(25, 37, 38)
+
+        /** Stay straight, right and left; slight right and left at a fork. */
+        private val STAY_TYPES = setOf(9, 16, 22, 23, 24)
+
+        private fun streetsOf(m: JsonObject): Set<String> =
+            listOfNotNull(m["street_names"], m["begin_street_names"])
+                .flatMap { names -> names.jsonArray.mapNotNull { it.jsonPrimitive.contentOrNull } }
+                .toSet()
 
         /** Valhalla maneuver types, see the Valhalla API reference ("Maneuver types"). */
         internal fun maneuverFor(type: Int): Maneuver =
