@@ -691,3 +691,10 @@ Nu leest de server ongeveer 17.000 meetpunten in plaats van 4.200, en zag hij om
 - Langzame stukken snelweg worden een doorlopende lijn over de weg, net als in andere verkeerskaarten: geel bij druk (onder 70 km/u), rood bij file (onder 35 km/u), in de kleuren van het thema. Dit vervangt de losse puntjes.
 - De server koppelt elk NDW-meetpunt aan het volgende meetpunt op dezelfde weg en rijbaan (`FlowLinks`). Het stuk daartussen volgt de echte weg: die vorm vraagt de server één keer op bij de routeplanner (`SegmentShapes`, één verzoek per seconde) en onthoudt hem. Tot die vorm er is, is het een rechte lijn.
 - Bij elke aaneengesloten file of drukte staat de vertraging ten opzichte van 100 km/u, bijvoorbeeld "+6 min".
+### 2026-12-10 — Rijstroken bij kruisingen, aankomst op parkeerterrein
+
+- Rijstrookpijlen staan nu ook in beeld als je rechtdoor over een kruising met voorsorteervakken rijdt. Ze verschijnen vanaf 250 m ervoor, niet op de snelweg. Tot nu toe kwamen ze alleen vlak voor een afslag.
+- Pijlen van een kruising die je al gepasseerd bent verdwijnen. Pijlen die niet bij de afslag passen, zoals rechts aanbevolen terwijl je linksaf moet, worden niet getoond.
+- Getest met echte routes door Zwolle en Utrecht.
+- Eindigt de route op een parkeerterrein (OSM `parking_aisle`, hoogstens 400 m), dan geldt het oprijden van het terrein als aankomst. Dit komt mee met de bestaande `trace_attributes`-aanvraag (`edge.use`).
+- "Je hebt je bestemming bereikt" wordt niet meer afgekapt bij het sluiten van de rit.

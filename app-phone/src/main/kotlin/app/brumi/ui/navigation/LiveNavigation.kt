@@ -651,7 +651,8 @@ class NavigationRun(
 
     /** The trip ends (stopped or arrived and closed): stop sound and the notification. */
     fun close() {
-        speaker.stop()
+        // After arriving "Je hebt je bestemming bereikt" may still be speaking: let it finish.
+        if (!_state.value.arrived) speaker.stop()
         foreground.stop()
         // Stopped before arriving: offer to resume from the start screen.
         if (!_state.value.arrived) trip.markUnfinished(trip.destination)
