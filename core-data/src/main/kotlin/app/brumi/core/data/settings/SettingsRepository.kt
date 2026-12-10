@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import app.brumi.core.data.routing.RoutePreference
 import app.brumi.core.model.Connector
 import app.brumi.core.model.DayNightMode
 import app.brumi.core.model.Drive
@@ -64,6 +65,10 @@ data class AppSettings(
     val vehicles: List<Vehicle> = emptyList(),
     /** The vehicle driven now; null for none, and then the map shows every place. */
     val activeVehicleId: String? = null,
+    /** The standard kind of route: the one chosen first and the one used when rerouting. */
+    val routePreference: RoutePreference = RoutePreference.FASTEST,
+    /** Thuis, Werk and the driver's own places, in the driver's order. */
+    val myPlaces: List<MyPlace> = myPlaces(home, work, emptyList(), emptyList(), emptyMap()),
 ) {
     val activeVehicle: Vehicle? get() = vehicles.firstOrNull { it.id == activeVehicleId }
 }
@@ -101,6 +106,17 @@ class SettingsRepository
                     testRangeKm = p[TEST_RANGE] ?: 0,
                     vehicles = p[VEHICLES]?.let(::decodeVehicles).orEmpty(),
                     activeVehicleId = p[ACTIVE_VEHICLE],
+                    routePreference =
+                        p[ROUTE_PREFERENCE]?.let { v -> RoutePreference.entries.firstOrNull { it.name == v } }
+                            ?: RoutePreference.FASTEST,
+                    myPlaces =
+                        myPlaces(
+                            p[HOME]?.let(::decodePlace),
+                            p[WORK]?.let(::decodePlace),
+                            p[MY_PLACES]?.let(::decodeMyPlaces).orEmpty(),
+                            p[PLACE_ORDER]?.split(',').orEmpty(),
+                            p[PLACE_USES]?.let(::decodeUses).orEmpty(),
+                        ),
                 )
             }
 
@@ -168,6 +184,87 @@ class SettingsRepository
             store.edit { if (place == null) it.remove(key) else it[key] = encodePlace(place) }
         }
 
+        /** Adds or changes one of my places (Thuis and Werk: only the address). Full: a new one is not added. */
+        suspend fun saveMyPlace(place: MyPlace) {
+            when (place.id) {
+                MyPlace.HOME_ID -> return setSavedPlace(SavedPlace.HOME, place.place)
+                MyPlace.WORK_ID -> return setSavedPlace(SavedPlace.WORK, place.place)
+            }
+            store.edit { p ->
+                val own = p[MY_PLACES]?.let(::decodeMyPlaces).orEmpty()
+                val known = own.any { it.id == place.id }
+                if (!known && own.size + 2 >= MAX_MY_PLACES) return@edit
+                val list = if (known) own.map { if (it.id == place.id) place else it } else own + place
+                p[MY_PLACES] = encodeMyPlaces(list)
+            }
+        }
+
+        /** Sets the address of one of my places. */
+        suspend fun setMyPlaceAddress(id: String, place: Place) {
+            when (id) {
+                MyPlace.HOME_ID -> setSavedPlace(SavedPlace.HOME, place)
+                MyPlace.WORK_ID -> setSavedPlace(SavedPlace.WORK, place)
+                else ->
+                    store.edit { p ->
+                        val own = p[MY_PLACES]?.let(::decodeMyPlaces).orEmpty()
+                        p[MY_PLACES] = encodeMyPlaces(own.map { if (it.id == id) it.copy(place = place) else it })
+                    }
+            }
+        }
+
+        /** Removes an own place; Thuis and Werk only lose their address. */
+        suspend fun removeMyPlace(id: String) {
+            when (id) {
+                MyPlace.HOME_ID -> setSavedPlace(SavedPlace.HOME, null)
+                MyPlace.WORK_ID -> setSavedPlace(SavedPlace.WORK, null)
+                else ->
+                    store.edit { p ->
+                        val own = p[MY_PLACES]?.let(::decodeMyPlaces).orEmpty()
+                        p[MY_PLACES] = encodeMyPlaces(own.filter { it.id != id })
+                    }
+            }
+        }
+
+        /** Moves one of my places one up ([by] -1) or down (+1) in the list. */
+        suspend fun moveMyPlace(id: String, by: Int) {
+            store.edit { p ->
+                val ids =
+                    myPlaces(
+                        p[HOME]?.let(::decodePlace),
+                        p[WORK]?.let(::decodePlace),
+                        p[MY_PLACES]?.let(::decodeMyPlaces).orEmpty(),
+                        p[PLACE_ORDER]?.split(',').orEmpty(),
+                        emptyMap(),
+                    ).map { it.id }.toMutableList()
+                val from = ids.indexOf(id)
+                val to = from + by
+                if (from < 0 || to !in ids.indices) return@edit
+                ids.add(to, ids.removeAt(from))
+                p[PLACE_ORDER] = ids.joinToString(",")
+            }
+        }
+
+        /** A trip went to [point]: when that is one of my places, it counts once more for the suggestions. */
+        suspend fun countTripTo(point: GeoPoint) {
+            store.edit { p ->
+                val places =
+                    myPlaces(
+                        p[HOME]?.let(::decodePlace),
+                        p[WORK]?.let(::decodePlace),
+                        p[MY_PLACES]?.let(::decodeMyPlaces).orEmpty(),
+                        emptyList(),
+                        emptyMap(),
+                    )
+                val hit = placeAt(places, point) ?: return@edit
+                val uses = p[PLACE_USES]?.let(::decodeUses).orEmpty()
+                p[PLACE_USES] = encodeUses(uses + (hit.id to (uses[hit.id] ?: 0) + 1))
+            }
+        }
+
+        suspend fun setRoutePreference(preference: RoutePreference) {
+            store.edit { it[ROUTE_PREFERENCE] = preference.name }
+        }
+
         suspend fun setSpeedMargin(kmh: Int) {
             store.edit { it[SPEED_MARGIN] = kmh.coerceIn(0, 10) }
         }
@@ -212,6 +309,10 @@ class SettingsRepository
             val ACTIVE_VEHICLE = stringPreferencesKey("active_vehicle")
             val DEVICE_ID = stringPreferencesKey("device_id")
             val HOME = stringPreferencesKey("home")
+            val MY_PLACES = stringPreferencesKey("my_places")
+            val ROUTE_PREFERENCE = stringPreferencesKey("route_preference")
+            val PLACE_ORDER = stringPreferencesKey("my_places_order")
+            val PLACE_USES = stringPreferencesKey("my_places_uses")
             val WORK = stringPreferencesKey("work")
             val SPEED_MARGIN = intPreferencesKey("speed_margin_kmh")
             val SPEED_SOUND = booleanPreferencesKey("speed_warning_sound")
@@ -236,7 +337,7 @@ class SettingsRepository
 val AppSettings.routeOptions: app.brumi.core.data.routing.RouteOptions
     get() =
         app.brumi.core.data.routing
-            .RouteOptions(avoidMotorways, avoidTolls, avoidFerries)
+            .RouteOptions(avoidMotorways, avoidTolls, avoidFerries, routePreference)
 
 internal fun encodeVehicles(list: List<Vehicle>): String =
     buildJsonArray {

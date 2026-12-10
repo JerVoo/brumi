@@ -20,13 +20,19 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 
+/** What a route is best at; the driver's standard is set in the menu, the others are offered beside it. */
+enum class RoutePreference(val label: String, val description: String) {
+    FASTEST("Snelste", "Zo snel mogelijk"),
+    SHORTEST("Kortste", "Zo min mogelijk kilometers"),
+    ECO("Eco", "Brandstofbesparend: rustiger wegen, minder hard"),
+}
+
 /** What the driver wants to avoid; set in the menu. */
 data class RouteOptions(
     val avoidMotorways: Boolean = false,
     val avoidTolls: Boolean = false,
     val avoidFerries: Boolean = false,
-    /** Shortest distance instead of shortest time. */
-    val shortest: Boolean = false,
+    val preference: RoutePreference = RoutePreference.FASTEST,
     /** Stops on the way, in order. */
     val via: List<Place> = emptyList(),
 )
@@ -104,7 +110,15 @@ class ValhallaRouter(
                 put("use_highways", if (options.avoidMotorways) 0.0 else 1.0)
                 put("use_tolls", if (options.avoidTolls) 0.0 else 0.5)
                 put("use_ferry", if (options.avoidFerries) 0.0 else 0.5)
-                if (options.shortest) put("shortest", true)
+                when (options.preference) {
+                    RoutePreference.FASTEST -> Unit
+                    RoutePreference.SHORTEST -> put("shortest", true)
+                    // Economical: no more than 100 km/h, and distance weighs in as well as time.
+                    RoutePreference.ECO -> {
+                        put("top_speed", ECO_TOP_SPEED)
+                        put("use_distance", ECO_USE_DISTANCE)
+                    }
+                }
             }
         }
         put("units", "kilometers")
@@ -338,3 +352,6 @@ object Polyline {
         out.append((v.toInt() + 63).toChar())
     }
 }
+
+private const val ECO_TOP_SPEED = 100
+private const val ECO_USE_DISTANCE = 0.4

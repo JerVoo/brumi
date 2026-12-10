@@ -203,6 +203,8 @@ fun HomeRoute(
                 onMapRotated = { rotated = it },
                 onNorthUp = { northUp++ },
                 onQuickPick = { pick ->
+                    // My places are the first suggestions in the search, most used first.
+                    if (pick == MY_PLACES) onSearch()
                     SavedPlace.entries.firstOrNull { it.label == pick }?.let { which ->
                         val saved = if (which == SavedPlace.HOME) settings.home else settings.work
                         if (saved != null) onPlace(saved) else onSavedPlace(which)
@@ -229,10 +231,13 @@ fun HomeRoute(
     )
 }
 
+private const val MY_PLACES = "Mijn plaatsen"
+
 private val QUICK_PICKS =
     listOf(
         "Thuis" to "home",
         "Werk" to "work",
+        MY_PLACES to "star",
         "Tanken" to "fuel",
         "Laden" to "charge",
         "Parkeren" to "parking",
