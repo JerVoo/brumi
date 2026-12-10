@@ -57,7 +57,14 @@ fun HistoryScreen(history: List<RecentDestination>, actions: HistoryActions) {
                 SectionTitle("Geschiedenis", Modifier.weight(1f))
                 if (history.isNotEmpty()) {
                     t.slots.actionButton(
-                        ActionButtonParams("Wissen", "trash", actions.onClear, ButtonEmphasis.Danger),
+                        // Only the icon, so the title keeps its room.
+                        ActionButtonParams(
+                            null,
+                            "trash",
+                            actions.onClear,
+                            ButtonEmphasis.Danger,
+                            contentDescription = "Geschiedenis wissen",
+                        ),
                         Modifier,
                     )
                 }
