@@ -1,0 +1,100 @@
+package app.brumi.core.navigation
+
+import app.brumi.core.model.Hazard
+import app.brumi.core.model.ReportType
+import app.brumi.core.model.SectionCheck
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class HazardAlertsTest {
+    private fun camera(subtype: String? = "Vast", limit: Int? = 80) =
+        Hazard(ReportType.SPEED_CAMERA, "Flitser", 900, subtype = subtype, limitKmh = limit)
+
+    private fun alertFor(
+        hazard: Hazard,
+        speed: Int = 78,
+        roadLimit: Int? = 80,
+        speakAll: Boolean = true,
+    ) = HazardAlerts.alert(hazard, speed, roadLimit, marginKmh = 2, speakAll = speakAll)
+
+    @Test
+    fun `speed camera with its limit`() {
+        val a = alertFor(camera())
+        assertEquals(AlertSound.CAMERA, a.sound)
+        assertEquals("Flitser, maximum snelheid 80 kilometer per uur", a.speech)
+    }
+
+    @Test
+    fun `red light and speed camera`() {
+        assertEquals(
+            "Flitser, rood licht en snelheid. Maximum snelheid 80 kilometer per uur",
+            alertFor(camera("Rood licht en snelheid")).speech,
+        )
+        assertEquals("Flitser, rood licht", alertFor(camera("Rood licht", null), roadLimit = 50).speech)
+    }
+
+    @Test
+    fun `too fast is said with the warning`() {
+        assertEquals(
+            "Flitser, maximum snelheid 80 kilometer per uur. Je rijdt te hard.",
+            alertFor(camera(), speed = 91).speech,
+        )
+    }
+
+    @Test
+    fun `no spoken speeding remark at an average speed check`() {
+        val a = alertFor(Hazard(ReportType.AVERAGE_SPEED_CHECK, "Trajectcontrole", 1_500, limitKmh = 100), speed = 120)
+        assertEquals("Trajectcontrole, maximum snelheid 100 kilometer per uur", a.speech)
+    }
+
+    @Test
+    fun `camera without own limit uses the road limit, and is spoken with voice off`() {
+        val a = alertFor(camera(limit = null), roadLimit = 100, speakAll = false)
+        assertEquals("Flitser, maximum snelheid 100 kilometer per uur", a.speech)
+    }
+
+    @Test
+    fun `average speed check`() {
+        val a = alertFor(Hazard(ReportType.AVERAGE_SPEED_CHECK, "Trajectcontrole", 1_500, limitKmh = 100))
+        assertEquals(AlertSound.SECTION, a.sound)
+        assertEquals("Trajectcontrole, maximum snelheid 100 kilometer per uur", a.speech)
+    }
+
+    @Test
+    fun `serious hazards are spoken, others only sound`() {
+        val accident = alertFor(Hazard(ReportType.ACCIDENT, "Ongeluk", 500))
+        assertEquals(AlertSound.ACCIDENT, accident.sound)
+        assertEquals("Let op: ongeluk over 500 m", accident.speech)
+        val work = alertFor(Hazard(ReportType.ROADWORK, "Werk", 500))
+        assertEquals(AlertSound.ROADWORK, work.sound)
+        assertNull(work.speech)
+        assertNull(alertFor(Hazard(ReportType.ACCIDENT, "Ongeluk", 500), speakAll = false).speech)
+    }
+
+    @Test
+    fun `each hazard once, and a tone when the section average goes over`() {
+        val alerts = HazardAlerts()
+        val hazard = camera()
+
+        fun next(
+            id: String?,
+            average: Int?,
+        ) = alerts.next(
+            id,
+            hazard.takeIf { id != null },
+            SectionCheck(5_000, 100, average, 3_000),
+            speedKmh = 100,
+            roadLimitKmh = 100,
+            marginKmh = 2,
+            speakAll = true,
+            sectionTone = true,
+        )
+        assertEquals(1, next("a", 98).size)
+        assertEquals(0, next("a", 99).size)
+        assertEquals(listOf(Alert(AlertSound.SECTION_OVER)), next(null, 104))
+        assertEquals(0, next(null, 105).size)
+        assertEquals(0, next(null, 100).size)
+        assertEquals(listOf(Alert(AlertSound.SECTION_OVER)), next(null, 103))
+    }
+}
