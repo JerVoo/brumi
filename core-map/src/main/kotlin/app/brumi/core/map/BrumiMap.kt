@@ -190,7 +190,11 @@ private fun BrumiMap(
         val observer =
             LifecycleEventObserver { _, event ->
                 when (event) {
-                    Lifecycle.Event.ON_START -> mapView.onStart()
+                    Lifecycle.Event.ON_START -> {
+                        mapView.onStart()
+                        // Back from the background: jump to the next followed position instead of gliding there.
+                        lastFollow[0] = SNAP_NEXT
+                    }
                     Lifecycle.Event.ON_RESUME -> mapView.onResume()
                     Lifecycle.Event.ON_PAUSE -> mapView.onPause()
                     Lifecycle.Event.ON_STOP -> mapView.onStop()
@@ -304,6 +308,11 @@ private fun BrumiMap(
             // Linear, and as long as the time since the previous position: each move runs straight into the next,
             // so the map glides instead of stopping briefly at every fix.
             val now = SystemClock.elapsedRealtime()
+            if (lastFollow[0] == SNAP_NEXT) {
+                lastFollow[0] = now
+                m.moveCamera(CameraUpdateFactory.newCameraPosition(position))
+                return@LaunchedEffect
+            }
             val interval = if (lastFollow[0] == 0L) FOLLOW_DEFAULT_MILLIS else now - lastFollow[0]
             lastFollow[0] = now
             val duration = (interval * FOLLOW_OVERLAP).toLong().coerceIn(FOLLOW_MIN_MILLIS, FOLLOW_MAX_MILLIS)
@@ -426,6 +435,9 @@ private fun AtPoint(
 }
 
 private const val MARK_MARGIN = 200f
+
+/** Marks [lastFollow]-style timestamps: the next followed position is jumped to, not eased. */
+private const val SNAP_NEXT = -1L
 
 /** Camera moves while following: a little longer than the time between fixes, so they join up. */
 private const val FOLLOW_OVERLAP = 1.1

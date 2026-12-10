@@ -43,6 +43,13 @@ class FixFilter(
         return take(fix)
     }
 
+    /** Forgets everything: the next fix is taken as it is (after the app was in the background for a while). */
+    fun reset() {
+        last = null
+        lastPreciseMillis = null
+        rejectedInARow = 0
+    }
+
     private fun take(fix: LocationFix): Boolean {
         last = fix
         rejectedInARow = 0
