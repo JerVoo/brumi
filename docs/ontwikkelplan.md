@@ -710,3 +710,7 @@ Nu leest de server ongeveer 17.000 meetpunten in plaats van 4.200, en zag hij om
   - Dat gebeurt zodra er 3 minuten of meer vertraging is (was 5), en opnieuw zodra die met 2 minuten groeit.
   - Naast de alternatieven van de routeplanner vraagt de app een route aan die om de files verderop heen gaat (Valhalla `exclude_polygons`).
 - Knooppunten: "Houd links/rechts aan" vervalt waar je op hetzelfde wegnummer blijft. Een genummerde afrit of een parallelbaan houdt de instructie wel.
+### 2026-12-10 — Centreren: aanwijzer beweegt mee met de kaart
+
+- Na het verschuiven van de kaart en tikken op centreren sprong de aanwijzer direct naar zijn vaste plek in beeld, terwijl de kaart er los achteraan schoof.
+- Nu blijft de aanwijzer op zijn plek op de kaart staan en schuift hij met de kaart mee tot de camera terug is; daarna volgt hij weer zoals gewoonlijk.
