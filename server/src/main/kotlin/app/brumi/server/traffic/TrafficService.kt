@@ -120,7 +120,14 @@ class TrafficService(
                     MatrixPortal(group.minOf { it.second }, at.lat, at.lon, key.first, lanes)
                 }.sortedBy { it.alongMeters }
 
-        val jams = jams(route, s)
+        val measured = jams(route, s)
+        // NDW's own jam reports ("file") count where no measurement site shows the queue already.
+        val reported =
+            events
+                .filter { it.type == "file" && it.lengthMeters > 0 }
+                .filter { e -> measured.none { it.startAlongMeters < e.alongMeters + e.lengthMeters && e.alongMeters < it.endAlongMeters } }
+                .map { e -> stretch(e.alongMeters, e.alongMeters + e.lengthMeters, REPORTED_JAM_KMH) }
+        val jams = (measured + reported).sortedBy { it.startAlongMeters }
         return TrafficAlong(events, portals, jams, jams.sumOf { it.delaySeconds }, s.updatedAt)
     }
 
@@ -144,13 +151,16 @@ class TrafficService(
             val part = slow.subList(start, end + 1)
             val from = part.first().first - SITE_REACH
             val to = part.last().first + SITE_REACH
-            val speed = part.map { it.second }.average()
-            val length = to - from
-            val delay = (length / (speed.coerceAtLeast(5.0) / 3.6) - length / (FREE_FLOW_KMH / 3.6)).coerceAtLeast(0.0)
-            out += JamStretch(from.coerceAtLeast(0.0), to, speed.toInt(), if (speed < JAM_KMH) "file" else "druk", delay.toInt())
+            out += stretch(from.coerceAtLeast(0.0), to, part.map { it.second }.average())
             start = end + 1
         }
         return out
+    }
+
+    private fun stretch(from: Double, to: Double, speed: Double): JamStretch {
+        val length = to - from
+        val delay = (length / (speed.coerceAtLeast(5.0) / 3.6) - length / (FREE_FLOW_KMH / 3.6)).coerceAtLeast(0.0)
+        return JamStretch(from, to, speed.toInt(), if (speed < JAM_KMH) "file" else "druk", delay.toInt())
     }
 
     /** GeoJSON for the traffic layer on the map: situations as lines, slow sites as points. */
@@ -197,6 +207,9 @@ class TrafficService(
         const val SIGN_CORRIDOR = 30.0
         const val BUSY_KMH = 70.0
         const val JAM_KMH = 35.0
+
+        /** Assumed speed in a jam NDW reports without a measurement on the route. */
+        const val REPORTED_JAM_KMH = 25.0
         const val FREE_FLOW_KMH = 100.0
         const val JOIN_METERS = 1_500.0
 
