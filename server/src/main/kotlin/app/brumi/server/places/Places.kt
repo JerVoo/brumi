@@ -1,7 +1,9 @@
 package app.brumi.server.places
 
 import app.brumi.server.BBox
+import app.brumi.server.LatLon
 import app.brumi.server.Overpass
+import app.brumi.server.RouteLine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -23,6 +25,8 @@ import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.time.Duration
 import java.util.zip.GZIPInputStream
+import kotlin.math.cos
+import kotlin.math.floor
 import kotlin.math.roundToInt
 
 /** A charging location as the app shows it: how many points are free, the fastest one and the price. */
@@ -39,6 +43,27 @@ data class ChargingDto(
     val maxKw: Int?,
     /** Ad hoc price per kWh in euro, as the operator publishes it. */
     val pricePerKwh: Double?,
+    /** Plug types with the fastest power for each, so the app can pick a charger that fits the car. */
+    val connectors: List<ConnectorDto> = emptyList(),
+)
+
+/** [type]: type1, type2, ccs1, ccs2, chademo, tesla or other. */
+@Serializable
+data class ConnectorDto(val type: String, val kw: Int?)
+
+/** A place near the route: how far along it lies and how far beside it. */
+@Serializable
+data class AlongPlaceDto(val charging: ChargingDto? = null, val fuel: FuelDto? = null, val along: Int, val offset: Int)
+
+@Serializable
+data class PlacesAlongRequest(
+    val polyline: String,
+    val precision: Int = 6,
+    /** "charging" or "fuel". */
+    val kind: String,
+    val fromMeters: Double = 0.0,
+    val toMeters: Double = Double.MAX_VALUE,
+    val corridorMeters: Double = 4_000.0,
 )
 
 @Serializable
@@ -53,8 +78,57 @@ data class PlacesDto(val charging: List<ChargingDto>, val fuel: List<FuelDto>)
  */
 class PlacesService {
     @Volatile var charging: List<ChargingDto> = emptyList()
+        set(value) {
+            field = value
+            chargingGrid = Grid(value) { LatLon(it.lat, it.lon) }
+        }
 
     @Volatile var fuel: List<FuelDto> = emptyList()
+        set(value) {
+            field = value
+            fuelGrid = Grid(value) { LatLon(it.lat, it.lon) }
+        }
+
+    @Volatile private var chargingGrid = Grid(emptyList<ChargingDto>()) { LatLon(it.lat, it.lon) }
+
+    @Volatile private var fuelGrid = Grid(emptyList<FuelDto>()) { LatLon(it.lat, it.lon) }
+
+    /**
+     * Places of [kind] within [corridor] metres of the route between [from] and [to] metres along it, nearest to
+     * the route first per stretch. The route is sampled every few hundred metres; only grid cells near a sample
+     * are looked at, so a long route stays cheap.
+     */
+    fun along(
+        route: RouteLine,
+        kind: String,
+        from: Double,
+        to: Double,
+        corridor: Double,
+    ): List<AlongPlaceDto> {
+        val samples = route.samples(SAMPLE_M).filter { it.first in from..to }
+        val found = HashMap<Any, AlongPlaceDto>()
+
+        fun <T : Any> collect(
+            grid: Grid<T>,
+            at: (T) -> LatLon,
+            dto: (T, Int, Int) -> AlongPlaceDto,
+        ) {
+            for ((along, p) in samples) {
+                for (item in grid.near(p, corridor)) {
+                    val d = at(item).distanceTo(p)
+                    if (d > corridor) continue
+                    val old = found[item]
+                    if (old == null || d < old.offset) found[item] = dto(item, along.toInt(), d.toInt())
+                }
+            }
+        }
+        when (kind) {
+            "charging" -> collect(chargingGrid, { LatLon(it.lat, it.lon) }) { c, a, o -> AlongPlaceDto(charging = c, along = a, offset = o) }
+            "fuel" -> collect(fuelGrid, { LatLon(it.lat, it.lon) }) { f, a, o -> AlongPlaceDto(fuel = f, along = a, offset = o) }
+            else -> throw IllegalArgumentException("Onbekende soort")
+        }
+        return found.values.sortedBy { it.along }.take(MAX_ALONG)
+    }
 
     fun area(
         box: BBox,
@@ -69,10 +143,57 @@ class PlacesService {
 
     companion object {
         const val MAX_PER_KIND = 300
+        const val MAX_ALONG = 400
+        private const val SAMPLE_M = 500.0
 
         /** Largest box the app may ask for, in square degrees (a city and its ring road). */
         const val MAX_AREA = 0.5
     }
+}
+
+/** Items in cells of about 2 km, to find what is near a point without looking at all of them. */
+internal class Grid<T : Any>(
+    items: List<T>,
+    private val at: (T) -> LatLon,
+) {
+    private val cells: Map<Long, List<T>> = items.groupBy { key(at(it).lat, at(it).lon) }
+
+    private fun key(lat: Double, lon: Double): Long = (floor(lat / CELL).toLong() shl 32) + floor(lon / CELL).toLong()
+
+    fun near(p: LatLon, meters: Double): List<T> {
+        val dLat = meters / 111_195.0
+        val dLon = meters / (111_195.0 * cos(Math.toRadians(p.lat)))
+        val out = ArrayList<T>()
+        var lat = floor((p.lat - dLat) / CELL) * CELL
+        while (lat <= p.lat + dLat) {
+            var lon = floor((p.lon - dLon) / CELL) * CELL
+            while (lon <= p.lon + dLon) {
+                cells[key(lat + CELL / 2, lon + CELL / 2)]?.let(out::addAll)
+                lon += CELL
+            }
+            lat += CELL
+        }
+        return out
+    }
+
+    private companion object {
+        const val CELL = 0.02
+    }
+}
+
+/** Points every [step] metres along the route, with their distance from the start. */
+internal fun RouteLine.samples(step: Double): List<Pair<Double, LatLon>> {
+    val out = ArrayList<Pair<Double, LatLon>>()
+    var along = 0.0
+    var next = 0.0
+    for (i in points.indices) {
+        if (i > 0) along += points[i - 1].distanceTo(points[i])
+        if (along >= next || i == points.lastIndex) {
+            out += along to points[i]
+            next = along + step
+        }
+    }
+    return out
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -100,6 +221,7 @@ internal data class OcpiEvse(val status: String? = null, val connectors: List<Oc
 
 @Serializable
 internal data class OcpiConnector(
+    val standard: String? = null,
     val max_electric_power: Long? = null,
     val max_voltage: Long? = null,
     val max_amperage: Long? = null,
@@ -163,8 +285,26 @@ object NdwCharging {
             total = evses.size,
             maxKw = watts?.let { (it / 1000.0).roundToInt() }?.takeIf { it > 0 },
             pricePerKwh = price?.let { (it * 100).roundToInt() / 100.0 },
+            connectors =
+                connectors
+                    .groupBy { plug(it.standard) }
+                    .map { (type, list) ->
+                        ConnectorDto(type, list.mapNotNull { watts(it) }.maxOrNull()?.let { (it / 1000.0).roundToInt() })
+                    }.sortedByDescending { it.kw ?: 0 },
         )
     }
+
+    /** OCPI plug standard to the app's plug names. */
+    fun plug(standard: String?): String =
+        when (standard) {
+            "IEC_62196_T2" -> "type2"
+            "IEC_62196_T2_COMBO" -> "ccs2"
+            "IEC_62196_T1" -> "type1"
+            "IEC_62196_T1_COMBO" -> "ccs1"
+            "CHADEMO" -> "chademo"
+            "TESLA_S", "TESLA_R" -> "tesla"
+            else -> "other"
+        }
 
     /** A connector's power: as given, or from voltage and current (three phases for AC_3_PHASE). */
     private fun watts(c: OcpiConnector): Long? =

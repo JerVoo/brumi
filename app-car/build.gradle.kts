@@ -14,6 +14,8 @@ dependencies {
     api(project(":core-theme"))
     api(project(":core-map"))
     api(libs.androidx.car.app)
+    // Battery, tank and range from a phone-projected (Android Auto) car.
+    implementation(libs.androidx.car.app.projected)
     implementation(libs.kotlinx.coroutines.android)
     testImplementation(libs.junit)
     testImplementation(libs.androidx.car.app.testing)

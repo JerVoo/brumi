@@ -2,7 +2,10 @@ package app.brumi.core.data.places
 
 import app.brumi.core.data.network.JsonHttp
 import app.brumi.core.data.network.ServiceException
+import app.brumi.core.data.routing.Polyline
 import app.brumi.core.data.settings.SettingsRepository
+import app.brumi.core.model.Connector
+import app.brumi.core.model.EnergyCandidate
 import app.brumi.core.model.GeoPoint
 import app.brumi.core.model.MapArea
 import app.brumi.core.model.MapPlace
@@ -22,11 +25,13 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 import java.util.Locale
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -36,6 +41,15 @@ interface PlacesFeed {
     val available: Boolean
 
     suspend fun area(west: Double, south: Double, east: Double, north: Double): List<MapPlace>
+
+    /** Charging locations ([kind] CHARGING) or fuel stations within [corridorMeters] of the route, [from] to [to] metres along it. */
+    suspend fun along(
+        route: List<GeoPoint>,
+        kind: PlaceKind,
+        from: Double,
+        to: Double,
+        corridorMeters: Double = 4_000.0,
+    ): List<EnergyCandidate>
 }
 
 /** Client for `/v1/places` on the Brumi server. Only the box on screen is sent. */
@@ -52,6 +66,26 @@ class BrumiPlaces(
         return parse(http.get("$base/v1/places?bbox=$box"))
     }
 
+    override suspend fun along(
+        route: List<GeoPoint>,
+        kind: PlaceKind,
+        from: Double,
+        to: Double,
+        corridorMeters: Double,
+    ): List<EnergyCandidate> {
+        if (!available) throw ServiceException("Geen Brumi-server ingesteld")
+        val body =
+            buildJsonObject {
+                put("polyline", Polyline.encode(route))
+                put("precision", 6)
+                put("kind", if (kind == PlaceKind.CHARGING) "charging" else "fuel")
+                put("fromMeters", from)
+                put("toMeters", to)
+                put("corridorMeters", corridorMeters)
+            }.toString()
+        return parseAlong(http.post("$base/v1/places/along", body))
+    }
+
     companion object {
         private fun JsonObject.double(key: String) = this[key]?.jsonPrimitive?.doubleOrNull
 
@@ -59,34 +93,52 @@ class BrumiPlaces(
 
         private fun JsonObject.string(key: String) = this[key]?.jsonPrimitive?.takeIf { it.isString }?.content
 
+        private fun place(p: JsonObject, kind: PlaceKind): MapPlace? {
+            val lat = p.double("lat") ?: return null
+            val lon = p.double("lon") ?: return null
+            val name = if (kind == PlaceKind.CHARGING) p.string("operator") else p.string("brand") ?: p.string("name")
+            return MapPlace(
+                id = p.string("id") ?: return null,
+                kind = kind,
+                point = GeoPoint(lat, lon),
+                name = name,
+                available = p.int("available"),
+                total = p.int("total"),
+                maxKw = p.int("maxKw"),
+                pricePerKwh = p.double("pricePerKwh"),
+                connectors =
+                    p["connectors"]
+                        ?.jsonArray
+                        .orEmpty()
+                        .mapNotNull { c ->
+                            val o = c.jsonObject
+                            o.string("type")?.let(Connector::fromKey)?.let { it to o.int("kw") }
+                        }.toMap(),
+            )
+        }
+
         fun parse(json: JsonElement): List<MapPlace> {
             val o = json.jsonObject
 
             fun list(key: String, kind: PlaceKind) =
-                o[key]?.jsonArray.orEmpty().mapNotNull { e ->
-                    val p = e.jsonObject
-                    val lat = p.double("lat") ?: return@mapNotNull null
-                    val lon = p.double("lon") ?: return@mapNotNull null
-                    MapPlace(
-                        id = (p.string("id") ?: return@mapNotNull null),
-                        kind = kind,
-                        point = GeoPoint(lat, lon),
-                        name =
-                            if (kind ==
-                                PlaceKind.CHARGING
-                            ) {
-                                p.string("operator")
-                            } else {
-                                p.string("brand") ?: p.string("name")
-                            },
-                        available = p.int("available"),
-                        total = p.int("total"),
-                        maxKw = p.int("maxKw"),
-                        pricePerKwh = p.double("pricePerKwh"),
+                o[key]?.jsonArray.orEmpty().mapNotNull {
+                    place(
+                        it.jsonObject,
+                        kind,
                     )
                 }
             return list("charging", PlaceKind.CHARGING) + list("fuel", PlaceKind.FUEL)
         }
+
+        fun parseAlong(json: JsonElement): List<EnergyCandidate> =
+            json.jsonArray.mapNotNull { e ->
+                val o = e.jsonObject
+                val place =
+                    o["charging"]?.jsonObject?.let { place(it, PlaceKind.CHARGING) }
+                        ?: o["fuel"]?.jsonObject?.let { place(it, PlaceKind.FUEL) }
+                        ?: return@mapNotNull null
+                EnergyCandidate(place, o.double("along") ?: return@mapNotNull null, o.double("offset") ?: 0.0)
+            }
     }
 }
 

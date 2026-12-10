@@ -66,6 +66,7 @@ data class MenuUiState(
     /** Shown in debug builds only. */
     val simulationSpeed: Float? = null,
     val trackPoints: Int = 0,
+    val testRangeKm: Int = 0,
     val stops: List<Place> = emptyList(),
 )
 
@@ -85,6 +86,7 @@ data class MenuActions(
     val onSpeedMargin: (Int) -> Unit = {},
     val onSpeedWarningSound: (Boolean) -> Unit = {},
     val onSimulationSpeed: (Float) -> Unit = {},
+    val onTestRange: (Int) -> Unit = {},
     val onLoadTrack: () -> Unit = {},
     val onAddStop: () -> Unit = {},
     val onRemoveStops: () -> Unit = {},
@@ -133,6 +135,7 @@ fun MenuRoute(
                 showCharging = settings.showCharging,
                 showFuel = settings.showFuel,
                 simulationSpeed = settings.simulationSpeed.takeIf { showDeveloper },
+                testRangeKm = settings.testRangeKm,
                 trackPoints = trackPoints,
                 stops = stops,
             ),
@@ -153,6 +156,7 @@ fun MenuRoute(
                 onSpeedMargin = appViewModel::setSpeedMargin,
                 onSpeedWarningSound = appViewModel::setSpeedWarningSound,
                 onSimulationSpeed = appViewModel::setSimulationSpeed,
+                onTestRange = appViewModel::setTestRangeKm,
                 onAddStop = onAddStop,
                 onRemoveStops = {
                     appViewModel.removeStops()
@@ -278,6 +282,13 @@ fun MenuScreen(state: MenuUiState, actions: MenuActions) {
                     "${speed.formatFactor()}×",
                     onMinus = { actions.onSimulationSpeed(SIM_SPEEDS.lastOrNull { it < speed } ?: speed) },
                     onPlus = { actions.onSimulationSpeed(SIM_SPEEDS.firstOrNull { it > speed } ?: speed) },
+                )
+                // A pretend electric car, to try charging stops without Android Auto.
+                StepperRow(
+                    "Test-actieradius",
+                    if (state.testRangeKm == 0) "uit" else "${state.testRangeKm} km",
+                    onMinus = { actions.onTestRange(state.testRangeKm - 25) },
+                    onPlus = { actions.onTestRange(state.testRangeKm + 25) },
                 )
                 ListRow(
                     title = "GPS-spoor (GPX) laden",

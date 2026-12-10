@@ -653,3 +653,16 @@ Nu leest de server ongeveer 17.000 meetpunten in plaats van 4.200, en zag hij om
   - Laadgegevens voor België, Duitsland en Luxemburg (daarvoor zijn accounts bij Transport Data Belgium en Mobilithek nodig).
   - Merklogo's: die zijn beschermd als merk en zijn niet vrij te gebruiken.
   - Android Auto.
+
+### 2026-12-10 — Actieradius en laad-/tankstops
+
+- In Android Auto leest Brumi uit de auto: accu- of tankniveau, de verwachte actieradius en de stekkertypes (car API 3+, toestemming `CAR_FUEL`; er wordt één keer om gevraagd).
+- Geeft de auto die gegevens niet (oudere host, geen toestemming of waarden "onbekend"), dan toont Brumi geen actieradius en plant het niets. Zonder bekend percentage geldt alleen de 80 %-regel; zonder bekende stekkers telt het snelste laadpunt.
+- Routeoverzicht (telefoon en auto) toont bijvoorbeeld "Actieradius 312 km · bij aankomst nog 34 %". Er is een stop nodig als de rit langer is dan 80 % van de actieradius, of als er bij aankomst niet meer dan 10 % over zou zijn. In dat geval verschijnt de knop "Laadstop inplannen" of "Tankstop inplannen".
+- Een stop ligt binnen het bruikbare bereik, maar niet vóór de helft daarvan. Laadpunten moeten een passende stekker hebben. Volgorde van belang bij de keuze: vermogen, dan prijs, dan of er een plek vrij is. Een stop wordt alleen voorgesteld als de omweg volgens Valhalla hooguit 10 minuten is.
+- Tijdens de rit wordt elke 5 minuten (de eerste keer na 1 minuut) gecontroleerd:
+  - Een geplande stop die buiten bereik raakt, wordt verplaatst.
+  - Een stop die niet meer nodig is, vervalt.
+  - Is er geen stop gepland en blijkt die nodig, dan vraagt Brumi de bestuurder of er een stop ingepland moet worden.
+- Server: `POST /v1/places/along` zoekt laadpunten of tankstations binnen 4 km langs de route en slaat de route niet op. Laadpunten krijgen hun stekkertypes met het vermogen per type.
+- Ontwikkelaarsinstelling "Test-actieradius" (een denkbeeldige elektrische auto), om dit zonder auto te proberen.

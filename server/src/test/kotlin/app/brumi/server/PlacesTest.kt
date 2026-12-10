@@ -1,5 +1,6 @@
 package app.brumi.server
 
+import app.brumi.server.places.ChargingDto
 import app.brumi.server.places.NdwCharging
 import app.brumi.server.places.OsmFuel
 import app.brumi.server.places.PlacesService
@@ -72,4 +73,37 @@ class PlacesTest {
         val inBox = service.area(BBox(5.11, 52.08, 5.13, 52.095))
         assertEquals(listOf("a"), inBox.charging.map { it.id })
     }
+
+    @Test
+    fun `connectors per plug type with their fastest power`() {
+        val json =
+            """
+            [{"id":"x","coordinates":{"latitude":"52.0","longitude":"5.0"},
+              "evses":[{"status":"AVAILABLE","connectors":[{"standard":"IEC_62196_T2_COMBO","max_electric_power":150000}]},
+                       {"status":"AVAILABLE","connectors":[{"standard":"IEC_62196_T2_COMBO","max_electric_power":300000},
+                                                           {"standard":"CHADEMO","max_electric_power":50000}]},
+                       {"status":"AVAILABLE","connectors":[{"standard":"IEC_62196_T2","max_electric_power":22000}]}]}]
+            """.trimIndent()
+        val c = NdwCharging.locations(json.byteInputStream(), emptyMap()).single().connectors
+        assertEquals(listOf("ccs2" to 300, "chademo" to 50, "type2" to 22), c.map { it.type to it.kw })
+    }
+
+    @Test
+    fun `along gives places near the route in the window, in driving order`() {
+        val service = PlacesService()
+        fun charger(id: String, lat: Double, lon: Double) = ChargingDto(id, lat, lon, null, 1, 1, 50, null)
+        service.charging =
+            listOf(
+                charger("near-start", 52.0, 5.005),
+                charger("near-middle", 52.0, 5.3),
+                charger("far-off", 52.2, 5.3),
+                charger("near-end", 52.0, 5.6),
+            )
+        // About 41 km straight east.
+        val line = RouteLine((0..60).map { LatLon(52.0, 5.0 + it * 0.01) })
+        val found = service.along(line, "charging", 10_000.0, 45_000.0, 3_000.0)
+        assertEquals(listOf("near-middle", "near-end"), found.map { it.charging!!.id })
+        assertEquals(20_500.0, found[0].along.toDouble(), 600.0)
+    }
 }
+
