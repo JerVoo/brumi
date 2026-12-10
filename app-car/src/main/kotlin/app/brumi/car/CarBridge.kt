@@ -2,7 +2,9 @@ package app.brumi.car
 
 import app.brumi.core.map.MapSource
 import app.brumi.core.model.GeoPoint
+import app.brumi.core.model.MapArea
 import app.brumi.core.model.MapMark
+import app.brumi.core.model.MapPlace
 import app.brumi.core.model.Place
 import app.brumi.core.model.ReportType
 import app.brumi.core.model.RerouteOffer
@@ -103,6 +105,11 @@ interface CarBridge {
 
     /** Plans charging or fuel stops on [route] and returns the route through them. */
     suspend fun planEnergyStops(route: Route): List<CarRouteChoice>
+    /** Charging locations and fuel stations for the part of the map on screen, as the phone's settings ask. */
+    val places: Flow<List<MapPlace>>
+
+    /** The car's map came to rest showing [area]. */
+    fun mapArea(area: MapArea)
 }
 
 /** [action] ("Laadstop inplannen") is set when a stop is needed and none is planned. */

@@ -671,3 +671,7 @@ Nu leest de server ongeveer 17.000 meetpunten in plaats van 4.200, en zag hij om
   - Is er geen stop gepland en blijkt die nodig, dan vraagt Brumi de bestuurder of er een stop ingepland moet worden.
 - Server: `POST /v1/places/along` zoekt laadpunten of tankstations binnen 4 km langs de route en slaat de route niet op. Laadpunten krijgen hun stekkertypes met het vermogen per type.
 - Ontwikkelaarsinstelling "Test-actieradius" (een denkbeeldige elektrische auto), om dit zonder auto te proberen.
+### 2026-12-10 — Laadpalen en tankstations in Android Auto
+
+- De kaart in de auto toont laadpalen en tankstations, net als de telefoon en met dezelfde schakelaars uit het menu: tijdens het rondkijken, in het routeoverzicht en tijdens navigatie.
+- De auto vraagt de plaatsen op voor zijn eigen kaartbeeld, los van de telefoon.

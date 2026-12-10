@@ -46,6 +46,7 @@ import app.brumi.core.map.ThemedMap
 import app.brumi.core.map.overviewCamera
 import app.brumi.core.model.GeoPoint
 import app.brumi.core.model.Germany
+import app.brumi.core.model.MapMark
 import app.brumi.core.model.Route
 import app.brumi.core.theme.BrumiTheme
 import app.brumi.core.theme.slots.ActionButtonParams
@@ -256,6 +257,7 @@ class CarMapRenderer(
         val spec by bridge.theme.collectAsState()
         val position by bridge.position.collectAsState()
         val trip by bridge.trip.collectAsState(null)
+        val places by bridge.places.collectAsState(emptyList())
         BrumiTheme(spec, night) {
             CompositionLocalProvider(LocalMapSource provides bridge.mapSource) {
                 val (w, h) = size
@@ -355,7 +357,11 @@ class CarMapRenderer(
                         showVehicle = m !is CarMapMode.Preview,
                         showTraffic = trip?.showTraffic ?: false,
                         traffic = trip?.traffic,
-                        marks = if (m == CarMapMode.Navigate) trip?.marks.orEmpty() else emptyList(),
+                        // Charging and fuel places first, so warnings on the route are drawn over them.
+                        marks =
+                            places.map { MapMark.Place(it.point, it) } +
+                                if (m == CarMapMode.Navigate) trip?.marks.orEmpty() else emptyList(),
+                        onVisibleArea = bridge::mapArea,
                     )
                     val room = stable ?: visible
                     if (room != null) {
