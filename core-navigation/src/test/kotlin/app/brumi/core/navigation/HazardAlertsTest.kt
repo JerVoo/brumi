@@ -43,6 +43,12 @@ class HazardAlertsTest {
     }
 
     @Test
+    fun `no spoken speeding remark at an average speed check`() {
+        val a = alertFor(Hazard(ReportType.AVERAGE_SPEED_CHECK, "Trajectcontrole", 1_500, limitKmh = 100), speed = 120)
+        assertEquals("Trajectcontrole, maximum snelheid 100 kilometer per uur", a.speech)
+    }
+
+    @Test
     fun `camera without own limit uses the road limit, and is spoken with voice off`() {
         val a = alertFor(camera(limit = null), roadLimit = 100, speakAll = false)
         assertEquals("Flitser, maximum snelheid 100 kilometer per uur", a.speech)

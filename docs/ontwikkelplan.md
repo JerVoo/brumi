@@ -636,7 +636,7 @@ Nu leest de server ongeveer 17.000 meetpunten in plaats van 4.200, en zag hij om
 **2026-12-10** — Meldingsgeluiden onderweg:
 - Elk soort melding heeft een eigen kort geluid (in code gemaakt): flitser, trajectcontrole, politie, ongeluk, gevaar/stilstaand voertuig, werk, file, weg dicht, overig.
 - Ernstige meldingen (ongeluk, gevaar, stilstaand voertuig, file, weg dicht) krijgen daarna een gesproken zin.
-- Flitsers en trajectcontroles worden altijd uitgesproken, ook als gesproken instructies uit staan, met de maximumsnelheid. Voorbeelden: "Flitser, rood licht en snelheid. Maximum snelheid 80 kilometer per uur". Bij te hard rijden volgt "Je rijdt te hard."
+- Flitsers en trajectcontroles worden altijd uitgesproken, ook als gesproken instructies uit staan, met de maximumsnelheid. Voorbeelden: "Flitser, rood licht en snelheid. Maximum snelheid 80 kilometer per uur". Alleen bij een flitser volgt bij te hard rijden "Je rijdt te hard."; elders blijft te hard rijden de gewone waarschuwingstoon.
 - In een trajectcontrole klinkt een waarschuwingstoon zodra het gemiddelde boven de limiet komt (instelling snelheidswaarschuwing).
 - De server herkent roodlichtcamera's uit OSM (`enforcement=traffic_signals`).
 - Duitsland blijft ongemoeid: daar komen geen flitsers binnen.
