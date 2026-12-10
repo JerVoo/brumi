@@ -2,6 +2,7 @@ package app.brumi.trip
 
 import app.brumi.BuildConfig
 import app.brumi.car.CarBridge
+import app.brumi.car.CarEnergyAdvice
 import app.brumi.car.CarPlace
 import app.brumi.car.CarRouteChoice
 import app.brumi.car.CarStopCategory
@@ -9,6 +10,7 @@ import app.brumi.car.CarTrip
 import app.brumi.core.data.history.HistoryRepository
 import app.brumi.core.data.history.RecentDestination
 import app.brumi.core.data.network.ServiceEndpoints
+import app.brumi.core.data.network.ServiceException
 import app.brumi.core.data.routing.RoutePlanner
 import app.brumi.core.data.search.PlaceCategory
 import app.brumi.core.data.search.PlaceSearch
@@ -22,6 +24,7 @@ import app.brumi.core.model.Germany
 import app.brumi.core.model.Place
 import app.brumi.core.model.ReportType
 import app.brumi.core.model.Route
+import app.brumi.core.model.VehicleEnergy
 import app.brumi.core.theme.ThemeRegistry
 import app.brumi.core.theme.ThemeSpec
 import kotlinx.coroutines.CoroutineScope
@@ -55,6 +58,8 @@ class PhoneCarBridge
         private val planner: RoutePlanner,
         private val tripRepository: TripRepository,
         private val session: NavigationSession,
+        private val energyStore: VehicleEnergyStore,
+        private val energyStops: EnergyStops,
     ) : CarBridge {
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         private val current = settings.settings.stateIn(scope, SharingStarted.Eagerly, AppSettings())
@@ -227,5 +232,33 @@ class PhoneCarBridge
         private companion object {
             const val HOLDER = "car"
             const val POSITION_REFRESH_MS = 5_000L
+        }
+
+        override fun reportEnergy(energy: VehicleEnergy?) = energyStore.report(energy)
+
+        override suspend fun energyAdvice(route: Route): CarEnergyAdvice? {
+            val e = energyStore.now() ?: return null
+            val advice = EnergyAdvice(e, route.lengthMeters, tripRepository.energyStops.value)
+            return CarEnergyAdvice(
+                advice.text,
+                advice.action.takeIf { advice.needsStop },
+                advice.stops.map { it.label },
+            )
+        }
+
+        override suspend fun planEnergyStops(route: Route): List<CarRouteChoice> {
+            val e = energyStore.now() ?: throw ServiceException("Actieradius onbekend")
+            val options = settings.settings.first().routeOptions
+            val own = tripRepository.ownStops
+            val stops = energyStops.plan(route, e, options, own)
+            if (stops.isEmpty()) throw ServiceException("Geen geschikte ${e.stopWord} binnen 10 minuten van de route")
+            tripRepository.setEnergyStops(stops, EnergyStops.ordered(route, own, stops))
+            val planned =
+                planner
+                    .choices(route.points.first(), route.destination, options.copy(via = tripRepository.stops.value))
+                    .take(1)
+                    .map { CarRouteChoice(it.label, it.route) }
+            planned.firstOrNull()?.let { tripRepository.route = it.route }
+            return planned
         }
     }

@@ -8,6 +8,7 @@ import app.brumi.core.model.ReportType
 import app.brumi.core.model.RerouteOffer
 import app.brumi.core.model.Route
 import app.brumi.core.model.ToastMessage
+import app.brumi.core.model.VehicleEnergy
 import app.brumi.core.navigation.NavigationUpdate
 import app.brumi.core.theme.ThemeSpec
 import dagger.hilt.EntryPoint
@@ -93,7 +94,19 @@ interface CarBridge {
     fun addStop(place: Place)
 
     fun clearStops()
+
+    /** What the car reports about its battery or tank and range; null when it stops reporting. */
+    fun reportEnergy(energy: VehicleEnergy?)
+
+    /** Range against [route] ("Actieradius 180 km: te weinig voor deze rit"), or null without range. */
+    suspend fun energyAdvice(route: Route): CarEnergyAdvice?
+
+    /** Plans charging or fuel stops on [route] and returns the route through them. */
+    suspend fun planEnergyStops(route: Route): List<CarRouteChoice>
 }
+
+/** [action] ("Laadstop inplannen") is set when a stop is needed and none is planned. */
+data class CarEnergyAdvice(val text: String, val action: String?, val stops: List<String> = emptyList())
 
 data class CarPlace(val label: String, val place: Place, val iconKey: String)
 

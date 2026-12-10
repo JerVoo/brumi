@@ -38,6 +38,20 @@ class TripRepository
         /** Fires when the driver adds or removes a stop, so a running trip plans again. */
         val stopsEdited: SharedFlow<Unit> = stopEdits
 
+        /** Which of the [stops] are charging or fuel stops planned by Brumi (they may be moved). */
+        private val energyList = MutableStateFlow<List<EnergyStop>>(emptyList())
+        val energyStops: StateFlow<List<EnergyStop>> = energyList
+
+        /** Replaces the planned energy stops; [ordered] is the new list of all stops in driving order. */
+        fun setEnergyStops(stops: List<EnergyStop>, ordered: List<Place>) {
+            energyList.value = stops
+            stopList.value = ordered
+            stopEdits.tryEmit(Unit)
+        }
+
+        /** The driver's own stops (not the planned energy stops). */
+        val ownStops: List<Place> get() = stopList.value.filter { s -> energyList.value.none { it.place == s } }
+
         fun addStop(place: Place) {
             stopList.value = stopList.value + place
             stopEdits.tryEmit(Unit)
@@ -45,12 +59,15 @@ class TripRepository
 
         fun clearStops(notify: Boolean = true) {
             stopList.value = emptyList()
+            energyList.value = emptyList()
             if (notify) stopEdits.tryEmit(Unit)
         }
 
         /** The first stop was reached: it is no longer part of the trip (no new route needed). */
         fun stopReached() {
+            val reached = stopList.value.firstOrNull()
             stopList.value = stopList.value.drop(1)
+            energyList.value = energyList.value.filter { it.place != reached }
         }
 
         /** A recorded GPS track to play back instead of real GPS (developer setting). */

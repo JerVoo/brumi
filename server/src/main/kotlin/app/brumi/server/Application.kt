@@ -2,6 +2,7 @@ package app.brumi.server
 
 import app.brumi.server.admin.adminRoutes
 import app.brumi.server.limits.ConditionalLimitImporter
+import app.brumi.server.places.PlacesAlongRequest
 import app.brumi.server.places.PlacesImporter
 import app.brumi.server.places.PlacesService
 import app.brumi.server.reports.AlongItem
@@ -241,6 +242,13 @@ fun Application.brumi(
             val box = BBox.parse(call.request.queryParameters["bbox"]) ?: throw IllegalArgumentException("bbox ontbreekt")
             require((box.maxLon - box.minLon) * (box.maxLat - box.minLat) <= PlacesService.MAX_AREA) { "Gebied te groot" }
             call.respond(places.area(box))
+        }
+        // Charging or fuel stops along a planned route: the route is used for this answer and not stored.
+        post("/v1/places/along") {
+            val body = call.receive<PlacesAlongRequest>()
+            require(body.corridorMeters in 0.0..10_000.0) { "Gang te breed" }
+            val line = RouteLine.decode(body.polyline, body.precision)
+            call.respond(places.along(line, body.kind, body.fromMeters, body.toMeters, body.corridorMeters))
         }
 
         adminRoutes(config, reports, traffic)

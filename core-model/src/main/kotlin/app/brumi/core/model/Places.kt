@@ -22,6 +22,8 @@ data class MapPlace(
     val total: Int? = null,
     val maxKw: Int? = null,
     val pricePerKwh: Double? = null,
+    /** Plug types with the fastest power (kW) of each; empty when unknown. */
+    val connectors: Map<Connector, Int?> = emptyMap(),
 ) {
     /** "3/8 vrij · 150 kW · € 0,59/kWh"; for fuel stations nothing. */
     val summary: String?

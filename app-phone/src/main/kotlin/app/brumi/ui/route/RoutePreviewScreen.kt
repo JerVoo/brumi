@@ -43,9 +43,12 @@ import app.brumi.core.theme.BrumiTheme
 import app.brumi.core.theme.components.themedSurface
 import app.brumi.core.theme.slots.ActionButtonParams
 import app.brumi.core.theme.slots.ButtonEmphasis
+import app.brumi.trip.EnergyAdvice
+import app.brumi.trip.EnergyStops
 import app.brumi.trip.LocationSource
 import app.brumi.trip.TripMode
 import app.brumi.trip.TripRepository
+import app.brumi.trip.VehicleEnergyStore
 import app.brumi.ui.components.ListRow
 import app.brumi.ui.components.isLandscape
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -71,6 +74,8 @@ data class RoutePreviewState(
     val canReplay: Boolean = false,
     /** Speed cameras and roadworks per route choice (index), once the Brumi server answered. */
     val onRoute: Map<Int, OnRoute> = emptyMap(),
+    /** Range from the car (Android Auto) and the charging or fuel stops it needs; null without a car. */
+    val energy: EnergyAdvice? = null,
 ) {
     val route: Route? get() = choices.getOrNull(selected)?.route
 }
@@ -86,6 +91,8 @@ class RoutePreviewViewModel
         private val settings: SettingsRepository,
         private val reports: RoadReports,
         private val traffic: TrafficFeed,
+        private val energyStore: VehicleEnergyStore,
+        private val energyStops: EnergyStops,
     ) : ViewModel() {
         private val _state = MutableStateFlow(RoutePreviewState(destination = trip.destination))
         val state: StateFlow<RoutePreviewState> = _state
@@ -125,7 +132,15 @@ class RoutePreviewViewModel
                         val choices = planner.choices(start.point, destination, options)
                         trip.route = choices.first().route
                         countOnRoute(choices)
-                        _state.value.copy(choices = choices, selected = 0, loading = false)
+                        val advice =
+                            energyStore.now()?.let {
+                                EnergyAdvice(
+                                    it,
+                                    choices.first().route.lengthMeters,
+                                    trip.energyStops.value,
+                                )
+                            }
+                        _state.value.copy(choices = choices, selected = 0, loading = false, energy = advice)
                     } catch (e: ServiceException) {
                         _state.value.copy(loading = false, error = e.message)
                     }
@@ -153,7 +168,48 @@ class RoutePreviewViewModel
         fun select(index: Int) {
             val choice = _state.value.choices.getOrNull(index) ?: return
             trip.route = choice.route
-            _state.update { it.copy(selected = index) }
+            _state.update {
+                it.copy(
+                    selected = index,
+                    energy = it.energy?.copy(routeMeters = choice.route.lengthMeters),
+                )
+            }
+        }
+
+        /** Plans charging or fuel stops on the chosen route, then plans the route again through them. */
+        fun planEnergyStops() {
+            val s = _state.value
+            val route = s.route ?: return
+            val advice = s.energy ?: return
+            _state.update { it.copy(energy = advice.copy(planning = true, problem = null)) }
+            viewModelScope.launch {
+                val options = settings.settings.first().routeOptions
+                val own = trip.ownStops
+                val stops =
+                    try {
+                        energyStops.plan(route, advice.energy, options, own)
+                    } catch (e: ServiceException) {
+                        _state.update {
+                            it.copy(
+                                energy = advice.copy(problem = "Stops plannen lukt niet: ${e.message}"),
+                            )
+                        }
+                        return@launch
+                    }
+                if (stops.isEmpty()) {
+                    _state.update {
+                        it.copy(
+                            energy =
+                                advice.copy(
+                                    problem = "Geen geschikte ${advice.energy.stopWord} binnen 10 min van de route",
+                                ),
+                        )
+                    }
+                    return@launch
+                }
+                trip.setEnergyStops(stops, EnergyStops.ordered(route, own, stops))
+                compute()
+            }
         }
 
         /** Remembers the destination on this device (never on the server). */
@@ -189,6 +245,7 @@ fun RoutePreviewRoute(
         onBack = onBack,
         onRetry = viewModel::compute,
         onSelect = viewModel::select,
+        onPlanEnergy = viewModel::planEnergyStops,
         onStart = { mode ->
             viewModel.started()
             onStart(mode)
@@ -213,9 +270,10 @@ data class OnRoute(val cameras: Int, val roadworks: Int) {
 private fun summary(
     route: Route,
     onRoute: OnRoute? = null,
+    now: LocalTime = LocalTime.now(),
 ): String {
     val minutes = (route.durationSeconds / 60).roundToInt()
-    val arrival = LocalTime.now().plusSeconds(route.durationSeconds.toLong()).format(TIME)
+    val arrival = now.plusSeconds(route.durationSeconds.toLong()).format(TIME)
     val base = "${Format.minutes(minutes)} · ${Format.distance(route.lengthMeters.roundToInt())} · aankomst $arrival"
     return onRoute?.text?.takeIf { it.isNotEmpty() }?.let { "$base\n$it" } ?: base
 }
@@ -228,6 +286,9 @@ fun RoutePreviewScreen(
     onRetry: () -> Unit,
     onStart: (TripMode) -> Unit,
     onSelect: (Int) -> Unit = {},
+    onPlanEnergy: () -> Unit = {},
+    /** The time the arrival is counted from; fixed in screenshot tests. */
+    now: LocalTime = LocalTime.now(),
 ) {
     val t = BrumiTheme.current
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -280,7 +341,7 @@ fun RoutePreviewScreen(
                         state.choices.forEachIndexed { i, c ->
                             ListRow(
                                 title = c.label,
-                                subtitle = summary(c.route),
+                                subtitle = summary(c.route, now = now),
                                 trailing = state.onRoute[i]?.text?.ifEmpty { null },
                                 selected = i == state.selected,
                                 onClick = { onSelect(i) },
@@ -289,10 +350,35 @@ fun RoutePreviewScreen(
                     }
                     route != null ->
                         Text(
-                            t.typography.transform(summary(route, state.onRoute[state.selected])),
+                            t.typography.transform(summary(route, state.onRoute[state.selected], now)),
                             style = t.typography.title,
                             color = t.colors.positiveText,
                         )
+                }
+                state.energy?.let { advice ->
+                    Text(
+                        advice.text,
+                        style = t.typography.body,
+                        color = if (advice.needsStop) t.colors.danger else t.colors.onPanel,
+                    )
+                    advice.stops.forEach { stop ->
+                        Text(
+                            (if (advice.energy.electric) "Laadstop: " else "Tankstop: ") + stop.label,
+                            style = t.typography.caption,
+                            color = t.colors.onPanelMuted,
+                        )
+                    }
+                    advice.problem?.let { Text(it, style = t.typography.caption, color = t.colors.onPanelMuted) }
+                    if (advice.needsStop) {
+                        t.slots.actionButton(
+                            ActionButtonParams(
+                                if (advice.planning) "Bezig met plannen…" else advice.action,
+                                if (advice.energy.electric) "charge" else "fuel",
+                                { if (!advice.planning) onPlanEnergy() },
+                            ),
+                            Modifier,
+                        )
+                    }
                 }
                 if (state.demoStart) {
                     Text(
