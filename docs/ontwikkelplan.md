@@ -620,3 +620,7 @@ Ook: zoeken werkte niet in v0.1.4 omdat de CI-secret `BRUMI_SERVER_URL` ontbrak 
 - Snelheden zonder het attribuut `numberOfInputValuesUsed` (de meeste RWS-metingen) werden weggegooid. Nu tellen ze mee, behalve 0 km/u zonder telling.
 
 Nu leest de server ongeveer 17.000 meetpunten in plaats van 4.200, en zag hij om 08:02 610 file- en 1.522 drukke punten. NDW-filemeldingen ("file") tellen voortaan ook mee voor de vertraging (25 km/u), op plaatsen waar geen meetpunt de file al laat zien. De server is meteen bijgewerkt.
+**2026-12-10** — Kaart tijdens het rijden:
+- Het voertuig staat hoger in beeld (60 % van de hoogte, 52 % met rijstroken, liggend 70 %). Het verdwijnt niet meer achter de ingeklapte instructie, zoals bij Cyberpunk.
+- De zoom volgt de snelheid: 17 tot 30 km/u, en geleidelijk uit tot ongeveer 15,1 bij 130 km/u. Vlak voor een afslag zoomt de kaart nog steeds in.
+- Terug uit de achtergrond: het positiefilter begint opnieuw, de app vraagt meteen een verse positie op, en de kaart springt daar direct heen in plaats van erheen te glijden.

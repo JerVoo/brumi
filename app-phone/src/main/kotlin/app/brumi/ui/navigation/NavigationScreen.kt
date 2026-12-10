@@ -168,10 +168,11 @@ fun NavigationScreen(state: NavigationScreenState, actions: NavigationActions) {
             anchor =
                 when {
                     state.overview != null -> MapAnchor(0.5f, 0.3f)
-                    landscape -> MapAnchor(0.66f, 0.8f)
+                    landscape -> MapAnchor(0.66f, 0.7f)
                     // A bigger block at the bottom (lanes, reroute advice, a message): move the car up so it stays visible.
-                    nav.lanes.isNotEmpty() || nav.reroute != null || state.toast != null -> MapAnchor(0.5f, 0.6f)
-                    else -> MapAnchor()
+                    nav.lanes.isNotEmpty() || nav.reroute != null || state.toast != null -> MapAnchor(0.5f, 0.52f)
+                    // Well above the speed sign and the folded instruction, which some themes put side by side.
+                    else -> MapAnchor(0.5f, 0.6f)
                 },
             showVehicle = state.overview == null,
             onUserMovedMap = actions.onMapMoved,
