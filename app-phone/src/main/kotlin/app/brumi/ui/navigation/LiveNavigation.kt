@@ -28,7 +28,9 @@ import app.brumi.core.model.Format
 import app.brumi.core.model.GeoPoint
 import app.brumi.core.model.Germany
 import app.brumi.core.model.Maneuver
+import app.brumi.core.model.MapArea
 import app.brumi.core.model.MapMark
+import app.brumi.core.model.MapPlace
 import app.brumi.core.model.ReportType
 import app.brumi.core.model.RerouteOffer
 import app.brumi.core.model.RoadReport
@@ -667,6 +669,8 @@ fun LiveNavigationRoute(
     onStop: () -> Unit,
     onArrived: () -> Unit,
     onAddStop: () -> Unit,
+    places: List<MapPlace> = emptyList(),
+    onMapArea: (MapArea) -> Unit = {},
     viewModel: LiveNavigationViewModel = hiltViewModel(),
 ) {
     val live by viewModel.state.collectAsStateWithLifecycle()
@@ -742,7 +746,8 @@ fun LiveNavigationRoute(
                 enforcementRestricted = Germany.enforcementRestricted(update.snapped),
                 trafficGeoJson = live.trafficGeoJson,
                 reportDone = live.reportDone,
-                mapMarks = live.mapMarks,
+                // Places first, so reports ahead are drawn on top of them.
+                mapMarks = places.map { MapMark.Place(it.point, it) } + live.mapMarks,
                 instructionCollapsed = foldable && unfolded != instructionKey,
                 overview =
                     if (overviewOpen) {
@@ -794,6 +799,7 @@ fun LiveNavigationRoute(
                     ),
                 onAcceptReroute = viewModel::acceptReroute,
                 onDismissReroute = viewModel::dismissReroute,
+                onMapArea = onMapArea,
             ),
     )
 }

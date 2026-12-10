@@ -120,6 +120,7 @@ fun BrumiAppRoot(themes: ThemeRegistry, appViewModel: AppViewModel = hiltViewMod
                 val chosen by appViewModel.chosenLocation.collectAsStateWithLifecycle()
                 val unfinished by appViewModel.unfinished.collectAsStateWithLifecycle()
                 val traffic by appViewModel.trafficGeoJson.collectAsStateWithLifecycle()
+                val places by appViewModel.places.collectAsStateWithLifecycle()
                 HomeRoute(
                     settings = settings,
                     recent = recent,
@@ -140,6 +141,8 @@ fun BrumiAppRoot(themes: ThemeRegistry, appViewModel: AppViewModel = hiltViewMod
                     resume = unfinished,
                     onDismissResume = appViewModel::dismissResume,
                     traffic = traffic,
+                    places = places,
+                    onMapArea = appViewModel::mapArea,
                 )
             }
             composable<SearchDest> {
@@ -178,6 +181,7 @@ fun BrumiAppRoot(themes: ThemeRegistry, appViewModel: AppViewModel = hiltViewMod
                 )
             }
             composable<LiveNavigationDest> {
+                val places by appViewModel.places.collectAsStateWithLifecycle()
                 LiveNavigationRoute(
                     spokenInstructions = settings.spokenInstructions,
                     showTraffic = settings.showTraffic,
@@ -186,6 +190,8 @@ fun BrumiAppRoot(themes: ThemeRegistry, appViewModel: AppViewModel = hiltViewMod
                     onStop = { nav.popBackStack(HomeDest, inclusive = false) },
                     onArrived = { nav.navigate(ArrivalDest) { popUpTo(HomeDest) } },
                     onAddStop = { nav.navigate(SearchDest(stop = true)) },
+                    places = places,
+                    onMapArea = appViewModel::mapArea,
                 )
             }
             composable<ArrivalDest> {

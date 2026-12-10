@@ -49,6 +49,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import app.brumi.core.data.network.ServiceException
+import app.brumi.core.data.places.PlacesFeed
+import app.brumi.core.data.places.chargingFor
 import app.brumi.core.data.search.PlaceCategory
 import app.brumi.core.data.search.PlaceSearch
 import app.brumi.core.data.search.alongRoute
@@ -56,6 +58,7 @@ import app.brumi.core.data.settings.SavedPlace
 import app.brumi.core.data.settings.SettingsRepository
 import app.brumi.core.model.Format
 import app.brumi.core.model.GeoPoint
+import app.brumi.core.model.MapPlace
 import app.brumi.core.model.Place
 import app.brumi.core.theme.BrumiTheme
 import app.brumi.core.theme.components.ThemedIcon
@@ -114,6 +117,8 @@ data class SearchUiState(
     val loading: Boolean = false,
     val error: String? = null,
     val origin: GeoPoint? = null,
+    /** Charging results: free points, power and price, where known. */
+    val charging: Map<Place, MapPlace> = emptyMap(),
 )
 
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
@@ -126,6 +131,7 @@ class SearchViewModel
         private val location: LocationSource,
         private val trip: TripRepository,
         private val settings: SettingsRepository,
+        private val places: PlacesFeed,
     ) : ViewModel() {
         val mode: SearchMode =
             savedState.toRoute<SearchDest>().let { d ->
@@ -156,13 +162,13 @@ class SearchViewModel
                         emit(
                             try {
                                 val route = trip.route
-                                val places =
+                                val found =
                                     if (mode.stop && route != null) {
                                         search.alongRoute(category, route.points, origin)
                                     } else {
                                         search.nearby(category, origin)
                                     }
-                                SearchUiState(q, places, origin = origin)
+                                SearchUiState(q, found, origin = origin)
                             } catch (e: ServiceException) {
                                 SearchUiState(q, error = e.message, origin = origin)
                             },
@@ -181,6 +187,13 @@ class SearchViewModel
                             SearchUiState(q, error = e.message, origin = origin)
                         },
                     )
+                }.transformLatest { s ->
+                    emit(s)
+                    // Charging results first show at once, then with their live details.
+                    if (category.value == PlaceCategory.CHARGING && !s.loading && s.results.isNotEmpty()) {
+                        val details = places.chargingFor(s.results)
+                        if (details.isNotEmpty()) emit(s.copy(charging = details))
+                    }
                 }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchUiState())
 
         /** Plans a route to [place], stores it as Thuis or Werk, or adds it as a stop. */
@@ -345,9 +358,14 @@ fun SearchScreen(
             }
             LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(state.results, key = { it.name + it.detail + it.point }) { place ->
+                    val live = state.charging[place]
                     ListRow(
                         title = place.name,
-                        subtitle = place.detail.ifBlank { null },
+                        // Power and price first: what the driver chooses a charger by.
+                        subtitle =
+                            listOfNotNull(live?.summary, place.detail.ifBlank { null })
+                                .joinToString(" · ")
+                                .ifEmpty { null },
                         trailing = state.origin?.let { Format.distance(it.distanceTo(place.point).roundToInt()) },
                         iconKey = mode.category?.iconKey ?: "pin",
                         onClick = { onPick(place) },
