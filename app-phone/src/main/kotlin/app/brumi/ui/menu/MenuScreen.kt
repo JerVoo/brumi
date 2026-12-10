@@ -1,5 +1,6 @@
 package app.brumi.ui.menu
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.border
@@ -19,6 +20,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -28,8 +32,10 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.brumi.BuildConfig
 import app.brumi.core.data.settings.AppSettings
 import app.brumi.core.data.settings.SavedPlace
+import app.brumi.core.map.IMAGERY_CREDITS
 import app.brumi.core.map.PlaceholderMap
 import app.brumi.core.map.PlaceholderScene
 import app.brumi.core.model.DayNightMode
@@ -68,6 +74,7 @@ data class MenuUiState(
     val trackPoints: Int = 0,
     val testRangeKm: Int = 0,
     val stops: List<Place> = emptyList(),
+    val appVersion: String = "",
 )
 
 data class MenuActions(
@@ -138,6 +145,7 @@ fun MenuRoute(
                 testRangeKm = settings.testRangeKm,
                 trackPoints = trackPoints,
                 stops = stops,
+                appVersion = BuildConfig.VERSION_NAME,
             ),
         actions =
             MenuActions(
@@ -171,9 +179,22 @@ fun MenuRoute(
     )
 }
 
+/** The menu's pages: a short main page, and one page per group of settings. */
+enum class MenuPage(val title: String) {
+    MAIN("Menu"),
+    DISPLAY("Weergave"),
+    ROUTE("Route"),
+    MAP("Kaart"),
+    WARNINGS("Waarschuwingen"),
+    DEVELOPER("Ontwikkelaar"),
+    ABOUT("Over Brumi"),
+}
+
 @Composable
-fun MenuScreen(state: MenuUiState, actions: MenuActions) {
+fun MenuScreen(state: MenuUiState, actions: MenuActions, initialPage: MenuPage = MenuPage.MAIN) {
     val t = BrumiTheme.current
+    var page by rememberSaveable { mutableStateOf(initialPage) }
+    BackHandler(enabled = page != MenuPage.MAIN) { page = MenuPage.MAIN }
     ThemedBackground(Modifier.fillMaxSize()) {
         Column(
             Modifier
@@ -187,131 +208,258 @@ fun MenuScreen(state: MenuUiState, actions: MenuActions) {
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                SectionTitle("Menu", Modifier.weight(1f))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (page != MenuPage.MAIN) {
+                    t.slots.actionButton(
+                        ActionButtonParams(null, "back", { page = MenuPage.MAIN }, contentDescription = "Terug"),
+                        Modifier,
+                    )
+                }
+                SectionTitle(page.title, Modifier.weight(1f))
                 t.slots.actionButton(
                     ActionButtonParams("Klaar", null, actions.onClose, ButtonEmphasis.Primary),
                     Modifier,
                 )
             }
-
-            if (state.navigating) {
-                Text(t.typography.transform("Rit"), style = t.typography.title, color = t.colors.onPanel)
-                ListRow(
-                    title = "Tussenstop toevoegen",
-                    subtitle = "Zoeken, of tanken, laden en parkeren langs de route",
-                    iconKey = "pin_add",
-                    onClick = actions.onAddStop,
-                )
-                if (state.stops.isNotEmpty()) {
-                    ListRow(
-                        title = "Tussenstop verwijderen",
-                        subtitle = state.stops.joinToString(", ") { it.name },
-                        iconKey = "trash",
-                        onClick = actions.onRemoveStops,
+            when (page) {
+                MenuPage.MAIN -> MainPage(state, actions) { page = it }
+                MenuPage.DISPLAY -> DisplayPage(state, actions)
+                MenuPage.ROUTE -> {
+                    ToggleRow("Snelwegen vermijden", state.avoidMotorways, actions.onAvoidMotorways)
+                    ToggleRow("Tol vermijden", state.avoidTolls, actions.onAvoidTolls)
+                    ToggleRow("Veerboten vermijden", state.avoidFerries, actions.onAvoidFerries)
+                }
+                MenuPage.MAP -> {
+                    ToggleRow("Laadpalen tonen", state.showCharging, actions.onShowCharging)
+                    ToggleRow("Tankstations tonen", state.showFuel, actions.onShowFuel)
+                }
+                MenuPage.WARNINGS -> {
+                    StepperRow(
+                        "Snelheidsmarge",
+                        "${state.speedMarginKmh} km/u",
+                        onMinus = { actions.onSpeedMargin(state.speedMarginKmh - 1) },
+                        onPlus = { actions.onSpeedMargin(state.speedMarginKmh + 1) },
+                    )
+                    ToggleRow("Geluid bij te hard rijden", state.speedWarningSound, actions.onSpeedWarningSound)
+                    ToggleRow(
+                        "Vragen of meldingen kloppen",
+                        state.askReportConfirmation,
+                        actions.onAskReportConfirmation,
                     )
                 }
-            }
-
-            Text(t.typography.transform("Thema"), style = t.typography.title, color = t.colors.onPanel)
-            state.themes.groupBy { it.group }.forEach { (group, themes) ->
-                Text(t.typography.transform(group), style = t.typography.caption, color = t.colors.onPanel)
-                themes.chunked(3).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        row.forEach { spec ->
-                            ThemeTile(
-                                spec = spec,
-                                selected = spec.id == state.selectedThemeId,
-                                isNight = t.isNight,
-                                onClick = { actions.onTheme(spec.id) },
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                        repeat(3 - row.size) { Box(Modifier.weight(1f)) }
-                    }
-                }
-            }
-
-            Text(t.typography.transform("Dag en nacht"), style = t.typography.title, color = t.colors.onPanel)
-            DayNightMode.entries.forEach { mode ->
-                ListRow(
-                    title = mode.label,
-                    selected = mode == state.dayNightMode,
-                    onClick = { actions.onDayNight(mode) },
-                )
-            }
-
-            Text(t.typography.transform("Mijn plaatsen"), style = t.typography.title, color = t.colors.onPanel)
-            SavedPlace.entries.forEach { which ->
-                val place = if (which == SavedPlace.HOME) state.home else state.work
-                ListRow(
-                    title = which.label,
-                    subtitle =
-                        place?.let { listOf(it.name, it.detail).filter { s -> s.isNotBlank() }.joinToString(", ") }
-                            ?: "Nog niet ingesteld",
-                    iconKey = if (which == SavedPlace.HOME) "home" else "work",
-                    trailing = if (place == null) "Instellen" else "Wijzigen",
-                    onClick = { actions.onEditSaved(which) },
-                )
-            }
-
-            Text(t.typography.transform("Route"), style = t.typography.title, color = t.colors.onPanel)
-            ToggleRow("Snelwegen vermijden", state.avoidMotorways, actions.onAvoidMotorways)
-            ToggleRow("Tol vermijden", state.avoidTolls, actions.onAvoidTolls)
-            ToggleRow("Veerboten vermijden", state.avoidFerries, actions.onAvoidFerries)
-
-            Text(t.typography.transform("Kaart"), style = t.typography.title, color = t.colors.onPanel)
-            ToggleRow("Laadpalen tonen", state.showCharging, actions.onShowCharging)
-            ToggleRow("Tankstations tonen", state.showFuel, actions.onShowFuel)
-
-            Text(t.typography.transform("Rijden"), style = t.typography.title, color = t.colors.onPanel)
-            ToggleRow("Gesproken instructies", state.spokenInstructions, actions.onSpoken)
-            ToggleRow("Vragen of meldingen kloppen", state.askReportConfirmation, actions.onAskReportConfirmation)
-            StepperRow(
-                "Snelheidsmarge",
-                "${state.speedMarginKmh} km/u",
-                onMinus = { actions.onSpeedMargin(state.speedMarginKmh - 1) },
-                onPlus = { actions.onSpeedMargin(state.speedMarginKmh + 1) },
-            )
-            ToggleRow("Geluid bij te hard rijden", state.speedWarningSound, actions.onSpeedWarningSound)
-
-            state.simulationSpeed?.let { speed ->
-                Text(t.typography.transform("Ontwikkelaar"), style = t.typography.title, color = t.colors.onPanel)
-                StepperRow(
-                    "Snelheid simulatie",
-                    "${speed.formatFactor()}×",
-                    onMinus = { actions.onSimulationSpeed(SIM_SPEEDS.lastOrNull { it < speed } ?: speed) },
-                    onPlus = { actions.onSimulationSpeed(SIM_SPEEDS.firstOrNull { it > speed } ?: speed) },
-                )
-                // A pretend electric car, to try charging stops without Android Auto.
-                StepperRow(
-                    "Test-actieradius",
-                    if (state.testRangeKm == 0) "uit" else "${state.testRangeKm} km",
-                    onMinus = { actions.onTestRange(state.testRangeKm - 25) },
-                    onPlus = { actions.onTestRange(state.testRangeKm + 25) },
-                )
-                ListRow(
-                    title = "GPS-spoor (GPX) laden",
-                    subtitle =
-                        if (state.trackPoints > 0) {
-                            "${state.trackPoints} punten geladen: kies Spoor bij de route"
-                        } else {
-                            "Speelt een opgenomen rit af in plaats van GPS"
-                        },
-                    iconKey = "route",
-                    onClick = actions.onLoadTrack,
-                )
-            }
-
-            if (state.navigating) {
-                t.slots.actionButton(
-                    ActionButtonParams("Navigatie stoppen", "stop", actions.onStopNavigation, ButtonEmphasis.Danger),
-                    Modifier.fillMaxWidth(),
-                )
+                MenuPage.DEVELOPER -> DeveloperPage(state, actions)
+                MenuPage.ABOUT -> AboutPage(state)
             }
         }
     }
 }
+
+@Composable
+private fun MainPage(state: MenuUiState, actions: MenuActions, open: (MenuPage) -> Unit) {
+    val t = BrumiTheme.current
+    if (state.navigating) {
+        GroupTitle("Rit")
+        ListRow(
+            title = "Tussenstop toevoegen",
+            subtitle = "Zoeken, of tanken, laden en parkeren langs de route",
+            iconKey = "pin_add",
+            onClick = actions.onAddStop,
+        )
+        if (state.stops.isNotEmpty()) {
+            ListRow(
+                title = "Tussenstop verwijderen",
+                subtitle = state.stops.joinToString(", ") { it.name },
+                iconKey = "trash",
+                onClick = actions.onRemoveStops,
+            )
+        }
+        t.slots.actionButton(
+            ActionButtonParams("Navigatie stoppen", "stop", actions.onStopNavigation, ButtonEmphasis.Danger),
+            Modifier.fillMaxWidth(),
+        )
+    }
+
+    GroupTitle("Snel")
+    ToggleRow("Gesproken instructies", state.spokenInstructions, actions.onSpoken)
+    ToggleRow("Geluid bij te hard rijden", state.speedWarningSound, actions.onSpeedWarningSound)
+
+    GroupTitle("Mijn plaatsen")
+    SavedPlace.entries.forEach { which ->
+        val place = if (which == SavedPlace.HOME) state.home else state.work
+        ListRow(
+            title = which.label,
+            subtitle =
+                place?.let { listOf(it.name, it.detail).filter { s -> s.isNotBlank() }.joinToString(", ") }
+                    ?: "Nog niet ingesteld",
+            iconKey = if (which == SavedPlace.HOME) "home" else "work",
+            trailing = if (place == null) "Instellen" else "Wijzigen",
+            onClick = { actions.onEditSaved(which) },
+        )
+    }
+
+    GroupTitle("Instellingen")
+    val theme = state.themes.firstOrNull { it.id == state.selectedThemeId }?.name
+    PageRow(
+        MenuPage.DISPLAY,
+        listOfNotNull(
+            theme,
+            state.dayNightMode.label.replaceFirstChar {
+                it.lowercase()
+            },
+        ).joinToString(" · "),
+        open,
+    )
+    PageRow(MenuPage.ROUTE, state.routeSummary(), open)
+    PageRow(MenuPage.MAP, state.mapSummary(), open)
+    PageRow(MenuPage.WARNINGS, "Marge ${state.speedMarginKmh} km/u", open)
+    if (state.simulationSpeed != null) PageRow(MenuPage.DEVELOPER, "Simulatie, actieradius, GPS-spoor", open)
+    PageRow(MenuPage.ABOUT, listOf("Versie ${state.appVersion}", "bronnen", "privacy").joinToString(" · "), open)
+}
+
+@Composable
+private fun DisplayPage(state: MenuUiState, actions: MenuActions) {
+    val t = BrumiTheme.current
+    GroupTitle("Dag en nacht")
+    DayNightMode.entries.chunked(2).forEach { row ->
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            row.forEach { mode ->
+                t.slots.actionButton(
+                    ActionButtonParams(
+                        mode.short,
+                        null,
+                        { actions.onDayNight(mode) },
+                        contentDescription = mode.label,
+                        selected = mode == state.dayNightMode,
+                    ),
+                    Modifier.weight(1f),
+                )
+            }
+        }
+    }
+
+    GroupTitle("Thema")
+    state.themes.groupBy { it.group }.forEach { (group, themes) ->
+        Text(t.typography.transform(group), style = t.typography.caption, color = t.colors.onPanel)
+        themes.chunked(3).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { spec ->
+                    ThemeTile(
+                        spec = spec,
+                        selected = spec.id == state.selectedThemeId,
+                        isNight = t.isNight,
+                        onClick = { actions.onTheme(spec.id) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                repeat(3 - row.size) { Box(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DeveloperPage(state: MenuUiState, actions: MenuActions) {
+    val speed = state.simulationSpeed ?: return
+    StepperRow(
+        "Snelheid simulatie",
+        "${speed.formatFactor()}×",
+        onMinus = { actions.onSimulationSpeed(SIM_SPEEDS.lastOrNull { it < speed } ?: speed) },
+        onPlus = { actions.onSimulationSpeed(SIM_SPEEDS.firstOrNull { it > speed } ?: speed) },
+    )
+    // A pretend electric car, to try charging stops without Android Auto.
+    StepperRow(
+        "Test-actieradius",
+        if (state.testRangeKm == 0) "uit" else "${state.testRangeKm} km",
+        onMinus = { actions.onTestRange(state.testRangeKm - 25) },
+        onPlus = { actions.onTestRange(state.testRangeKm + 25) },
+    )
+    ListRow(
+        title = "GPS-spoor (GPX) laden",
+        subtitle =
+            if (state.trackPoints > 0) {
+                "${state.trackPoints} punten geladen: kies Spoor bij de route"
+            } else {
+                "Speelt een opgenomen rit af in plaats van GPS"
+            },
+        iconKey = "route",
+        onClick = actions.onLoadTrack,
+    )
+}
+
+@Composable
+private fun AboutPage(state: MenuUiState) {
+    val t = BrumiTheme.current
+    Text(
+        "Brumi is een navigatie-app voor Nederland, België, Luxemburg en Duitsland, voor telefoon en Android Auto, " +
+            "met live verkeer, snelheidslimieten, matrixborden en meldingen.",
+        style = t.typography.body,
+        color = t.colors.onPanel,
+    )
+    ListRow(title = "Versie", trailing = state.appVersion)
+
+    GroupTitle("Privacy")
+    Text(
+        "Je ritten blijven op je telefoon. De server krijgt alleen wat nodig is voor verkeer, limieten en meldingen, " +
+            "en bewaart geen ritgeschiedenis die naar jou te herleiden is.",
+        style = t.typography.body,
+        color = t.colors.onPanel,
+    )
+
+    GroupTitle("Bronnen")
+    ABOUT_SOURCES.forEach { (title, what) ->
+        Column {
+            Text(title, style = t.typography.label, color = t.colors.onPanel)
+            Text(what, style = t.typography.caption, color = t.colors.onPanel)
+        }
+    }
+}
+
+/** A heading for a group of rows. */
+@Composable
+private fun GroupTitle(text: String) {
+    val t = BrumiTheme.current
+    Text(t.typography.transform(text), style = t.typography.title, color = t.colors.onPanel)
+}
+
+/** A row that opens a page, with its current settings below the name. */
+@Composable
+private fun PageRow(page: MenuPage, summary: String, open: (MenuPage) -> Unit) {
+    ListRow(title = page.title, subtitle = summary, trailing = "›", onClick = { open(page) })
+}
+
+private fun MenuUiState.routeSummary(): String =
+    listOfNotNull(
+        "geen snelwegen".takeIf { avoidMotorways },
+        "geen tol".takeIf { avoidTolls },
+        "geen veerboten".takeIf { avoidFerries },
+    ).joinToString(", ").ifEmpty { "Snelste route" }.replaceFirstChar { it.uppercase() }
+
+private fun MenuUiState.mapSummary(): String =
+    listOfNotNull("laadpalen".takeIf { showCharging }, "tankstations".takeIf { showFuel })
+        .joinToString(", ")
+        .ifEmpty { "Geen extra's" }
+        .replaceFirstChar { it.uppercase() }
+
+/** Short name for the day and night buttons, so it fits on one line in wide fonts too. */
+private val DayNightMode.short: String
+    get() =
+        when (this) {
+            DayNightMode.SUN -> "Automatisch"
+            DayNightMode.SYSTEM -> "Systeem"
+            DayNightMode.DAY -> "Dag"
+            DayNightMode.NIGHT -> "Nacht"
+        }
+
+private val ABOUT_SOURCES =
+    listOf(
+        "OpenStreetMap" to "Kaartgegevens, tankstations en snelheidslimieten · © OpenStreetMap-bijdragers (ODbL)",
+        "OpenFreeMap" to "Kaarttegels",
+        "Valhalla (FOSSGIS)" to "Routes",
+        "Photon (Komoot)" to "Zoeken naar adressen en plaatsen",
+        "NDW" to "Verkeer, files, matrixborden en laadpalen in Nederland",
+        "Luchtfoto's" to IMAGERY_CREDITS.removePrefix("Luchtfoto's: "),
+        "MapLibre" to "Kaartweergave",
+    )
 
 private val SIM_SPEEDS = listOf(0.5f, 1f, 2f, 4f, 8f)
 
