@@ -1,13 +1,13 @@
 package app.brumi.core.model
 
 /** What kind of vehicle. */
-enum class VehicleType(val label: String) {
-    CAR("Auto"),
-    MOTORCYCLE("Motor"),
-    VAN("Bestelbus"),
-    CAMPER("Camper"),
-    TRUCK("Vrachtwagen"),
-    BUS("Bus"),
+enum class VehicleType(val label: String, val icon: String) {
+    CAR("Auto", "car"),
+    MOTORCYCLE("Motor", "motorcycle"),
+    VAN("Bestelbus", "van"),
+    CAMPER("Camper", "camper"),
+    TRUCK("Vrachtwagen", "truck"),
+    BUS("Bus", "bus"),
 }
 
 /** Fuels as the vehicle takes them and fuel stations sell them; [key] as the server names them. */

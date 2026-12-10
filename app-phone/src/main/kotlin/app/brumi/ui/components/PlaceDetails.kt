@@ -23,6 +23,7 @@ import app.brumi.core.model.MapPlace
 import app.brumi.core.model.Place
 import app.brumi.core.model.PlaceKind
 import app.brumi.core.theme.BrumiTheme
+import app.brumi.core.theme.components.ThemedIcon
 import app.brumi.core.theme.components.themedSurface
 import app.brumi.core.theme.slots.ActionButtonParams
 import app.brumi.core.theme.slots.ButtonEmphasis
@@ -74,20 +75,26 @@ fun PlaceDetailsPage(
             )
             sections(place).forEach { (heading, lines) ->
                 Text(t.typography.transform(heading), style = t.typography.title, color = t.colors.onPanel)
-                lines.forEach { (label, value) ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                lines.forEach { line ->
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Text(
-                            label,
+                            line.label,
                             style = t.typography.body,
                             color = t.colors.onPanelMuted,
                             modifier = Modifier.weight(0.45f),
                         )
-                        Text(
-                            value,
-                            style = t.typography.body,
-                            color = t.colors.onPanel,
-                            modifier = Modifier.weight(0.55f),
-                        )
+                        Row(
+                            Modifier.weight(0.55f),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            line.icon?.let { ThemedIcon(it, t.colors.onPanel, size = 24.dp) }
+                            Text(line.value, style = t.typography.body, color = t.colors.onPanel)
+                        }
                     }
                 }
             }
@@ -98,25 +105,23 @@ fun PlaceDetailsPage(
 private fun displayName(place: MapPlace): String =
     place.title ?: place.name ?: if (place.kind == PlaceKind.CHARGING) "Laadlocatie" else "Tankstation"
 
-/** Headed groups of label and value lines for the page. */
-internal fun sections(place: MapPlace): List<Pair<String, List<Pair<String, String>>>> {
+/** A label and its value, with an optional icon before the value (a plug). */
+internal data class DetailLine(val label: String, val value: String, val icon: String? = null)
+
+private infix fun String.line(value: String) = DetailLine(this, value)
+
+/** Headed groups of lines for the page. The brand is in the name already, so it has no line of its own. */
+internal fun sections(place: MapPlace): List<Pair<String, List<DetailLine>>> {
     if (place.kind == PlaceKind.FUEL) {
         val about =
             listOfNotNull(
-                place.title?.let { "Naam" to it },
-                place.name?.let { "Merk" to it },
-                place.address?.let { "Adres" to it },
-                ("Brandstoffen" to place.fuels.sortedBy { it.ordinal }.joinToString(", ") { it.label })
+                place.address?.let { "Adres" line it },
+                ("Brandstoffen" line place.fuels.sortedBy { it.ordinal }.joinToString(", ") { it.label })
                     .takeIf { place.fuels.isNotEmpty() },
             )
-        return listOf("Gegevens" to about.ifEmpty { listOf("Gegevens" to "Onbekend") })
+        return listOf("Gegevens" to about.ifEmpty { listOf("Brandstoffen" line "Niet bekend") })
     }
-    val about =
-        listOfNotNull(
-            place.title?.let { "Locatie" to it },
-            place.name?.let { "Merk" to it },
-            place.address?.let { "Adres" to it },
-        )
+    val about = listOfNotNull(place.address?.let { "Adres" line it })
     val total = place.total
     val free =
         when {
@@ -126,12 +131,12 @@ internal fun sections(place: MapPlace): List<Pair<String, List<Pair<String, Stri
         }
     val charging =
         listOfNotNull(
-            free?.let { "Laadplekken" to it },
-            place.maxKw?.let { "Laadcapaciteit" to "tot $it kW" },
+            free?.let { "Laadplekken" line it },
+            place.maxKw?.let { "Laadcapaciteit" line "tot $it kW" },
         ) +
             place.connectors.entries
                 .sortedByDescending { it.value ?: 0 }
-                .map { (c, kw) -> "Stekker" to (if (kw != null) "${c.label} · $kw kW" else c.label) }
+                .map { (c, kw) -> DetailLine("Stekker", if (kw != null) "${c.label} · $kw kW" else c.label, c.icon) }
     val prices = prices(place.tariff ?: place.pricePerKwh?.let { ChargingTariff(perKwh = it) })
     return listOfNotNull(
         ("Gegevens" to about).takeIf { about.isNotEmpty() },
@@ -140,19 +145,19 @@ internal fun sections(place: MapPlace): List<Pair<String, List<Pair<String, Stri
     )
 }
 
-private fun prices(t: ChargingTariff?): List<Pair<String, String>> {
-    if (t == null) return listOf("Tarief" to "Niet bekend")
+private fun prices(t: ChargingTariff?): List<DetailLine> {
+    if (t == null) return listOf("Tarief" line "Niet bekend")
     val lines =
         listOfNotNull(
-            t.perKwh?.let { "Per kWh" to euro(it) },
-            t.perSession?.let { "Starttarief" to "${euro(it)} per sessie" },
-            t.perHour?.let { "Laadtijd" to "${euro(it)} per uur" },
+            t.perKwh?.let { "Per kWh" line euro(it) },
+            t.perSession?.let { "Starttarief" line "${euro(it)} per sessie" },
+            t.perHour?.let { "Laadtijd" line "${euro(it)} per uur" },
             t.idlePerHour?.let { idle ->
-                "Blokkeertarief" to
-                    "${euro(idle)} per uur" + (t.idleAfterMinutes?.let { " na ${minutes(it)}" } ?: "")
+                "Blokkeertarief" line
+                    ("${euro(idle)} per uur" + (t.idleAfterMinutes?.let { " na ${minutes(it)}" } ?: ""))
             },
         )
-    return lines.ifEmpty { listOf("Tarief" to "Niet bekend") }
+    return lines.ifEmpty { listOf("Tarief" line "Niet bekend") }
 }
 
 private fun minutes(m: Int): String = if (m % 60 == 0) "${m / 60} uur" else "$m min"

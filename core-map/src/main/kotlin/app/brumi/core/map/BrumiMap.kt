@@ -1,7 +1,6 @@
 package app.brumi.core.map
 
 import android.os.SystemClock
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,7 +25,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -107,6 +105,10 @@ fun ThemedMap(
     onVisibleArea: ((MapArea) -> Unit)? = null,
     /** A tap on a charging location or fuel station; null: not tappable. */
     onPlaceClick: ((MapPlace) -> Unit)? = null,
+    /** Called when the map gets turned away from north, or back. */
+    onRotated: ((Boolean) -> Unit)? = null,
+    /** Raise to turn the map back to north. */
+    northUp: Int = 0,
 ) {
     val source = LocalMapSource.current
     if (source == null || camera == null) {
@@ -140,6 +142,8 @@ fun ThemedMap(
             marks,
             onVisibleArea,
             onPlaceClick,
+            onRotated,
+            northUp,
         )
     }
 }
@@ -175,6 +179,8 @@ private fun BrumiMap(
     marks: List<MapMark>,
     onVisibleArea: ((MapArea) -> Unit)?,
     onPlaceClick: ((MapPlace) -> Unit)?,
+    onRotated: ((Boolean) -> Unit)?,
+    northUp: Int,
 ) {
     val theme = BrumiTheme.current
     val context = LocalContext.current
@@ -193,6 +199,10 @@ private fun BrumiMap(
     var style by remember { mutableStateOf<Style?>(null) }
     val onMoved by rememberUpdatedState(onUserMovedMap)
     val onLong by rememberUpdatedState(onLongPress)
+    val onPlace by rememberUpdatedState(onPlaceClick)
+    val currentMarks by rememberUpdatedState(marks)
+    val onRotate by rememberUpdatedState(onRotated)
+    val rotated = remember { BooleanArray(1) }
     // Bumped on every camera move. Overlays tied to a coordinate read it while being placed, not while being
     // composed: a pan then only moves them, in the same frame as the map, without rebuilding the screen.
     var cameraTick by remember { mutableIntStateOf(0) }
@@ -254,7 +264,21 @@ private fun BrumiMap(
             m.addOnCameraMoveStartedListener { reason ->
                 if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) onMoved()
             }
-            m.addOnCameraMoveListener { cameraTick++ }
+            m.addOnCameraMoveListener {
+                cameraTick++
+                val bearing = m.cameraPosition.bearing
+                val now = bearing > NORTH_MARGIN && bearing < 360 - NORTH_MARGIN
+                if (now != rotated[0]) {
+                    rotated[0] = now
+                    onRotate?.invoke(now)
+                }
+            }
+            m.addOnMapClickListener { latLng ->
+                val handler = onPlace ?: return@addOnMapClickListener false
+                val hit = placeAt(m, latLng, currentMarks, context.resources.displayMetrics.density)
+                hit?.let(handler)
+                hit != null
+            }
             m.addOnMapLongClickListener { latLng ->
                 val handler = onLong ?: return@addOnMapLongClickListener false
                 handler(GeoPoint(latLng.latitude, latLng.longitude))
@@ -267,6 +291,10 @@ private fun BrumiMap(
         val m = map ?: return@LaunchedEffect
         style = null
         m.setStyle(Style.Builder().fromJson(styleJson)) { loaded -> style = loaded }
+    }
+    LaunchedEffect(map, northUp) {
+        val m = map ?: return@LaunchedEffect
+        if (northUp > 0) m.animateCamera(CameraUpdateFactory.bearingTo(0.0), NORTH_MILLIS)
     }
     LaunchedEffect(style, route) {
         style?.getSourceAs<GeoJsonSource>(MapStyle.ROUTE_SOURCE)?.setGeoJson(
@@ -390,17 +418,8 @@ private fun BrumiMap(
                                 val expanded by remember(m) {
                                     derivedStateOf { tick().let { m.cameraPosition.zoom >= PLACE_EXPANDED_ZOOM } }
                                 }
-                                val tap = onPlaceClick
-                                theme.slots.mapPlace(
-                                    MapPlaceParams(mark.place, expanded),
-                                    if (tap ==
-                                        null
-                                    ) {
-                                        Modifier
-                                    } else {
-                                        Modifier.clickable(role = Role.Button) { tap(mark.place) }
-                                    },
-                                )
+                                // Taps come through the map's own click listener: a marker never stops a pan.
+                                theme.slots.mapPlace(MapPlaceParams(mark.place, expanded), Modifier)
                             }
                         is MapMark.Gantry ->
                             AtPoint(m, mark.point, tick, bottom = true) {
@@ -446,6 +465,33 @@ private fun BrumiMap(
         }
     }
 }
+
+/**
+ * The charging or fuel place drawn where the map was tapped: within reach of its disc, or of its card when zoomed
+ * in far enough for cards. The nearest wins.
+ */
+private fun placeAt(m: MapLibreMap, at: LatLng, marks: List<MapMark>, density: Float): MapPlace? {
+    val zoom = m.cameraPosition.zoom
+    if (zoom < PLACE_ZOOM) return null
+    val tap = m.projection.toScreenLocation(at)
+    val halfWidth = (if (zoom >= PLACE_EXPANDED_ZOOM) CARD_HALF_WIDTH_DP else DISC_REACH_DP) * density
+    val halfHeight = (if (zoom >= PLACE_EXPANDED_ZOOM) CARD_HALF_HEIGHT_DP else DISC_REACH_DP) * density
+    return marks
+        .filterIsInstance<MapMark.Place>()
+        .map { it to m.projection.toScreenLocation(LatLng(it.point.lat, it.point.lon)) }
+        .filter { (_, p) -> kotlin.math.abs(p.x - tap.x) <= halfWidth && kotlin.math.abs(p.y - tap.y) <= halfHeight }
+        .minByOrNull { (_, p) -> (p.x - tap.x) * (p.x - tap.x) + (p.y - tap.y) * (p.y - tap.y) }
+        ?.first
+        ?.place
+}
+
+/** Degrees from north before the map counts as turned. */
+private const val NORTH_MARGIN = 1.0
+private const val NORTH_MILLIS = 400
+
+private const val DISC_REACH_DP = 22f
+private const val CARD_HALF_WIDTH_DP = 70f
+private const val CARD_HALF_HEIGHT_DP = 22f
 
 /** The last camera of any map, so a new map continues where the previous one was. */
 private object LastCamera {

@@ -30,7 +30,10 @@ data class Instruction(
     val exitNumber: String? = null,
     /** On a roundabout: which exit to take (1 = the first). */
     val roundaboutExit: Int? = null,
-)
+) {
+    /** The same for every distance to the same maneuver; changes when the next maneuver comes up. */
+    val maneuverKey: Any get() = listOf(maneuver, road, towards, exitNumber, roundaboutExit)
+}
 
 /** Direction a lane allows, as in OSM `turn:lanes`. */
 enum class LaneDirection(val iconKey: String) {
