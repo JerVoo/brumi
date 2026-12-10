@@ -137,7 +137,7 @@ class BrumiTraffic(
     override suspend fun area(west: Double, south: Double, east: Double, north: Double): String {
         if (!available) throw ServiceException("Geen Brumi-server ingesteld")
         val box = listOf(west, south, east, north).joinToString(",") { "%.5f".format(Locale.ROOT, it) }
-        return http.get("$base/v1/traffic/area?bbox=$box").toString()
+        return http.get("$base/v1/traffic/area?bbox=$box&flow=1").toString()
     }
 }
 

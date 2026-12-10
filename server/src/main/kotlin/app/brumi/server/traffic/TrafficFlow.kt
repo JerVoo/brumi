@@ -72,11 +72,19 @@ class SegmentShapes(
     private val queue = Channel<Pair<MeasurementSite, MeasurementSite>>(capacity = QUEUE)
     private val http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build()
 
-    fun shape(a: MeasurementSite, b: MeasurementSite): List<LatLon> {
+    /** The road from [a] to [b], or null while it is not known yet (it is then asked for). */
+    fun shape(a: MeasurementSite, b: MeasurementSite): List<LatLon>? {
         val key = "${a.id}>${b.id}"
         cache[key]?.let { return it }
         if (routingUrl != null && asked.add(key)) queue.trySend(a to b)
-        return listOf(a.position, b.position)
+        return known[key]
+    }
+
+    /** Shapes set directly (tests). */
+    private val known = ConcurrentHashMap<String, List<LatLon>>()
+
+    fun put(a: MeasurementSite, b: MeasurementSite, line: List<LatLon>) {
+        known["${a.id}>${b.id}"] = line
     }
 
     /** Asks the routing server for one shape at a time, gently. */
@@ -137,6 +145,6 @@ class SegmentShapes(
 
     private companion object {
         const val QUEUE = 5_000
-        const val PAUSE_MS = 1_000L
+        const val PAUSE_MS = 2_000L
     }
 }

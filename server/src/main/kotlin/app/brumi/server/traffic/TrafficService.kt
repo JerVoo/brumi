@@ -167,7 +167,11 @@ class TrafficService(
     }
 
     /** GeoJSON for the traffic layer on the map: situations as lines, slow sites as points. */
-    fun area(box: BBox): String {
+    /** [withFlow]: the client draws slow road as lines ("flow=1"); older apps get dots only. */
+    fun area(
+        box: BBox,
+        withFlow: Boolean = false,
+    ): String {
         val s = snapshot
         val features = mutableListOf<kotlinx.serialization.json.JsonObject>()
         s.situations.filter { sit -> sit.line.any { it in box } }.forEach { sit ->
@@ -178,7 +182,16 @@ class TrafficService(
                     mapOf("type" to sit.type, "level" to if (sit.type == "file") "file" else "melding", "text" to sit.description),
                 )
         }
-        flow(s, box.grow(SITE_REACH * 4)).forEach { features += it }
+        if (withFlow) {
+            flow(s, box.grow(SITE_REACH * 4)).forEach { features += it }
+        } else {
+            s.speeds.forEach { (id, speed) ->
+                val site = s.sites[id] ?: return@forEach
+                if (site.road?.startsWith("A") == true && speed < BUSY_KMH && site.position in box) {
+                    features += feature("Point", listOf(site.position), mapOf("level" to level(speed)))
+                }
+            }
+        }
         return buildJsonObject {
             put("type", "FeatureCollection")
             put("features", JsonArray(features))
@@ -223,12 +236,16 @@ class TrafficService(
                     break
                 }
                 val line = shapes.shape(site, next)
+                if (line == null) {
+                    // Road shape not known yet: a dot, never a straight line across the map.
+                    out += feature("Point", listOf(site.position), mapOf("level" to level(speed)))
+                }
                 val nextSpeed = s.speeds[next.id] ?: speed
                 val v = (speed + nextSpeed) / 2
                 val length = site.position.distanceTo(next.position)
                 delaySeconds += (length / (v.coerceAtLeast(5.0) / 3.6) - length / (FREE_FLOW_KMH / 3.6)).coerceAtLeast(0.0)
-                out += feature("LineString", line, mapOf("level" to level(v), "flow" to "1"))
-                chain += line
+                if (line != null) out += feature("LineString", line, mapOf("level" to level(v), "flow" to "1"))
+                chain += line ?: listOf(site.position)
                 id = nextId.takeIf { slow(it) != null }
             }
             val minutes = (delaySeconds / 60).toInt()
