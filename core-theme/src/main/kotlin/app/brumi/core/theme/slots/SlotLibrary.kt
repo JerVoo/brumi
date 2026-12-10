@@ -53,6 +53,23 @@ object SlotLibrary {
                     "vehicle" to { s -> s.copy(vehicle = ArcadeSlots.vehicle) },
                     "mapMarker" to { s -> s.copy(mapMarker = ArcadeSlots.marker) },
                 ),
+            "kerst" to
+                mapOf(
+                    "vehicle" to { s -> s.copy(vehicle = SeasonSlots.sleigh) },
+                    "mapDecoration" to { s -> s.copy(mapDecoration = SeasonSlots.christmasDecor) },
+                ),
+            "oudnieuw" to
+                mapOf(
+                    "vehicle" to { s -> s.copy(vehicle = SeasonSlots.rocket) },
+                    "mapDecoration" to { s -> s.copy(mapDecoration = SeasonSlots.fireworkDecor) },
+                ),
+            "halloween" to
+                mapOf(
+                    "vehicle" to { s -> s.copy(vehicle = SeasonSlots.pumpkin) },
+                    "mapDecoration" to { s -> s.copy(mapDecoration = SeasonSlots.halloweenDecor) },
+                ),
+            "bordspel" to mapOf("vehicle" to { s -> s.copy(vehicle = SeasonSlots.pawn) }),
+            "bouwsteentjes" to mapOf("vehicle" to { s -> s.copy(vehicle = SeasonSlots.brick) }),
         )
 
     /** Style names, for documentation and tests. */

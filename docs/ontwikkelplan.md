@@ -625,3 +625,8 @@ Nu leest de server ongeveer 17.000 meetpunten in plaats van 4.200, en zag hij om
 - De zoom volgt de snelheid: 17 tot 30 km/u, en geleidelijk uit tot ongeveer 15,1 bij 130 km/u. Vlak voor een afslag zoomt de kaart nog steeds in.
 - Terug uit de achtergrond: het positiefilter begint opnieuw, de app vraagt meteen een verse positie op, en de kaart springt daar direct heen in plaats van erheen te glijden.
 **2026-12-10** — Waarschuwingen naast de weg, zoals in de ontwerpen: meldingen, incidenten en snelheidswijzigingen staan niet meer op de weg. Ze staan ernaast als kaartje met het thema-icoon (of snelheidsbord) en een label, met een lijntje naar een stip op de exacte plek. Dit gebeurt via het nieuwe slot `mapCallout`, zodat thema's het kunnen vervangen. Het kaartje staat rechts van de weg, behalve als de plek links van het voertuig ligt.
+**2026-12-10** — Themavoertuigen en kaartdecoraties volgens het prototype (`carSvg()` / `deco()`):
+- Voertuigen: arrenslee met rendier (Kerst), vuurpijl (Oud en nieuw), pompoen (Halloween), pion (Bordspel) en blokje (Bouwsteentjes).
+- Kaartdecoraties via het nieuwe slot `mapDecoration`: kerstbomen, cadeaus en sneeuwpoppen; vuurwerk; pompoenen, grafstenen, spookjes en vleermuizen.
+- De decoraties staan op vaste plekken in een raster over de wereld, dus ze bewegen met de kaart mee. Een plek op een weg, de route, water of een label blijft leeg.
+- De kleuren komen uit de extras van de dag- en nachtvariant.

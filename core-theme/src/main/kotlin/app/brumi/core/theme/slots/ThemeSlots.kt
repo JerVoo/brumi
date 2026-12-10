@@ -95,6 +95,12 @@ data class ReportTileParams(val type: ReportType, val onClick: () -> Unit)
 /** The own vehicle on the map. [bearing] in degrees, 0 is north/up. */
 data class VehicleParams(val bearing: Float = 0f, val size: Dp = 52.dp)
 
+/**
+ * One ornament the theme scatters over the map (a Christmas tree, a pumpkin). [index] is stable per place, so
+ * the theme can alternate its ornaments; the map decides where they stand.
+ */
+data class MapDecorationParams(val index: Int, val size: Dp = 34.dp)
+
 /** A hazard drawn on the road on the map. */
 data class MapMarkerParams(val hazard: Hazard)
 
@@ -182,6 +188,8 @@ data class ThemeSlots(
     val reportTooltip: Slot<ReportTooltipParams> = DefaultSlots.reportTooltip,
     val mapCallout: Slot<MapCalloutParams> = DefaultSlots.mapCallout,
     val compactInstruction: Slot<CompactInstructionParams> = DefaultSlots.compactInstruction,
+    /** Map ornaments; null for themes without them. */
+    val mapDecoration: Slot<MapDecorationParams>? = null,
 ) {
     companion object {
         /** Slot names as used in theme packages (`"slots": { "vehicle": "pixel" }`). */
@@ -206,6 +214,7 @@ data class ThemeSlots(
                 "reportTooltip",
                 "mapCallout",
                 "compactInstruction",
+                "mapDecoration",
             )
     }
 }
