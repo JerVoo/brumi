@@ -12,7 +12,9 @@ import app.brumi.core.model.Maneuver
 import app.brumi.core.model.Place
 import app.brumi.core.model.Route
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import org.junit.After
@@ -282,5 +284,34 @@ class RoutingAndSearchTest {
                 null,
             )["exclude_polygons"],
         )
+    }
+
+    @Test
+    fun `staying on the same motorway at a junction needs no instruction, a signed branch does`() {
+        fun route(maneuvers: String) =
+            ValhallaRouter.parse(
+                Json
+                    .parseToJsonElement(
+                        """{"legs":[{"shape":"_izlhA~rlgdF_{geC~ywl@_kwzCn`{nI","maneuvers":[$maneuvers]}],"summary":{"length":30,"time":1200}}""",
+                    ).jsonObject,
+                Place("B", "", GeoPoint(52.1, 5.1)),
+            )
+        val on =
+            """{"type":1,"street_names":["A12","E 35"],"begin_shape_index":0,"length":10,"time":400,
+               "highway":true}"""
+        val arrive = """{"type":4,"begin_shape_index":2,"length":0,"time":0}"""
+        val keepLeft =
+            """{"type":24,"street_names":["A12","E 35"],"begin_shape_index":1,"length":20,"time":800,"highway":true,
+               "sign":{"exit_toward_elements":[{"text":"Arnhem"}]}}"""
+        val stays = route("$on,$keepLeft,$arrive")
+        assertEquals(listOf(Maneuver.STRAIGHT, Maneuver.ARRIVE), stays.maneuvers.map { it.maneuver })
+        assertEquals(30.0 * 1000, stays.maneuvers.first().lengthMeters, 1.0)
+        // Onto another motorway, a numbered exit or the parallel road: the instruction stays.
+        val other = """{"type":24,"street_names":["A2"],"begin_shape_index":1,"length":20,"time":800,"highway":true}"""
+        assertEquals(3, route("$on,$other,$arrive").maneuvers.size)
+        val signed =
+            """{"type":23,"street_names":["A12"],"begin_shape_index":1,"length":20,"time":800,"highway":true,
+               "sign":{"exit_toward_elements":[{"text":"Parallelbaan"}]}}"""
+        assertEquals(3, route("$on,$signed,$arrive").maneuvers.size)
     }
 }
