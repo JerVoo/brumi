@@ -680,3 +680,9 @@ Nu leest de server ongeveer 17.000 meetpunten in plaats van 4.200, en zag hij om
 - Nieuwe toon (`AlertSound.MATRIX`: twee korte hoge tonen en één langere) als het volgende matrixbord (binnen 1,2 km) een andere snelheid toont dan de limiet die nu geldt (die van de weg, of van het laatste bord).
 - De toon klinkt ook als een bord tijdens het naderen een ander getal gaat tonen (NDW ververst elke minuut).
 - Borden die de geldende limiet herhalen, blijven stil. Elk bord klinkt één keer per getoond getal.
+
+### 2026-12-10 — Matrixbord-piep alleen bij een ander bord
+
+- Een nieuw matrixbord wordt nu vergeleken met wat het vorige bord toonde, niet meer met de limiet van de weg. Een rij portalen met steeds 90 piept daardoor één keer.
+- Is het vorige bord leeg, of langer dan 3 minuten geleden gezien, dan telt weer de limiet van de weg.
+- Een bord dat verspringt terwijl je ernaartoe rijdt, piept nog steeds.
