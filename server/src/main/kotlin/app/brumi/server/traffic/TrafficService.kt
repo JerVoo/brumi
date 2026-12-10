@@ -239,11 +239,17 @@ class NdwImporter(
         return if (file.endsWith(".gz")) GZIPInputStream(body, 1 shl 16) else body
     }
 
+    @Volatile private var lastSpeeds: Map<String, Double> = emptyMap()
+
     fun refreshLive() {
         val now = System.currentTimeMillis()
         val situations = open("actueel_beeld.xml.gz").use { Ndw.situations(it, now) }
         val displays = open("Matrixsignaalinformatie.xml.gz").use { Ndw.msiDisplays(it) }
-        val speeds = open("trafficspeed.xml.gz").use { Ndw.speeds(it) }
+        val measured = open("trafficspeed.xml.gz").use { Ndw.speeds(it) }
+        // Slow only when slow two minutes running: one odd minute (a lorry alone on the loop) shows nothing.
+        val before = lastSpeeds
+        val speeds = measured.mapValues { (id, v) -> maxOf(v, before[id] ?: v) }
+        lastSpeeds = measured
         traffic.update { it.copy(situations = situations, displays = displays, speeds = speeds) }
         log.info("NDW live: {} situations, {} signs shown, {} speeds", situations.size, displays.size, speeds.size)
     }
