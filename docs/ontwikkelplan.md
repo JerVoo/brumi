@@ -640,3 +640,9 @@ Nu leest de server ongeveer 17.000 meetpunten in plaats van 4.200, en zag hij om
 - In een trajectcontrole klinkt een waarschuwingstoon zodra het gemiddelde boven de limiet komt (instelling snelheidswaarschuwing).
 - De server herkent roodlichtcamera's uit OSM (`enforcement=traffic_signals`).
 - Duitsland blijft ongemoeid: daar komen geen flitsers binnen.
+
+**2026-12-10** — Thema "Satelliet": de schermen van Klassiek op luchtfoto's (hybride). Wegen staan er half doorzichtig op, met straatnamen, plaatsnamen en de route erboven.
+- Bronnen, allemaal open overheidsdata zonder sleutel: PDOK luchtfoto (NL), Digitaal Vlaanderen en SPW Wallonië (BE), geoportail.lu (LU), Geobasis NRW en LGLN Niedersachsen (DE). Daaronder overal Sentinel-2 cloudless van EOX.
+- 's Nachts zijn de foto's gedimd. De bronvermelding staat op het startscherm.
+- In de kaartkleuren van een thema zet `imagery` de luchtfoto's aan, en `imageryBrightness` regelt de helderheid per dag- en nachtvariant.
+- Let op: EOX Sentinel-2 cloudless 2023 heeft licentie CC BY-NC-SA. Dat is prima zolang Brumi gratis en niet-commercieel blijft.
