@@ -602,3 +602,9 @@ Ook: zoeken werkte niet in v0.1.4 omdat de CI-secret `BRUMI_SERVER_URL` ontbrak 
 - Valhalla noemt de oprit naar een snelweg een "afslag" als het knooppunt een nummer heeft ("Neem afslag 26 naar A28"). Een afslag vanaf een gewone weg wordt nu verteld als afslaan de snelweg op: "Sla rechtsaf de A28 richting Assen / Groningen op", zonder afritnummer.
 - De tijdafhankelijke limieten (100 overdag, 130 's avonds en 's nachts) bleken correct: de A28 geeft overdag 100.
 - Wat ontbrak, was de dynamische limiet op de matrixborden. De rode-ringlimiet van het laatst gepasseerde portaal geldt nu als limiet tot het volgende portaal of 2,5 km daarna. Een leeg portaal of een advies zonder rode ring laat weer de gewone limiet gelden.
+
+**2026-12-10** — Knooppunten en aankondigingen:
+- Valhalla's "houd links/rechts aan" (type 23/24, bijvoorbeeld op de A28 bij Assen) werd als "neem afrit" verteld. Dat is nu "houd links aan richting Groningen".
+- Het invoegen direct na een oprit krijgt geen eigen instructie meer.
+- Rijstroken ontbraken op bijna elke route: de rijstrookaanvraag stuurde 12 punten, en de routeserver accepteert er maximaal 10 (fout 400). Nu zijn het er 10. Bij Assen staan de twee aanbevolen rijstroken vanaf ongeveer 1,1 km in beeld.
+- Aankondigingen op de snelweg: na een lang stuk zonder instructies op 5 km, daarna op 2 km, 1 km en 300 m, met ronde afstanden. Een instructie die snel na de vorige volgt, krijgt eerst de werkelijke afstand. In de stad blijft het 1 km, 200 m en "nu".
