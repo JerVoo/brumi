@@ -1527,6 +1527,28 @@
           "join": "round"
         }
       ]
+    },
+    "up": {
+      "parts": [
+        {
+          "d": "M6 15l6-6 6 6",
+          "mode": "stroke",
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        }
+      ]
+    },
+    "down": {
+      "parts": [
+        {
+          "d": "M6 9l6 6 6-6",
+          "mode": "stroke",
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        }
+      ]
     }
   }
 }

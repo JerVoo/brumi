@@ -15,6 +15,7 @@ import androidx.test.core.app.ApplicationProvider
 import app.brumi.core.data.history.RecentDestination
 import app.brumi.core.data.routing.RouteChoice
 import app.brumi.core.data.search.PlaceCategory
+import app.brumi.core.data.settings.MyPlace
 import app.brumi.core.model.ChargingTariff
 import app.brumi.core.model.Connector
 import app.brumi.core.model.DayNightMode
@@ -414,6 +415,29 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
     @Test
     fun menuVehicle() = shoot("menu-voertuig") { Menu(MenuPage.VEHICLE) }
 
+    @Test
+    fun menuPlaces() = shoot("menu-plaatsen") { Menu(MenuPage.PLACES) }
+
+    @Test
+    fun searchMyPlaces() =
+        shoot("zoeken") {
+            SearchScreen(
+                query = "",
+                state =
+                    SearchUiState(
+                        origin = GeoPoint(52.09, 5.12),
+                        myPlaces =
+                            SAMPLE_MY_PLACES.filter {
+                                it.place !=
+                                    null
+                            },
+                    ),
+                onQuery = {},
+                onBack = {},
+                onPick = {},
+            )
+        }
+
     @Composable
     private fun Menu(page: MenuPage) {
         MenuScreen(
@@ -431,6 +455,7 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
                 appVersion = "0.1.11",
                 vehicles = SAMPLE_VEHICLES,
                 activeVehicleId = SAMPLE_VEHICLES.first().id,
+                myPlaces = SAMPLE_MY_PLACES,
             ),
             MenuActions(),
             initialPage = page,
@@ -533,6 +558,26 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
         private val GALLERY = setOf("start", "navigatie-stad", "melden")
     }
 }
+
+private val SAMPLE_MY_PLACES =
+    listOf(
+        MyPlace(
+            "home",
+            "Thuis",
+            "home",
+            Place("Biltstraat 120", "3572 BK Utrecht", GeoPoint(52.093, 5.135)),
+            uses = 12,
+        ),
+        MyPlace(
+            "sport",
+            "Sportschool",
+            "sport",
+            Place("Basic-Fit", "Kanaalweg 10, Utrecht", GeoPoint(52.08, 5.1)),
+            uses = 7,
+        ),
+        MyPlace("mum", "Mama", "heart", Place("Dorpsstraat 4", "3981 EA Bunnik", GeoPoint(52.066, 5.198)), uses = 3),
+        MyPlace("work", "Werk", "work"),
+    )
 
 private val SAMPLE_VEHICLES =
     listOf(

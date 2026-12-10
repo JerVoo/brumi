@@ -53,7 +53,14 @@ import kotlinx.serialization.Serializable
 @Serializable data class MenuDest(val navigating: Boolean)
 
 /** [category] and [saveAs] hold enum names: a category search, or choosing Thuis or Werk. */
-@Serializable data class SearchDest(val category: String? = null, val saveAs: String? = null, val stop: Boolean = false)
+
+/** [place]: the id of one of my places whose address is chosen. */
+@Serializable data class SearchDest(
+    val category: String? = null,
+    val saveAs: String? = null,
+    val stop: Boolean = false,
+    val place: String? = null,
+)
 
 @Serializable data object HistoryDest
 
@@ -246,6 +253,7 @@ fun BrumiAppRoot(themes: ThemeRegistry, appViewModel: AppViewModel = hiltViewMod
                     },
                     onEditSaved = { nav.navigate(SearchDest(saveAs = it.name)) },
                     onAddStop = { nav.navigate(SearchDest(stop = true)) },
+                    onMyPlaceAddress = { nav.navigate(SearchDest(place = it)) },
                     showDeveloper = BuildConfig.DEBUG,
                 )
             }

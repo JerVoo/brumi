@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -73,6 +74,9 @@ class NavigationSession
                     energyStore,
                     energyStops,
                 )
+            // A real trip to one of my places makes it come first in the suggestions; counted on the phone only.
+            val to = trip.destination?.point
+            if (mode == TripMode.GPS && to != null) s.launch { settings.countTripTo(to) }
         }
 
         fun attach(holder: String) {

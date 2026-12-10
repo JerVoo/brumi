@@ -410,7 +410,13 @@ private fun BrumiMap(
                         // Reports and new limits stand beside the road with a line to their place (the designs'
                         // tips); a gantry stands above the road, its foot on it.
                         is MapMark.Report ->
-                            AtCallout(m, mark.point, tick, anchor.x * w) { side ->
+                            AtCallout(
+                                m,
+                                mark.point,
+                                tick,
+                                anchor.x * w,
+                                screenWidth = w.takeIf { mark.ambient },
+                            ) { side ->
                                 theme.slots.mapCallout(MapCalloutParams(hazard = mark.hazard, side = side), Modifier)
                             }
                         is MapMark.LimitChange ->
@@ -556,21 +562,39 @@ private fun AtCallout(
     point: GeoPoint,
     tick: () -> Int,
     vehicleX: Float,
+    /**
+     * Marks off the route ([screenWidth] given): the callout stays right of its place while the map is panned and
+     * only goes left when it would run under the buttons on the right, so it does not jump at the vehicle.
+     */
+    screenWidth: Float? = null,
     content: @Composable (CalloutSide) -> Unit,
 ) {
     val density = LocalDensity.current
     val dot = with(density) { CALLOUT_DOT.toPx() }
     val leftMargin = with(density) { CALLOUT_SIDE_MARGIN.toPx() }
-    val side by remember(map, point, vehicleX) {
+    val edge = with(density) { CALLOUT_EDGE_INSET.toPx() }
+    val hysteresis = with(density) { CALLOUT_SIDE_MARGIN.toPx() * 2 }
+    val width = remember { floatArrayOf(0f) }
+    val last = remember { arrayOf(CalloutSide.RIGHT) }
+    val side by remember(map, point, vehicleX, screenWidth) {
         derivedStateOf {
             tick()
             val x = map.projection.toScreenLocation(LatLng(point.lat, point.lon)).x
-            if (x < vehicleX - leftMargin) CalloutSide.LEFT else CalloutSide.RIGHT
+            val next =
+                if (screenWidth == null) {
+                    if (x < vehicleX - leftMargin) CalloutSide.LEFT else CalloutSide.RIGHT
+                } else {
+                    val room = screenWidth - edge - (if (last[0] == CalloutSide.LEFT) hysteresis else 0f)
+                    if (x + width[0] > room) CalloutSide.LEFT else CalloutSide.RIGHT
+                }
+            last[0] = next
+            next
         }
     }
     Box(
         Modifier.layout { measurable, constraints ->
             val p = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+            width[0] = p.width.toFloat()
             layout(constraints.maxWidth, constraints.maxHeight) {
                 tick()
                 val screen = map.projection.toScreenLocation(LatLng(point.lat, point.lon))
@@ -583,6 +607,9 @@ private fun AtCallout(
 
 /** How far left of the vehicle a place must be before its callout goes to the left. */
 private val CALLOUT_SIDE_MARGIN = 24.dp
+
+/** Room kept free on the right for the map buttons. */
+private val CALLOUT_EDGE_INSET = 72.dp
 
 private const val MARK_MARGIN = 200f
 

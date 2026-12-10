@@ -37,7 +37,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.brumi.BuildConfig
+import app.brumi.core.data.routing.RoutePreference
 import app.brumi.core.data.settings.AppSettings
+import app.brumi.core.data.settings.MAX_MY_PLACES
+import app.brumi.core.data.settings.MyPlace
+import app.brumi.core.data.settings.PLACE_ICONS
 import app.brumi.core.data.settings.SavedPlace
 import app.brumi.core.map.IMAGERY_CREDITS
 import app.brumi.core.map.PlaceholderMap
@@ -88,6 +92,9 @@ data class MenuUiState(
     val appVersion: String = "",
     val vehicles: List<Vehicle> = emptyList(),
     val activeVehicleId: String? = null,
+    /** Thuis, Werk and the driver's own places, in the driver's order. */
+    val myPlaces: List<MyPlace> = emptyList(),
+    val routePreference: RoutePreference = RoutePreference.FASTEST,
 )
 
 data class MenuActions(
@@ -113,6 +120,12 @@ data class MenuActions(
     val onSelectVehicle: (String?) -> Unit = {},
     val onSaveVehicle: (Vehicle) -> Unit = {},
     val onRemoveVehicle: (String) -> Unit = {},
+    val onRoutePreference: (RoutePreference) -> Unit = {},
+    val onSaveMyPlace: (MyPlace) -> Unit = {},
+    val onRemoveMyPlace: (String) -> Unit = {},
+    val onMoveMyPlace: (String, Int) -> Unit = { _, _ -> },
+    /** Stores the place as it is and opens the search for its address. */
+    val onMyPlaceAddress: (MyPlace) -> Unit = {},
 )
 
 @Composable
@@ -126,6 +139,7 @@ fun MenuRoute(
     onEditSaved: (SavedPlace) -> Unit,
     showDeveloper: Boolean,
     onAddStop: () -> Unit = {},
+    onMyPlaceAddress: (String) -> Unit = {},
 ) {
     val stops by appViewModel.stops.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -164,6 +178,8 @@ fun MenuRoute(
                 appVersion = BuildConfig.VERSION_NAME,
                 vehicles = settings.vehicles,
                 activeVehicleId = settings.activeVehicleId,
+                myPlaces = settings.myPlaces,
+                routePreference = settings.routePreference,
             ),
         actions =
             MenuActions(
@@ -187,6 +203,14 @@ fun MenuRoute(
                 onSelectVehicle = appViewModel::setActiveVehicle,
                 onSaveVehicle = appViewModel::saveVehicle,
                 onRemoveVehicle = appViewModel::removeVehicle,
+                onRoutePreference = appViewModel::setRoutePreference,
+                onSaveMyPlace = appViewModel::saveMyPlace,
+                onRemoveMyPlace = appViewModel::removeMyPlace,
+                onMoveMyPlace = appViewModel::moveMyPlace,
+                onMyPlaceAddress = {
+                    appViewModel.saveMyPlace(it)
+                    onMyPlaceAddress(it.id)
+                },
                 onRemoveStops = {
                     appViewModel.removeStops()
                     onClose()
@@ -211,10 +235,18 @@ enum class MenuPage(val title: String) {
     ABOUT("Over Brumi"),
     VEHICLES("Voertuigen"),
     VEHICLE("Voertuig"),
+    PLACES("Mijn plaatsen"),
+    PLACE("Plaats"),
     ;
 
     /** Where back goes. */
-    val parent: MenuPage get() = if (this == VEHICLE) VEHICLES else MAIN
+    val parent: MenuPage
+        get() =
+            when (this) {
+                VEHICLE -> VEHICLES
+                PLACE -> PLACES
+                else -> MAIN
+            }
 
     /** How deep the page is: deeper pages slide in from the right. */
     val depth: Int get() = if (this == MAIN) 0 else parent.depth + 1
@@ -226,6 +258,10 @@ fun MenuScreen(state: MenuUiState, actions: MenuActions, initialPage: MenuPage =
     var page by rememberSaveable { mutableStateOf(initialPage) }
     // The vehicle being edited; a new one has an id that is not in the list yet.
     var editing by remember { mutableStateOf(state.vehicles.firstOrNull()) }
+    // The place being edited, by id so it survives choosing its address in the search; a new one is a draft until
+    // it is saved.
+    var placeId by rememberSaveable { mutableStateOf<String?>(null) }
+    var draft by remember { mutableStateOf<MyPlace?>(null) }
     BackHandler(enabled = page != MenuPage.MAIN) { page = page.parent }
     ThemedBackground(Modifier.fillMaxSize()) {
         Column(
@@ -266,6 +302,16 @@ fun MenuScreen(state: MenuUiState, actions: MenuActions, initialPage: MenuPage =
                         MenuPage.MAIN -> MainPage(state, actions) { page = it }
                         MenuPage.DISPLAY -> DisplayPage(state, actions)
                         MenuPage.ROUTE -> {
+                            GroupTitle("Standaard route")
+                            RoutePreference.entries.forEach { p ->
+                                ListRow(
+                                    title = p.label,
+                                    subtitle = p.description,
+                                    selected = p == state.routePreference,
+                                    onClick = { actions.onRoutePreference(p) },
+                                )
+                            }
+                            GroupTitle("Vermijden")
                             ToggleRow("Snelwegen vermijden", state.avoidMotorways, actions.onAvoidMotorways)
                             ToggleRow("Tol vermijden", state.avoidTolls, actions.onAvoidTolls)
                             ToggleRow("Veerboten vermijden", state.avoidFerries, actions.onAvoidFerries)
@@ -299,6 +345,33 @@ fun MenuScreen(state: MenuUiState, actions: MenuActions, initialPage: MenuPage =
                                     page = MenuPage.VEHICLE
                                 },
                             )
+                        MenuPage.PLACES ->
+                            PlacesPage(
+                                state,
+                                actions,
+                                onEdit = {
+                                    draft = it
+                                    placeId = it.id
+                                    page = MenuPage.PLACE
+                                },
+                            )
+                        MenuPage.PLACE ->
+                            (state.myPlaces.firstOrNull { it.id == placeId } ?: draft?.takeIf { it.id == placeId })
+                                ?.let { place ->
+                                    PlaceEditor(
+                                        place = place,
+                                        isNew = state.myPlaces.none { it.id == place.id },
+                                        onAddress = actions.onMyPlaceAddress,
+                                        onSave = {
+                                            actions.onSaveMyPlace(it)
+                                            page = MenuPage.PLACES
+                                        },
+                                        onDelete = {
+                                            actions.onRemoveMyPlace(place.id)
+                                            page = MenuPage.PLACES
+                                        },
+                                    )
+                                }
                         MenuPage.VEHICLE ->
                             editing?.let { vehicle ->
                                 VehicleEditor(
@@ -360,18 +433,13 @@ private fun MainPage(state: MenuUiState, actions: MenuActions, open: (MenuPage) 
     ToggleRow("Geluid bij te hard rijden", state.speedWarningSound, actions.onSpeedWarningSound)
 
     GroupTitle("Mijn plaatsen")
-    SavedPlace.entries.forEach { which ->
-        val place = if (which == SavedPlace.HOME) state.home else state.work
-        ListRow(
-            title = which.label,
-            subtitle =
-                place?.let { listOf(it.name, it.detail).filter { s -> s.isNotBlank() }.joinToString(", ") }
-                    ?: "Nog niet ingesteld",
-            iconKey = if (which == SavedPlace.HOME) "home" else "work",
-            trailing = if (place == null) "Instellen" else "Wijzigen",
-            onClick = { actions.onEditSaved(which) },
-        )
-    }
+    ListRow(
+        title = state.myPlaces.joinToString(", ") { it.name },
+        subtitle = "${state.myPlaces.size} van $MAX_MY_PLACES plaatsen",
+        iconKey = "star",
+        trailing = "Beheren ›",
+        onClick = { open(MenuPage.PLACES) },
+    )
 
     GroupTitle("Instellingen")
     val theme = state.themes.firstOrNull { it.id == state.selectedThemeId }?.name
@@ -587,6 +655,131 @@ private fun VehicleEditor(vehicle: Vehicle, isNew: Boolean, onSave: (Vehicle) ->
     }
 }
 
+/** My places in their order: tap to change, arrows to move, a button to add one (up to [MAX_MY_PLACES]). */
+@Composable
+private fun PlacesPage(state: MenuUiState, actions: MenuActions, onEdit: (MyPlace) -> Unit) {
+    val t = BrumiTheme.current
+    Text(
+        "Thuis, Werk en je eigen plaatsen. Ze staan bovenaan als je gaat zoeken, de meest gebruikte eerst. " +
+            "Alleen op deze telefoon bewaard.",
+        style = t.typography.body,
+        color = t.colors.onPanel,
+    )
+    state.myPlaces.forEachIndexed { i, p ->
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ListRow(
+                title = p.name.ifEmpty { "Plaats" },
+                subtitle = p.place?.let { addressOf(it) } ?: "Nog geen adres",
+                iconKey = p.icon,
+                onClick = { onEdit(p) },
+                modifier = Modifier.weight(1f),
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (i > 0) {
+                    t.slots.actionButton(
+                        ActionButtonParams(
+                            null,
+                            "up",
+                            { actions.onMoveMyPlace(p.id, -1) },
+                            contentDescription = "${p.name} omhoog",
+                        ),
+                        Modifier,
+                    )
+                }
+                if (i < state.myPlaces.lastIndex) {
+                    t.slots.actionButton(
+                        ActionButtonParams(
+                            null,
+                            "down",
+                            { actions.onMoveMyPlace(p.id, 1) },
+                            contentDescription = "${p.name} omlaag",
+                        ),
+                        Modifier,
+                    )
+                }
+            }
+        }
+    }
+    if (state.myPlaces.size < MAX_MY_PLACES) {
+        t.slots.actionButton(
+            ActionButtonParams(
+                "Plaats toevoegen",
+                "pin_add",
+                { onEdit(MyPlace(id = UUID.randomUUID().toString(), name = "", icon = "star")) },
+            ),
+            Modifier.fillMaxWidth(),
+        )
+    } else {
+        Text("Je hebt het maximum van $MAX_MY_PLACES plaatsen.", style = t.typography.caption, color = t.colors.onPanel)
+    }
+}
+
+/** Name and icon (Thuis and Werk keep theirs), and the address, chosen in the search. */
+@Composable
+private fun PlaceEditor(
+    place: MyPlace,
+    isNew: Boolean,
+    onAddress: (MyPlace) -> Unit,
+    onSave: (MyPlace) -> Unit,
+    onDelete: () -> Unit,
+) {
+    val t = BrumiTheme.current
+    val name = rememberTextFieldState(place.name)
+    var icon by remember(place.id) { mutableStateOf(place.icon) }
+
+    fun current() =
+        place.copy(
+            name =
+                name.text
+                    .toString()
+                    .trim()
+                    .ifEmpty { "Plaats" },
+            icon = icon,
+        )
+    if (!place.fixed) {
+        TextInputRow("Naam", name, placeholder = "Bijvoorbeeld: Sportschool")
+        GroupTitle("Icoon")
+        PLACE_ICONS.chunked(ICONS_PER_ROW).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { key ->
+                    t.slots.actionButton(
+                        ActionButtonParams(null, key, { icon = key }, contentDescription = key, selected = key == icon),
+                        Modifier.weight(1f),
+                    )
+                }
+                repeat(ICONS_PER_ROW - row.size) { Box(Modifier.weight(1f)) }
+            }
+        }
+    }
+    GroupTitle("Adres")
+    ListRow(
+        title = place.place?.name ?: "Nog geen adres",
+        subtitle = place.place?.detail?.ifBlank { null },
+        iconKey = "pin",
+        trailing = if (place.place == null) "Kiezen ›" else "Wijzigen ›",
+        onClick = { onAddress(current()) },
+    )
+    t.slots.actionButton(
+        ActionButtonParams("Opslaan", "check", { onSave(current()) }, ButtonEmphasis.Primary),
+        Modifier.fillMaxWidth(),
+    )
+    if (!isNew && (!place.fixed || place.place != null)) {
+        t.slots.actionButton(
+            ActionButtonParams(
+                if (place.fixed) "Adres wissen" else "Verwijderen",
+                "trash",
+                onDelete,
+                ButtonEmphasis.Danger,
+            ),
+            Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+private const val ICONS_PER_ROW = 5
+
+private fun addressOf(p: Place): String = listOf(p.name, p.detail).filter { it.isNotBlank() }.joinToString(", ")
+
 /** Buttons to pick one of [options]; tapping the chosen one again leaves it open. */
 @Composable
 private fun <T> Choices(
@@ -644,10 +837,11 @@ private fun PageRow(page: MenuPage, summary: String, open: (MenuPage) -> Unit) {
 
 private fun MenuUiState.routeSummary(): String =
     listOfNotNull(
+        "${routePreference.label} route",
         "geen snelwegen".takeIf { avoidMotorways },
         "geen tol".takeIf { avoidTolls },
         "geen veerboten".takeIf { avoidFerries },
-    ).joinToString(", ").ifEmpty { "Snelste route" }.replaceFirstChar { it.uppercase() }
+    ).joinToString(", ").replaceFirstChar { it.uppercase() }
 
 private fun MenuUiState.mapSummary(): String =
     listOfNotNull("laadpalen".takeIf { showCharging }, "tankstations".takeIf { showFuel })

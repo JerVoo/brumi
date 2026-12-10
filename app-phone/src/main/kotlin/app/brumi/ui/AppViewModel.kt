@@ -9,9 +9,11 @@ import app.brumi.core.data.history.RecentDestination
 import app.brumi.core.data.network.ServiceException
 import app.brumi.core.data.places.MapPlacesLoader
 import app.brumi.core.data.road.TrafficFeed
+import app.brumi.core.data.routing.RoutePreference
 import app.brumi.core.data.search.LinkResolver
 import app.brumi.core.data.search.PlaceSearch
 import app.brumi.core.data.settings.AppSettings
+import app.brumi.core.data.settings.MyPlace
 import app.brumi.core.data.settings.SavedPlace
 import app.brumi.core.data.settings.SettingsRepository
 import app.brumi.core.data.update.AvailableUpdate
@@ -282,6 +284,19 @@ class AppViewModel
         fun setShowFuel(on: Boolean) = launch { settingsRepository.setShowFuel(on) }
 
         fun setSatellite(on: Boolean) = launch { settingsRepository.setSatellite(on) }
+
+        fun setRoutePreference(preference: RoutePreference) =
+            launch {
+                settingsRepository.setRoutePreference(
+                    preference,
+                )
+            }
+
+        fun saveMyPlace(place: MyPlace) = launch { settingsRepository.saveMyPlace(place) }
+
+        fun removeMyPlace(id: String) = launch { settingsRepository.removeMyPlace(id) }
+
+        fun moveMyPlace(id: String, by: Int) = launch { settingsRepository.moveMyPlace(id, by) }
 
         fun setTestRangeKm(km: Int) = launch { settingsRepository.setTestRangeKm(km) }
 
