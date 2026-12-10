@@ -4,6 +4,7 @@ import app.brumi.core.model.EtaInfo
 import app.brumi.core.model.GeoPoint
 import app.brumi.core.model.Instruction
 import app.brumi.core.model.Lane
+import app.brumi.core.model.LaneDirection
 import app.brumi.core.model.LanePoint
 import app.brumi.core.model.Maneuver
 import app.brumi.core.model.MapMark
@@ -105,19 +106,51 @@ class NavigationEngine(
     }
 
     /**
-     * Lanes for the next maneuver, only when there is a choice to make: shown from [LANES_TOWN_METERS]
-     * (motorway [LANES_MOTORWAY_METERS]) before it, using the junction just before the maneuver point.
+     * Lanes to show, only when there is a choice to make. First the next maneuver: from [LANES_TOWN_METERS]
+     * (motorway [LANES_MOTORWAY_METERS]) before it, using the junction just before the maneuver point. Otherwise,
+     * off the motorway, the next junction you cross straight on (a crossing with turn lanes at traffic lights)
+     * from [LANES_THROUGH_METERS] before it. Junctions already passed never count.
      */
-    private fun lanesFor(next: RouteManeuver, toNext: Double, maneuverAlong: Double, motorway: Boolean): List<Lane> {
-        if (next.maneuver == Maneuver.STRAIGHT || next.maneuver == Maneuver.ARRIVE) return emptyList()
-        if (toNext > if (motorway) LANES_MOTORWAY_METERS else LANES_TOWN_METERS) return emptyList()
-        val lanes =
-            laneSpots
-                .filter { it.first in (maneuverAlong - LANE_BEFORE_METERS)..(maneuverAlong + LANE_AFTER_METERS) }
-                .minByOrNull { kotlin.math.abs(it.first - maneuverAlong) }
-                ?.second ?: return emptyList()
-        val choice = lanes.size >= 2 && lanes.any { it.recommended } && lanes.any { !it.recommended }
-        return if (choice) lanes else emptyList()
+    private fun lanesFor(
+        next: RouteManeuver,
+        toNext: Double,
+        maneuverAlong: Double,
+        along: Double,
+        motorway: Boolean,
+    ): List<Lane> {
+        fun choice(lanes: List<Lane>) = lanes.size >= 2 && lanes.any { it.recommended } && lanes.any { !it.recommended }
+        val ahead = laneSpots.filter { it.first >= along - LANE_PASSED_METERS }
+        val turning = next.maneuver != Maneuver.STRAIGHT && next.maneuver != Maneuver.ARRIVE
+        val window = (maneuverAlong - LANE_BEFORE_METERS)..(maneuverAlong + LANE_AFTER_METERS)
+        if (turning && toNext <= if (motorway) LANES_MOTORWAY_METERS else LANES_TOWN_METERS) {
+            val lanes =
+                ahead
+                    .filter { it.first in window }
+                    .minByOrNull { kotlin.math.abs(it.first - maneuverAlong) }
+                    ?.second
+            if (lanes != null && choice(lanes) && fits(next.maneuver, lanes)) return lanes
+        }
+        if (motorway) return emptyList()
+        return ahead
+            .firstOrNull { (at, lanes) ->
+                at - along <= LANES_THROUGH_METERS &&
+                    at < window.start &&
+                    choice(lanes) &&
+                    lanes.filter { it.recommended }.all { LaneDirection.THROUGH in it.directions }
+            }?.second ?: emptyList()
+    }
+
+    /** The recommended lanes must point the way of the turn; data that disagrees is not shown. */
+    private fun fits(maneuver: Maneuver, lanes: List<Lane>): Boolean {
+        val left = setOf(LaneDirection.LEFT, LaneDirection.SLIGHT_LEFT)
+        val right = setOf(LaneDirection.RIGHT, LaneDirection.SLIGHT_RIGHT)
+        val side =
+            when (maneuver) {
+                Maneuver.LEFT, Maneuver.SHARP_LEFT, Maneuver.U_TURN -> left
+                Maneuver.RIGHT, Maneuver.SHARP_RIGHT -> right
+                else -> return true
+            }
+        return lanes.filter { it.recommended }.all { lane -> lane.directions.any { it in side } }
     }
 
     fun update(fix: LocationFix): NavigationUpdate {
@@ -159,7 +192,7 @@ class NavigationEngine(
                         exitNumber = next.exitNumber,
                         roundaboutExit = next.roundaboutExit,
                     ),
-                lanes = lanesFor(next, toNext, maneuverAlong, current?.onMotorway ?: false),
+                lanes = lanesFor(next, toNext, maneuverAlong, along, current?.onMotorway ?: false),
                 speed =
                     SpeedInfo(
                         limitKmh = speedProfile?.limitAt(along),
@@ -193,7 +226,7 @@ class NavigationEngine(
             snapped = if (offRouteCount >= OFF_ROUTE_FIXES) fix.point else snap.point,
             bearing = bearing,
             offRoute = offRouteCount >= OFF_ROUTE_FIXES,
-            arrived = remaining < ARRIVED_METERS,
+            arrived = remaining < ARRIVED_METERS || speedProfile?.parkingFromMeters?.let { along >= it } == true,
             distanceAlongMeters = along,
             maneuverIndex = nextIndex,
             distanceToManeuverMeters = toNext,
@@ -256,6 +289,8 @@ class NavigationEngine(
         const val THEN_WITHIN_METERS = 1_000.0
         const val LANES_TOWN_METERS = 400.0
         const val LANES_MOTORWAY_METERS = 1_500.0
+        const val LANES_THROUGH_METERS = 250.0
+        private const val LANE_PASSED_METERS = 5.0
         private const val LANE_SNAP_METERS = 20.0
         private const val LANE_BEFORE_METERS = 120.0
         private const val LANE_AFTER_METERS = 15.0

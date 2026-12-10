@@ -8,6 +8,7 @@ import app.brumi.core.model.Maneuver
 import app.brumi.core.model.Place
 import app.brumi.core.model.Route
 import app.brumi.core.model.RouteManeuver
+import app.brumi.core.model.SpeedProfile
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -96,6 +97,16 @@ class NavigationEngineTest {
     }
 
     @Test
+    fun `driving onto the destination's parking lot counts as arriving`() {
+        // The last 300 m (along the second leg) are parking-lot aisles.
+        engine.speedProfile = SpeedProfile(doubleArrayOf(0.0), listOf(null), parkingFromMeters = 1_200.0)
+        val before = GeoPoint(corner.lat, 5.0 + 150 / (111_195.0 * Math.cos(Math.toRadians(corner.lat))))
+        val onLot = GeoPoint(corner.lat, 5.0 + 220 / (111_195.0 * Math.cos(Math.toRadians(corner.lat))))
+        assertFalse(engine.update(LocationFix(before, 5.0)).arrived)
+        assertTrue(engine.update(LocationFix(onLot, 5.0)).arrived)
+    }
+
+    @Test
     fun `arrival is detected near the destination`() {
         assertTrue(engine.update(LocationFix(end, 0.0)).arrived)
     }
@@ -125,6 +136,36 @@ class NavigationEngineTest {
         )
         val near = GeoPoint(corner.lat - 300 / 111_195.0, 5.0)
         assertEquals(lanes, engine.update(LocationFix(near, 13.9)).state.lanes)
+    }
+
+    @Test
+    fun `lanes at a crossing you go straight over, from shortly before it until you pass it`() {
+        // Traffic lights halfway: a left-turn lane and a lane straight on, which is the one to take.
+        val lanes = listOf(Lane(listOf(LaneDirection.LEFT), false), Lane(listOf(LaneDirection.THROUGH), true))
+        engine.setLanes(listOf(LanePoint(GeoPoint(start.lat + 500 / 111_195.0, 5.0), lanes)))
+
+        fun at(meters: Int) =
+            engine
+                .update(
+                    LocationFix(GeoPoint(start.lat + meters / 111_195.0, 5.0), 13.9),
+                ).state.lanes
+        assertTrue(at(100).isEmpty())
+        assertEquals(lanes, at(300))
+        assertEquals(lanes, at(495))
+        assertTrue(at(530).isEmpty())
+    }
+
+    @Test
+    fun `lanes of a junction already passed are not shown`() {
+        val lanes = listOf(Lane(listOf(LaneDirection.THROUGH), false), Lane(listOf(LaneDirection.RIGHT), true))
+        engine.setLanes(listOf(LanePoint(corner, lanes)))
+        val past = GeoPoint(corner.lat, 5.0 + 100 / (111_195.0 * Math.cos(Math.toRadians(corner.lat))))
+        assertTrue(
+            engine
+                .update(LocationFix(past, 13.9))
+                .state.lanes
+                .isEmpty(),
+        )
     }
 
     @Test
