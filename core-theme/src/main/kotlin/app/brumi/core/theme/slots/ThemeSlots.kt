@@ -10,6 +10,7 @@ import app.brumi.core.model.EtaInfo
 import app.brumi.core.model.Hazard
 import app.brumi.core.model.Instruction
 import app.brumi.core.model.Lane
+import app.brumi.core.model.MapPlace
 import app.brumi.core.model.MatrixBoardInfo
 import app.brumi.core.model.ReportType
 import app.brumi.core.model.RerouteOffer
@@ -101,6 +102,12 @@ data class VehicleParams(val bearing: Float = 0f, val size: Dp = 52.dp)
  */
 data class MapDecorationParams(val index: Int, val size: Dp = 34.dp)
 
+/**
+ * A charging location or fuel station on the map: a small marker with the kind's icon, and when [expanded]
+ * (zoomed in far) the operator or brand and the [app.brumi.core.model.MapPlace.summary] beside it.
+ */
+data class MapPlaceParams(val place: MapPlace, val expanded: Boolean = false)
+
 /** A hazard drawn on the road on the map. */
 data class MapMarkerParams(val hazard: Hazard)
 
@@ -187,6 +194,7 @@ data class ThemeSlots(
     val mapMarker: Slot<MapMarkerParams> = DefaultSlots.mapMarker,
     val reportTooltip: Slot<ReportTooltipParams> = DefaultSlots.reportTooltip,
     val mapCallout: Slot<MapCalloutParams> = DefaultSlots.mapCallout,
+    val mapPlace: Slot<MapPlaceParams> = DefaultSlots.mapPlace,
     val compactInstruction: Slot<CompactInstructionParams> = DefaultSlots.compactInstruction,
     /** Map ornaments; null for themes without them. */
     val mapDecoration: Slot<MapDecorationParams>? = null,
@@ -213,6 +221,7 @@ data class ThemeSlots(
                 "mapMarker",
                 "reportTooltip",
                 "mapCallout",
+                "mapPlace",
                 "compactInstruction",
                 "mapDecoration",
             )
