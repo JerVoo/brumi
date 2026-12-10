@@ -15,7 +15,12 @@ import androidx.test.core.app.ApplicationProvider
 import app.brumi.core.data.history.RecentDestination
 import app.brumi.core.data.routing.RouteChoice
 import app.brumi.core.data.search.PlaceCategory
+import app.brumi.core.data.settings.MyPlace
+import app.brumi.core.model.ChargingTariff
+import app.brumi.core.model.Connector
 import app.brumi.core.model.DayNightMode
+import app.brumi.core.model.Drive
+import app.brumi.core.model.FuelType
 import app.brumi.core.model.GeoPoint
 import app.brumi.core.model.Hazard
 import app.brumi.core.model.MapPlace
@@ -26,7 +31,9 @@ import app.brumi.core.model.PlaceKind
 import app.brumi.core.model.ReportType
 import app.brumi.core.model.Route
 import app.brumi.core.model.ToastMessage
+import app.brumi.core.model.Vehicle
 import app.brumi.core.model.VehicleEnergy
+import app.brumi.core.model.VehicleType
 import app.brumi.core.navigation.DemoNavigation
 import app.brumi.core.theme.BrumiTheme
 import app.brumi.core.theme.ThemeRegistry
@@ -40,12 +47,14 @@ import app.brumi.ui.ChosenLocation
 import app.brumi.ui.arrival.ArrivalActions
 import app.brumi.ui.arrival.ArrivalScreen
 import app.brumi.ui.arrival.ArrivalState
+import app.brumi.ui.components.PlaceDetailsPage
 import app.brumi.ui.history.HistoryActions
 import app.brumi.ui.history.HistoryScreen
 import app.brumi.ui.home.HomeActions
 import app.brumi.ui.home.HomeScreen
 import app.brumi.ui.home.HomeUiState
 import app.brumi.ui.menu.MenuActions
+import app.brumi.ui.menu.MenuPage
 import app.brumi.ui.menu.MenuScreen
 import app.brumi.ui.menu.MenuUiState
 import app.brumi.ui.navigation.NavigationActions
@@ -126,6 +135,13 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
                     Modifier,
                 )
                 t.slots.mapCallout(MapCalloutParams(limitKmh = 80), Modifier)
+                // A closure from NDW, with until when.
+                t.slots.mapCallout(
+                    MapCalloutParams(
+                        hazard = Hazard(ReportType.ROAD_CLOSED, "Weg dicht (werk)", 0, until = "tot ma 05:00"),
+                    ),
+                    Modifier,
+                )
                 t.slots.matrixBoard(
                     MatrixBoardParams(
                         MatrixBoardInfo(
@@ -141,6 +157,7 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
                 val fuel = MapPlace("c", PlaceKind.FUEL, GeoPoint(52.0, 5.0), "Shell")
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     listOf(fast, slow, fuel).forEach { t.slots.mapPlace(MapPlaceParams(it), Modifier) }
+                    t.slots.mapPlace(MapPlaceParams(fast, count = true), Modifier)
                 }
                 t.slots.mapPlace(MapPlaceParams(fast, expanded = true), Modifier)
                 t.slots.mapPlace(MapPlaceParams(fuel, expanded = true), Modifier)
@@ -278,6 +295,50 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
         }
 
     @Test
+    fun placeDetails() =
+        shoot("laadpunt-details") {
+            val t = BrumiTheme.current
+            val place =
+                MapPlace(
+                    "a",
+                    PlaceKind.CHARGING,
+                    GeoPoint(52.087, 5.15),
+                    "Fastned",
+                    3,
+                    8,
+                    300,
+                    0.69,
+                    mapOf(Connector.CCS2 to 300, Connector.CHADEMO to 50, Connector.TYPE2 to 22),
+                    address = "Waterlinieweg 2, Utrecht",
+                    title = "Fastned Galgenwaard",
+                    tariff =
+                        ChargingTariff(
+                            perKwh = 0.69,
+                            perSession = 0.35,
+                            idlePerHour = 6.0,
+                            idleAfterMinutes = 60,
+                        ),
+                )
+            PlaceDetailsPage(place, GeoPoint(52.09, 5.12), "Navigeer hierheen", onPrimary = {}, onClose = {})
+        }
+
+    @Test
+    fun fuelDetails() =
+        shoot("tankstation-details") {
+            val place =
+                MapPlace(
+                    "f",
+                    PlaceKind.FUEL,
+                    GeoPoint(52.087, 5.15),
+                    "Shell",
+                    address = "Waterlinieweg 1, Utrecht",
+                    title = "Shell Galgenwaard",
+                    fuels = setOf(FuelType.PETROL, FuelType.DIESEL, FuelType.LPG),
+                )
+            PlaceDetailsPage(place, GeoPoint(52.09, 5.12), "Navigeer hierheen", onPrimary = {}, onClose = {})
+        }
+
+    @Test
     fun searchCharging() =
         shoot("zoeken-laden") {
             val origin = GeoPoint(52.09, 5.12)
@@ -340,22 +401,66 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
     fun navigationOverview() = shoot("route-overzicht") { Navigation(4, overview = SAMPLE_OVERVIEW) }
 
     @Test
-    fun menu() =
-        shoot("menu") {
-            MenuScreen(
-                MenuUiState(
-                    themes = registry.themes,
-                    selectedThemeId = themeId,
-                    dayNightMode = DayNightMode.SUN,
-                    spokenInstructions = true,
-                    avoidMotorways = false,
-                    askReportConfirmation = true,
-                    navigating = true,
-                    home = Place("Thuis", "Biltstraat 120, Utrecht", GeoPoint(52.093, 5.135)),
-                ),
-                MenuActions(),
+    fun menu() = shoot("menu") { Menu(MenuPage.MAIN) }
+
+    @Test
+    fun menuDisplay() = shoot("menu-weergave") { Menu(MenuPage.DISPLAY) }
+
+    @Test
+    fun menuAbout() = shoot("menu-over") { Menu(MenuPage.ABOUT) }
+
+    @Test
+    fun menuVehicles() = shoot("menu-voertuigen") { Menu(MenuPage.VEHICLES) }
+
+    @Test
+    fun menuVehicle() = shoot("menu-voertuig") { Menu(MenuPage.VEHICLE) }
+
+    @Test
+    fun menuPlaces() = shoot("menu-plaatsen") { Menu(MenuPage.PLACES) }
+
+    @Test
+    fun searchMyPlaces() =
+        shoot("zoeken") {
+            SearchScreen(
+                query = "",
+                state =
+                    SearchUiState(
+                        origin = GeoPoint(52.09, 5.12),
+                        myPlaces =
+                            SAMPLE_MY_PLACES.filter {
+                                it.place !=
+                                    null
+                            },
+                    ),
+                onQuery = {},
+                onBack = {},
+                onPick = {},
             )
         }
+
+    @Composable
+    private fun Menu(page: MenuPage) {
+        MenuScreen(
+            MenuUiState(
+                themes = registry.themes,
+                selectedThemeId = themeId,
+                dayNightMode = DayNightMode.SUN,
+                spokenInstructions = true,
+                avoidMotorways = false,
+                askReportConfirmation = true,
+                navigating = true,
+                avoidTolls = true,
+                showCharging = true,
+                home = Place("Thuis", "Biltstraat 120, Utrecht", GeoPoint(52.093, 5.135)),
+                appVersion = "0.1.11",
+                vehicles = SAMPLE_VEHICLES,
+                activeVehicleId = SAMPLE_VEHICLES.first().id,
+                myPlaces = SAMPLE_MY_PLACES,
+            ),
+            MenuActions(),
+            initialPage = page,
+        )
+    }
 
     @Composable
     private fun Navigation(
@@ -441,9 +546,8 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
         /** Themes with their own screen parts: every screen, day and night, portrait and landscape. */
         private val FULL =
             listOf(
-                "klassiek-licht",
-                "klassiek-donker",
-                "klassiek-nacht",
+                "brumi",
+                "brumi-nacht",
                 "pixel-rpg",
                 "retro-arcade",
                 "steampunk",
@@ -454,3 +558,36 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
         private val GALLERY = setOf("start", "navigatie-stad", "melden")
     }
 }
+
+private val SAMPLE_MY_PLACES =
+    listOf(
+        MyPlace(
+            "home",
+            "Thuis",
+            "home",
+            Place("Biltstraat 120", "3572 BK Utrecht", GeoPoint(52.093, 5.135)),
+            uses = 12,
+        ),
+        MyPlace(
+            "sport",
+            "Sportschool",
+            "sport",
+            Place("Basic-Fit", "Kanaalweg 10, Utrecht", GeoPoint(52.08, 5.1)),
+            uses = 7,
+        ),
+        MyPlace("mum", "Mama", "heart", Place("Dorpsstraat 4", "3981 EA Bunnik", GeoPoint(52.066, 5.198)), uses = 3),
+        MyPlace("work", "Werk", "work"),
+    )
+
+private val SAMPLE_VEHICLES =
+    listOf(
+        Vehicle(
+            "ev",
+            "Tesla Model 3",
+            "AB-123-C",
+            VehicleType.CAR,
+            Drive.ELECTRIC,
+            setOf(Connector.CCS2, Connector.TYPE2),
+        ),
+        Vehicle("bus", "Camper", "VZ-99-XY", VehicleType.CAMPER, Drive.DIESEL),
+    )

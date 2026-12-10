@@ -102,12 +102,14 @@ class NdwTest {
                 MsiSign("L3", "A12", "R", 3, 10.0, LatLon(52.0899, 5.14), 90.0),
                 // Other carriageway: ignored.
                 MsiSign("X1", "A12", "L", 1, 10.0, LatLon(52.0902, 5.14), 270.0),
+                // Parallel road in the same direction, 25 m beside the route: not the driver's road.
+                MsiSign("P1", "A12", "Rp", 1, 10.02, LatLon(52.09 - 25 / 111_195.0, 5.1403), 90.0),
             )
         traffic.update {
             it.copy(
                 situations = Ndw.situations(situations.byteInputStream(), now),
                 signs = signs,
-                displays = Ndw.msiDisplays(msi.byteInputStream()),
+                displays = Ndw.msiDisplays(msi.byteInputStream()).let { d -> d + ("P1" to d.getValue("L1")) },
                 sites =
                     mapOf(
                         "s1" to app.brumi.server.traffic.MeasurementSite("s1", LatLon(52.0901, 5.17), 90.0, "A12"),
@@ -126,12 +128,22 @@ class NdwTest {
         assertEquals("file", along.jams[0].level)
         assertTrue(along.delaySeconds in 60..200, "delay ${along.delaySeconds}")
         assertTrue(traffic.area(BBox(5.1, 52.0, 5.2, 52.2)).contains("\"LineString\""))
+        // Closures and roadworks on the map, also without a route: only those, not the breakdown.
+        assertEquals(listOf("werk"), traffic.closures(BBox(5.0, 52.0, 5.3, 52.2)).map { it.type })
+        assertTrue(traffic.closures(BBox(6.0, 53.0, 6.1, 53.1)).isEmpty())
     }
 
     @Test
     fun `the road of a measurement site from its name`() {
-        assertEquals("A28", Ndw.roadOf("0028hrr0123ra"))
-        assertEquals("A10", Ndw.roadOf("0010vwa0541ra0"))
+        assertEquals("A28", Ndw.roadOf("0281hrr0123ra"))
+        assertEquals("A1", Ndw.roadOf("0010vwa0541ra0"))
+        assertEquals("A14", Ndw.roadOf("0141hrl0132ra"))
+        assertEquals("N348", Ndw.roadOf("3481hrl0154ra"))
+        // A street or provincial road near a motorway is not the motorway.
+        assertEquals(null, Ndw.roadOf("Laan Corpus den Hoorn na afrit A7"))
+        assertEquals("N354", Ndw.roadOf("N354 na aansl IJlst ri afrit A7"))
+        assertEquals("A2", Ndw.roadOf("A2 - Lindenstraat"))
+        assertEquals(null, Ndw.roadOf("Lindenstraat - A2"))
         assertEquals("A1", Ndw.roadOf("1 HRR_van_12400_tot_12900"))
         assertEquals("A7", Ndw.roadOf("007_HRR_Bolsward Oost"))
         assertEquals("A6", Ndw.roadOf("A6_HRL_van_96600_tot_96100"))
@@ -159,8 +171,12 @@ class NdwTest {
                 <measuredValue><measuredValue><basicData><averageVehicleSpeed numberOfInputValuesUsed="4"><speed>0</speed></averageVehicleSpeed></basicData></measuredValue></measuredValue>
                 <measuredValue><measuredValue><basicData><averageVehicleSpeed numberOfInputValuesUsed="0"><speed>90</speed></averageVehicleSpeed></basicData></measuredValue></measuredValue>
               </siteMeasurements>
+              <siteMeasurements><measurementSiteReference id="lonely"/>
+                <measuredValue><measuredValue><basicData><averageVehicleSpeed numberOfInputValuesUsed="1"><speed>20</speed></averageVehicleSpeed></basicData></measuredValue></measuredValue>
+              </siteMeasurements>
             </payloadPublication></d2LogicalModel>
             """.trimIndent()
+        // One car in a minute says nothing.
         assertEquals(mapOf("rws" to 30.0, "counted" to 0.0), Ndw.speeds(xml.byteInputStream()))
     }
 

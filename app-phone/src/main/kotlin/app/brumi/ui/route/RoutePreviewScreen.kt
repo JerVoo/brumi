@@ -36,9 +36,13 @@ import app.brumi.core.map.overviewCamera
 import app.brumi.core.model.Format
 import app.brumi.core.model.GeoPoint
 import app.brumi.core.model.Germany
+import app.brumi.core.model.Hazard
+import app.brumi.core.model.MapMark
 import app.brumi.core.model.Place
 import app.brumi.core.model.ReportType
 import app.brumi.core.model.Route
+import app.brumi.core.model.TrafficAlong
+import app.brumi.core.model.untilLabel
 import app.brumi.core.theme.BrumiTheme
 import app.brumi.core.theme.components.themedSurface
 import app.brumi.core.theme.slots.ActionButtonParams
@@ -130,17 +134,19 @@ class RoutePreviewViewModel
                                 .routeOptions
                                 .copy(via = trip.stops.value)
                         val choices = planner.choices(start.point, destination, options)
-                        trip.route = choices.first().route
+                        // The driver's standard kind of route is chosen first.
+                        val first = choices.indexOfFirst { it.preference == options.preference }.coerceAtLeast(0)
+                        trip.route = choices[first].route
                         countOnRoute(choices)
                         val advice =
                             energyStore.now()?.let {
                                 EnergyAdvice(
                                     it,
-                                    choices.first().route.lengthMeters,
+                                    choices[first].route.lengthMeters,
                                     trip.energyStops.value,
                                 )
                             }
-                        _state.value.copy(choices = choices, selected = 0, loading = false, energy = advice)
+                        _state.value.copy(choices = choices, selected = first, loading = false, energy = advice)
                     } catch (e: ServiceException) {
                         _state.value.copy(loading = false, error = e.message)
                     }
@@ -156,11 +162,11 @@ class RoutePreviewViewModel
                         runCatching { if (reports.available) reports.along(c.route) else emptyList() }
                             .getOrDefault(emptyList())
                             .count { it.report.type.isEnforcement && !Germany.enforcementRestricted(it.report.point) }
-                    val works =
-                        runCatching { if (traffic.available) traffic.along(c.route).events else emptyList() }
-                            .getOrDefault(emptyList())
-                            .count { it.type == ReportType.ROADWORK }
-                    _state.update { it.copy(onRoute = it.onRoute + (i to OnRoute(cameras, works))) }
+                    val along = runCatching { if (traffic.available) traffic.along(c.route) else null }.getOrNull()
+                    val works = along?.events.orEmpty().count { it.type == ReportType.ROADWORK }
+                    val marks = along?.let { delayMarks(c.route, it) }.orEmpty()
+                    val delay = along?.jams.orEmpty().sumOf { it.delaySeconds } / 60
+                    _state.update { it.copy(onRoute = it.onRoute + (i to OnRoute(cameras, works, delay, marks))) }
                 }
             }
         }
@@ -256,13 +262,21 @@ fun RoutePreviewRoute(
 private val TIME = DateTimeFormatter.ofPattern("HH:mm")
 
 /** Speed cameras and roadworks on one route choice. */
-data class OnRoute(val cameras: Int, val roadworks: Int) {
+data class OnRoute(
+    val cameras: Int,
+    val roadworks: Int,
+    /** Minutes lost in jams along the route now. */
+    val delayMinutes: Int = 0,
+    /** Jams, closures, roadworks and accidents on the route, for the map. */
+    val marks: List<MapMark> = emptyList(),
+) {
     /** "2 flitsers · 1 werkvak"; empty when there are none. */
     val text: String
         get() =
             listOfNotNull(
                 cameras.takeIf { it > 0 }?.let { if (it == 1) "1 flitser" else "$it flitsers" },
                 roadworks.takeIf { it > 0 }?.let { if (it == 1) "1 werkvak" else "$it werkvakken" },
+                delayMinutes.takeIf { it > 0 }?.let { "+$it min file" },
             ).joinToString(" · ")
 }
 
@@ -312,6 +326,8 @@ fun RoutePreviewScreen(
             anchor = if (landscape) MapAnchor(0.68f, 0.5f) else MapAnchor(0.5f, 0.36f),
             showVehicle = false,
             placeholderRoute = true,
+            // Where the chosen route is held up: jams with their delay, closures, roadworks, accidents.
+            marks = state.onRoute[state.selected]?.marks.orEmpty(),
         )
         Box(Modifier.fillMaxSize().safeDrawingPadding().padding(12.dp)) {
             t.slots.actionButton(
@@ -420,4 +436,41 @@ fun RoutePreviewScreen(
             }
         }
     }
+}
+
+/** Jams (with the minutes they cost), closures, roadworks and accidents along [route], as callouts. */
+internal fun delayMarks(route: Route, along: TrafficAlong): List<MapMark> {
+    val events =
+        along.events.filter { it.type in DELAY_TYPES }.map { e ->
+            MapMark.Report(e.point, Hazard(e.type, e.description, 0, until = untilLabel(e.until)))
+        }
+    val jams =
+        along.jams.filter { it.jam || it.delaySeconds >= MIN_SHOWN_DELAY_S }.map { j ->
+            val minutes = (j.delaySeconds + 30) / 60
+            val label = if (minutes > 0) "File +$minutes min" else "Druk"
+            MapMark.Report(pointAlong(route.points, j.startAlongMeters), Hazard(ReportType.TRAFFIC_JAM, label, 0))
+        }
+    return jams + events
+}
+
+private val DELAY_TYPES =
+    setOf(ReportType.ROAD_CLOSED, ReportType.ROADWORK, ReportType.ACCIDENT, ReportType.TRAFFIC_JAM)
+
+private const val MIN_SHOWN_DELAY_S = 60
+
+/** The point [meters] along [points]. */
+private fun pointAlong(points: List<GeoPoint>, meters: Double): GeoPoint {
+    var left = meters
+    for (i in 1 until points.size) {
+        val step = points[i - 1].distanceTo(points[i])
+        if (left <= step && step > 0) {
+            val f = left / step
+            return GeoPoint(
+                points[i - 1].lat + (points[i].lat - points[i - 1].lat) * f,
+                points[i - 1].lon + (points[i].lon - points[i - 1].lon) * f,
+            )
+        }
+        left -= step
+    }
+    return points.last()
 }

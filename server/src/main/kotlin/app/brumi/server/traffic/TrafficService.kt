@@ -36,6 +36,19 @@ data class TrafficEvent(
     val lengthMeters: Double,
     val lat: Double,
     val lon: Double,
+    /** Until when NDW expects it (epoch ms), when it says so. */
+    val end: Long? = null,
+)
+
+/** A closure or roadworks in an area, shown on the map whether or not a route passes it. */
+@Serializable
+data class RoadClosureDto(
+    val id: String,
+    val type: String,
+    val description: String,
+    val lat: Double,
+    val lon: Double,
+    val end: Long? = null,
 )
 
 @Serializable
@@ -71,6 +84,8 @@ data class TrafficSnapshot(
     val displays: Map<String, MsiDisplay> = emptyMap(),
     val sites: Map<String, MeasurementSite> = emptyMap(),
     val speeds: Map<String, Double> = emptyMap(),
+    /** Each motorway site to the next one downstream (see [FlowLinks]). */
+    val links: Map<String, String> = emptyMap(),
     val updatedAt: Long = 0,
 )
 
@@ -79,6 +94,7 @@ data class TrafficSnapshot(
  * measured speeds (for queues). Belgium, Luxembourg and Germany follow with their own feeds.
  */
 class TrafficService(
+    private val shapes: SegmentShapes = SegmentShapes(null),
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private val state = AtomicReference(TrafficSnapshot())
@@ -98,7 +114,16 @@ class TrafficService(
                 val sameWay = sit.line.size == 1 || last.along >= first.along
                 if (!onRoute || !sameWay) return@mapNotNull null
                 val p = sit.line.first()
-                TrafficEvent(sit.id, sit.type, sit.description, first.along, (last.along - first.along).coerceAtLeast(0.0), p.lat, p.lon)
+                TrafficEvent(
+                    sit.id,
+                    sit.type,
+                    sit.description,
+                    first.along,
+                    (last.along - first.along).coerceAtLeast(0.0),
+                    p.lat,
+                    p.lon,
+                    sit.end,
+                )
             }.sortedBy { it.alongMeters }
 
         val portals =
@@ -107,17 +132,21 @@ class TrafficService(
                 .mapNotNull { sign ->
                     if (sign.position !in route.bbox.grow(SIGN_CORRIDOR)) return@mapNotNull null
                     val p = route.project(sign.position)
-                    if (p.offset > SIGN_CORRIDOR || headingDifference(p.bearing, sign.bearing) > 45) null else sign to p.along
-                }.groupBy { (sign, _) -> Triple(sign.road, sign.carriageway, sign.km) }
-                .mapNotNull { (key, group) ->
+                    if (p.offset > SIGN_CORRIDOR || headingDifference(p.bearing, sign.bearing) > 45) null else Triple(sign, p.along, p.offset)
+                }.groupBy { (sign, _, _) -> Triple(sign.road, sign.carriageway, sign.km) }
+                .values
+                .toList()
+                .let(::ownCarriageway)
+                .mapNotNull { group ->
+                    val key = group.first().first
                     val lanes =
                         group
                             .sortedBy { it.first.lane }
-                            .map { (sign, _) -> s.displays[sign.id]?.let { LaneAspect(it.aspect, it.speed, it.flashing) } ?: LaneAspect("blank") }
+                            .map { (sign, _, _) -> s.displays[sign.id]?.let { LaneAspect(it.aspect, it.speed, it.flashing) } ?: LaneAspect("blank") }
                     // Only gantries that ask something of the driver: a limit, a closed lane or "move over".
                     if (lanes.none { it.aspect == "speedlimit" || it.aspect.startsWith("lane_closed") }) return@mapNotNull null
                     val at = group.first().first.position
-                    MatrixPortal(group.minOf { it.second }, at.lat, at.lon, key.first, lanes)
+                    MatrixPortal(group.minOf { it.second }, at.lat, at.lon, key.road, lanes)
                 }.sortedBy { it.alongMeters }
 
         val measured = jams(route, s)
@@ -163,8 +192,18 @@ class TrafficService(
         return JamStretch(from, to, speed.toInt(), if (speed < JAM_KMH) "file" else "druk", delay.toInt())
     }
 
+    /** Closures and roadworks that start in [box]: at the start of their stretch, with their end when known. */
+    fun closures(box: BBox): List<RoadClosureDto> =
+        snapshot.situations
+            .filter { it.type in CLOSURE_TYPES && it.line.first() in box }
+            .map { RoadClosureDto(it.id, it.type, it.description, it.line.first().lat, it.line.first().lon, it.end) }
+
     /** GeoJSON for the traffic layer on the map: situations as lines, slow sites as points. */
-    fun area(box: BBox): String {
+    /** [withFlow]: the client draws slow road as lines ("flow=1"); older apps get dots only. */
+    fun area(
+        box: BBox,
+        withFlow: Boolean = false,
+    ): String {
         val s = snapshot
         val features = mutableListOf<kotlinx.serialization.json.JsonObject>()
         s.situations.filter { sit -> sit.line.any { it in box } }.forEach { sit ->
@@ -175,16 +214,102 @@ class TrafficService(
                     mapOf("type" to sit.type, "level" to if (sit.type == "file") "file" else "melding", "text" to sit.description),
                 )
         }
-        s.speeds.forEach { (id, speed) ->
-            val site = s.sites[id] ?: return@forEach
-            if (site.road?.startsWith("A") == true && speed < BUSY_KMH && site.position in box) {
-                features += feature("Point", listOf(site.position), mapOf("level" to if (speed < JAM_KMH) "file" else "druk"))
+        if (withFlow) {
+            flow(s, box.grow(SITE_REACH * 4)).forEach { features += it }
+        } else {
+            s.speeds.forEach { (id, speed) ->
+                val site = s.sites[id] ?: return@forEach
+                if (site.road?.startsWith("A") == true && speed < BUSY_KMH && site.position in box) {
+                    features += feature("Point", listOf(site.position), mapOf("level" to level(speed)))
+                }
             }
         }
         return buildJsonObject {
             put("type", "FeatureCollection")
             put("features", JsonArray(features))
         }.toString()
+    }
+
+    /**
+     * Slow stretches as coloured road ("flow"): each slow site with the road to the next site, yellow when busy
+     * and red in a jam. Joined stretches get one label with their delay ("+6 min") in the middle.
+     */
+    private fun flow(
+        s: TrafficSnapshot,
+        box: BBox,
+    ): List<kotlinx.serialization.json.JsonObject> {
+        fun slow(id: String): Double? {
+            val site = s.sites[id] ?: return null
+            val speed = s.speeds[id] ?: return null
+            return speed.takeIf { site.road?.startsWith("A") == true && it < BUSY_KMH }
+        }
+        val previous = HashMap<String, String>().also { m -> s.links.forEach { (a, b) -> m[b] = a } }
+        val out = mutableListOf<kotlinx.serialization.json.JsonObject>()
+        val starts =
+            s.speeds.keys.filter { id ->
+                slow(id) != null && s.sites[id]?.position?.let { it in box } == true &&
+                    previous[id]?.let { slow(it) } == null
+            }
+        for (start in starts) {
+            var id: String? = start
+            var delaySeconds = 0.0
+            var worst = Double.MAX_VALUE
+            val chain = mutableListOf<LatLon>()
+            var guard = 0
+            while (id != null && guard++ < MAX_CHAIN) {
+                val speed = slow(id) ?: break
+                val site = s.sites.getValue(id)
+                worst = minOf(worst, speed)
+                val nextId = s.links[id]
+                val next = nextId?.let { s.sites[it] }
+                if (next == null) {
+                    out += feature("Point", listOf(site.position), mapOf("level" to level(speed)))
+                    chain += site.position
+                    break
+                }
+                val line = shapes.shape(site, next)
+                if (line == null) {
+                    // Road shape not known yet: a dot, never a straight line across the map.
+                    out += feature("Point", listOf(site.position), mapOf("level" to level(speed)))
+                }
+                val nextSpeed = s.speeds[next.id] ?: speed
+                val v = (speed + nextSpeed) / 2
+                val length = site.position.distanceTo(next.position)
+                delaySeconds += (length / (v.coerceAtLeast(5.0) / 3.6) - length / (FREE_FLOW_KMH / 3.6)).coerceAtLeast(0.0)
+                if (line != null) out += feature("LineString", line, mapOf("level" to level(v), "flow" to "1"))
+                chain += line ?: listOf(site.position)
+                id = nextId.takeIf { slow(it) != null }
+            }
+            val minutes = (delaySeconds / 60).toInt()
+            if (minutes >= 1 && chain.isNotEmpty()) {
+                out +=
+                    feature(
+                        "Point",
+                        listOf(chain[chain.size / 2]),
+                        mapOf("level" to level(worst), "delay" to "+$minutes min"),
+                    )
+            }
+        }
+        return out
+    }
+
+    private fun level(speed: Double) = if (speed < JAM_KMH) "file" else "druk"
+
+    /**
+     * Gantries side by side over parallel carriageways (main road and parallel road, or a connector) are all
+     * near the route: of gantries within [PORTAL_SAME_PLACE] of each other only the one closest to the route
+     * stays, the one above the road the driver is on.
+     */
+    private fun ownCarriageway(groups: List<List<Triple<MsiSign, Double, Double>>>): List<List<Triple<MsiSign, Double, Double>>> {
+        fun along(g: List<Triple<MsiSign, Double, Double>>) = g.minOf { it.second }
+
+        fun offset(g: List<Triple<MsiSign, Double, Double>>) = g.minOf { it.third }
+        return groups.filterIndexed { i, g ->
+            groups.withIndex().none { (j, o) ->
+                j != i && kotlin.math.abs(along(o) - along(g)) < PORTAL_SAME_PLACE &&
+                    (offset(o) < offset(g) || (offset(o) == offset(g) && j < i))
+            }
+        }
     }
 
     private fun feature(type: String, points: List<LatLon>, props: Map<String, String>) =
@@ -205,12 +330,14 @@ class TrafficService(
     companion object {
         const val CORRIDOR = 40.0
         const val SIGN_CORRIDOR = 30.0
+        private const val PORTAL_SAME_PLACE = 80.0
         const val BUSY_KMH = 70.0
         const val JAM_KMH = 35.0
 
         /** Assumed speed in a jam NDW reports without a measurement on the route. */
         const val REPORTED_JAM_KMH = 25.0
         const val FREE_FLOW_KMH = 100.0
+        private const val MAX_CHAIN = 200
         const val JOIN_METERS = 1_500.0
 
         /** Half the usual distance between loop detectors on a motorway. */
@@ -239,11 +366,17 @@ class NdwImporter(
         return if (file.endsWith(".gz")) GZIPInputStream(body, 1 shl 16) else body
     }
 
+    @Volatile private var lastSpeeds: Map<String, Double> = emptyMap()
+
     fun refreshLive() {
         val now = System.currentTimeMillis()
         val situations = open("actueel_beeld.xml.gz").use { Ndw.situations(it, now) }
         val displays = open("Matrixsignaalinformatie.xml.gz").use { Ndw.msiDisplays(it) }
-        val speeds = open("trafficspeed.xml.gz").use { Ndw.speeds(it) }
+        val measured = open("trafficspeed.xml.gz").use { Ndw.speeds(it) }
+        // Slow only when slow two minutes running: one odd minute (a lorry alone on the loop) shows nothing.
+        val before = lastSpeeds
+        val speeds = measured.mapValues { (id, v) -> maxOf(v, before[id] ?: v) }
+        lastSpeeds = measured
         traffic.update { it.copy(situations = situations, displays = displays, speeds = speeds) }
         log.info("NDW live: {} situations, {} signs shown, {} speeds", situations.size, displays.size, speeds.size)
     }
@@ -262,7 +395,8 @@ class NdwImporter(
             }
         }
         val signs = if (shp != null && dbf != null) Ndw.msiSigns(shp!!, dbf!!) else emptyList()
-        traffic.update { it.copy(sites = sites, signs = signs) }
+        val links = FlowLinks.build(sites)
+        traffic.update { it.copy(sites = sites, signs = signs, links = links) }
         log.info("NDW static: {} measurement sites, {} matrix signs", sites.size, signs.size)
     }
 
@@ -282,3 +416,6 @@ class NdwImporter(
         }
     }
 }
+
+/** Situation types that are always on the map: closed roads and roadworks. */
+private val CLOSURE_TYPES = setOf("dicht", "werk")

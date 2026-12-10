@@ -31,13 +31,16 @@ import app.brumi.core.model.Maneuver
 import app.brumi.core.model.MapArea
 import app.brumi.core.model.MapMark
 import app.brumi.core.model.MapPlace
+import app.brumi.core.model.Place
 import app.brumi.core.model.ReportType
 import app.brumi.core.model.RerouteOffer
+import app.brumi.core.model.RoadClosure
 import app.brumi.core.model.RoadReport
 import app.brumi.core.model.Route
 import app.brumi.core.model.ToastMessage
 import app.brumi.core.model.TrafficAlong
 import app.brumi.core.model.VehicleEnergy
+import app.brumi.core.model.toMark
 import app.brumi.core.navigation.AheadState
 import app.brumi.core.navigation.EnergyPlanner
 import app.brumi.core.navigation.HazardAlerts
@@ -95,6 +98,8 @@ data class LiveNavigationState(
     val reportDone: ReportDone? = null,
     /** Reports and gantries ahead, for the map. */
     val mapMarks: List<MapMark> = emptyList(),
+    /** Closures and roadworks around, also off the route. */
+    val closures: List<RoadClosure> = emptyList(),
 )
 
 /** A report that was just sent; [id] is null while it is on its way. */
@@ -141,6 +146,7 @@ class NavigationRun(
     private var lastReportId: String? = null
     private var alternative: Route? = null
     private var lastAdviceCheck = 0L
+    private var lastAdviceDelay = 0
 
     // Trip statistics for the arrival screen.
     private val startedAt = System.currentTimeMillis()
@@ -201,6 +207,7 @@ class NavigationRun(
             }
         }
         e.delayAhead = { along -> ahead.traffic.delayAhead(along) }
+        ahead.pointAt = e::pointAlong
         refreshRoad(route)
         _state.update { it.copy(route = route, reroute = null) }
         alternative = null
@@ -243,33 +250,58 @@ class NavigationRun(
         } catch (_: ServiceException) {
             // Keep the last layer.
         }
+        try {
+            val closures = trafficFeed.closures(p.lon - AREA_LON, p.lat - AREA_LAT, p.lon + AREA_LON, p.lat + AREA_LAT)
+            _state.update { it.copy(closures = closures) }
+        } catch (_: ServiceException) {
+            // Keep the last ones.
+        }
     }
 
     /**
-     * With a real delay ahead, look for a route around it: the alternatives from the router, each with its own
-     * live delay. Offered when it saves at least [MIN_SAVING_MINUTES].
+     * With a real delay ahead, look for a route around it as soon as it appears (or grows), while there are still
+     * exits before it: the router's alternatives plus a route that avoids the jams, each with its own live delay.
+     * Offered when it saves at least [MIN_SAVING_MINUTES].
      */
     private suspend fun adviseReroute(route: Route) {
         val from = lastPoint ?: return
         val along = _state.value.update?.distanceAlongMeters ?: return
         val delay = ahead.traffic.delayAhead(along)
         val now = System.currentTimeMillis()
+        val grown = delay >= lastAdviceDelay + DELAY_GROWTH_S
         if (delay < MIN_DELAY_FOR_ADVICE_S ||
             _state.value.reroute != null ||
-            now - lastAdviceCheck < ADVICE_INTERVAL_MS
+            (now - lastAdviceCheck < ADVICE_INTERVAL_MS && !grown)
         ) {
+            if (delay < MIN_DELAY_FOR_ADVICE_S) lastAdviceDelay = 0
             return
         }
         val destination = trip.destination ?: return
         lastAdviceCheck = now
+        lastAdviceDelay = delay
         val remaining = route.durationSeconds * (1 - along / route.lengthMeters.coerceAtLeast(1.0))
         val options = current.value.routeOptions.copy(via = trip.stops.value)
+        // Around the jams still well ahead: a point in each, never right where the car is.
+        val engine = this.engine
+        val avoid =
+            ahead.traffic.jams
+                .filter { it.delaySeconds >= MIN_JAM_DELAY_S && it.startAlongMeters - along > AVOID_FROM_M }
+                .mapNotNull { j -> engine?.pointAlong((j.startAlongMeters + j.endAlongMeters) / 2) }
         val candidates =
             try {
                 router.routes(from, destination, options, lastBearing, alternates = 2)
             } catch (_: ServiceException) {
                 return
-            }
+            } +
+                if (avoid.isEmpty()) {
+                    emptyList()
+                } else {
+                    try {
+                        listOf(router.route(from, destination, options.copy(avoid = avoid), lastBearing))
+                    } catch (_: ServiceException) {
+                        emptyList()
+                    }
+                }
         val best =
             candidates
                 .mapNotNull { alt ->
@@ -375,7 +407,7 @@ class NavigationRun(
                 update = u,
                 ahead = e.upcoming(u.distanceAlongMeters),
                 mapMarks =
-                    road.marks + listOfNotNull(e.upcomingLimit(u.distanceAlongMeters)),
+                    road.marks + listOfNotNull(limitMark(e.upcomingLimit(u.distanceAlongMeters), road.marks)),
             )
         }
         voice?.next(u)?.let { if (s.spokenInstructions) speaker.speak(it) }
@@ -389,6 +421,13 @@ class NavigationRun(
             reroute(fix.point, fix.bearing)
         }
     }
+
+    /** No separate limit sign where a gantry stands: the matrix board already shows it, and the two would overlap. */
+    private fun limitMark(
+        limit: MapMark.LimitChange?,
+        marks: List<MapMark>,
+    ): MapMark.LimitChange? =
+        limit?.takeIf { l -> marks.none { it is MapMark.Gantry && it.point.distanceTo(l.point) < GANTRY_LIMIT_METERS } }
 
     private fun arrive(route: Route, u: NavigationUpdate) {
         fixJob?.cancel()
@@ -650,7 +689,8 @@ class NavigationRun(
 
     /** The trip ends (stopped or arrived and closed): stop sound and the notification. */
     fun close() {
-        speaker.stop()
+        // After arriving "Je hebt je bestemming bereikt" may still be speaking: let it finish.
+        if (!_state.value.arrived) speaker.stop()
         foreground.stop()
         // Stopped before arriving: offer to resume from the start screen.
         if (!_state.value.arrived) trip.markUnfinished(trip.destination)
@@ -680,12 +720,21 @@ class NavigationRun(
     }
 
     private companion object {
+        const val GANTRY_LIMIT_METERS = 150.0
+
         val TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
         const val ROAD_REFRESH_MS = 60_000L
         const val QUIET_BEFORE_TURN_M = 500.0
         const val AREA_LAT = 0.25
         const val AREA_LON = 0.4
-        const val MIN_DELAY_FOR_ADVICE_S = 300
+        const val MIN_DELAY_FOR_ADVICE_S = 180
+
+        /** A jam that grows by this much is looked at again at once. */
+        const val DELAY_GROWTH_S = 120
+        const val MIN_JAM_DELAY_S = 60
+
+        /** Jams closer than this are not routed around: the car is already in or at them. */
+        const val AVOID_FROM_M = 1_000.0
         const val MIN_SAVING_MINUTES = 3
         const val ADVICE_INTERVAL_MS = 5 * 60_000L
         const val ADVICE_TIMEOUT_MS = 20_000L
@@ -699,6 +748,7 @@ class LiveNavigationViewModel
     constructor(
         savedState: SavedStateHandle,
         private val session: NavigationSession,
+        private val trip: TripRepository,
     ) : ViewModel() {
         private val run: NavigationRun?
             get() = session.run.value
@@ -723,6 +773,9 @@ class LiveNavigationViewModel
         }
 
         fun reported(type: ReportType) = run?.reported(type)
+
+        /** A charging location or fuel station tapped on the map becomes a stop; the trip plans again. */
+        fun addStop(place: Place) = trip.addStop(place)
 
         fun toast(message: ToastMessage?) = run?.toast(message)
 
@@ -805,6 +858,7 @@ fun LiveNavigationRoute(
     var follow by rememberSaveable { mutableStateOf(true) }
     var reportOpen by rememberSaveable { mutableStateOf(false) }
     var overviewOpen by rememberSaveable { mutableStateOf(false) }
+    var selectedPlace by remember { mutableStateOf<MapPlace?>(null) }
     // The instruction the driver unfolded by tapping; a new instruction folds again.
     var unfolded by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(live.toast) {
@@ -875,7 +929,19 @@ fun LiveNavigationRoute(
                 trafficGeoJson = live.trafficGeoJson,
                 reportDone = live.reportDone,
                 // Places first, so reports ahead are drawn on top of them.
-                mapMarks = places.map { MapMark.Place(it.point, it) } + live.mapMarks,
+                // Places first, so reports ahead are drawn on top; closures off the route between them, the ones on
+                // the route already come with the road ahead.
+                mapMarks =
+                    places.map { MapMark.Place(it.point, it) } +
+                        remember(live.closures, live.mapMarks) {
+                            val onRoute =
+                                live.mapMarks
+                                    .filterIsInstance<MapMark.Report>()
+                                    .map { it.point }
+                                    .toSet()
+                            live.closures.filter { it.point !in onRoute }.map { it.toMark() }
+                        } + live.mapMarks,
+                selectedPlace = selectedPlace,
                 instructionCollapsed = foldable && unfolded != instructionKey,
                 overview =
                     if (overviewOpen) {
@@ -928,6 +994,8 @@ fun LiveNavigationRoute(
                 onAcceptReroute = viewModel::acceptReroute,
                 onDismissReroute = viewModel::dismissReroute,
                 onMapArea = onMapArea,
+                onPlaceClick = { selectedPlace = it },
+                onAddStopAt = viewModel::addStop,
             ),
     )
 }

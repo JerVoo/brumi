@@ -45,6 +45,7 @@ class ValhallaSpeedLimits(
                             add(JsonPrimitive("edge.length"))
                             add(JsonPrimitive("edge.way_id"))
                             add(JsonPrimitive("edge.road_class"))
+                            add(JsonPrimitive("edge.use"))
                             add(JsonPrimitive("node.admin_index"))
                             add(JsonPrimitive("admin.country_code"))
                         },
@@ -68,6 +69,9 @@ class ValhallaSpeedLimits(
 
         private const val NL_DAY_KMH = 100
 
+        /** A longer stretch of "parking aisles" is not just the lot in front of the door. */
+        private const val MAX_LOT_METERS = 400.0
+
         /** 100 km/h every day from 6:00 to 19:00. */
         private val NL_DAY = TimedLimit(NL_DAY_KMH, days = 0b1111111, from = 6 * 60, to = 19 * 60)
 
@@ -85,9 +89,13 @@ class ValhallaSpeedLimits(
             val limits = ArrayList<Int?>(edges.size)
             val conditional = ArrayList<List<TimedLimit>>(edges.size)
             var at = 0.0
+            var parkingFrom: Double? = null
             edges.forEachIndexed { i, e ->
                 val edge = e.jsonObject
                 starts[i] = at
+                // The last run of parking-lot aisles: from its start the driver is on the destination's lot.
+                val parking = edge["use"]?.jsonPrimitive?.contentOrNull == "parking_aisle"
+                parkingFrom = if (parking) parkingFrom ?: at else null
                 val limit = edge["speed_limit"]?.jsonPrimitive?.intOrNull?.takeIf { it in 1..MAX_REAL_LIMIT }
                 limits += limit
                 val fromOsm =
@@ -110,7 +118,13 @@ class ValhallaSpeedLimits(
                 conditional += if (dutchDay) listOf(NL_DAY) + fromOsm else fromOsm
                 at += (edge["length"]?.jsonPrimitive?.doubleOrNull ?: 0.0) * 1_000
             }
-            return SpeedProfile(starts, limits, if (conditional.any { it.isNotEmpty() }) conditional else emptyList())
+            val lot = parkingFrom?.takeIf { at - it <= MAX_LOT_METERS }
+            return SpeedProfile(
+                starts,
+                limits,
+                if (conditional.any { it.isNotEmpty() }) conditional else emptyList(),
+                lot,
+            )
         }
     }
 }

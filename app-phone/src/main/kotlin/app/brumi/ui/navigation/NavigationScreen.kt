@@ -1,5 +1,8 @@
 package app.brumi.ui.navigation
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -30,14 +33,19 @@ import app.brumi.core.map.ThemedMap
 import app.brumi.core.model.GeoPoint
 import app.brumi.core.model.MapArea
 import app.brumi.core.model.MapMark
+import app.brumi.core.model.MapPlace
+import app.brumi.core.model.Place
 import app.brumi.core.model.ReportType
 import app.brumi.core.model.ToastMessage
 import app.brumi.core.navigation.DemoNavigation
 import app.brumi.core.navigation.NavigationUiState
 import app.brumi.core.theme.BrumiTheme
+import app.brumi.core.theme.components.Edge
+import app.brumi.core.theme.components.SlideIn
 import app.brumi.core.theme.components.themedSurface
 import app.brumi.core.theme.slots.NavigationHudActions
 import app.brumi.core.theme.slots.NavigationHudParams
+import app.brumi.ui.components.PlaceDetailsPage
 import app.brumi.ui.components.isLandscape
 import kotlinx.coroutines.delay
 
@@ -66,6 +74,8 @@ data class NavigationScreenState(
     val mapMarks: List<MapMark> = emptyList(),
     /** The report sheet closes by itself; off in screenshot tests. */
     val autoClose: Boolean = true,
+    /** A charging location or fuel station tapped on the map. */
+    val selectedPlace: MapPlace? = null,
 )
 
 data class NavigationActions(
@@ -88,6 +98,9 @@ data class NavigationActions(
     val reportDone: ReportDoneActions = ReportDoneActions(),
     val onNextDemoStep: () -> Unit = {},
     val onMapArea: (MapArea) -> Unit = {},
+    val onPlaceClick: (MapPlace?) -> Unit = {},
+    /** Adds the tapped place as a stop on the way. */
+    val onAddStopAt: (Place) -> Unit = {},
 )
 
 /** Plays the fixed demo states. The real navigation engine replaces this in phase 5. */
@@ -185,6 +198,7 @@ fun NavigationScreen(state: NavigationScreenState, actions: NavigationActions) {
             traffic = state.trafficGeoJson,
             marks = state.mapMarks,
             onVisibleArea = actions.onMapArea,
+            onPlaceClick = actions.onPlaceClick,
         )
         t.slots.navigationHud(
             NavigationHudParams(
@@ -226,8 +240,11 @@ fun NavigationScreen(state: NavigationScreenState, actions: NavigationActions) {
             Modifier.fillMaxSize(),
         )
 
-        if (state.reportOpen || state.reportDone != null) {
+        val reporting = state.reportOpen || state.reportDone != null
+        AnimatedVisibility(reporting, enter = fadeIn(), exit = fadeOut()) {
             Box(Modifier.fillMaxSize().background(t.colors.scrim).clickable(onClick = actions.onCloseReport))
+        }
+        SlideIn(reporting, Edge.BOTTOM, Modifier.align(Alignment.BottomCenter)) {
             ReportSheet(
                 types = ReportType.reportable.filterNot { state.enforcementRestricted && it.isEnforcement },
                 onReport = actions.onReportType,
@@ -237,18 +254,30 @@ fun NavigationScreen(state: NavigationScreenState, actions: NavigationActions) {
                 autoClose = state.autoClose,
                 modifier =
                     Modifier
-                        .align(Alignment.BottomCenter)
                         .then(if (landscape) Modifier.width(560.dp) else Modifier.fillMaxWidth()),
             )
         }
-        state.overview?.let { overview ->
+        SlideIn(state.selectedPlace, Edge.BOTTOM) { place ->
+            PlaceDetailsPage(
+                place,
+                state.camera?.let { it.vehicle ?: it.target },
+                "Als tussenstop",
+                onPrimary = {
+                    actions.onPlaceClick(null)
+                    actions.onAddStopAt(it)
+                },
+                onClose = { actions.onPlaceClick(null) },
+            )
+        }
+        AnimatedVisibility(state.overview != null, enter = fadeIn(), exit = fadeOut()) {
             Box(Modifier.fillMaxSize().background(t.colors.scrim).clickable(onClick = actions.onCloseOverview))
+        }
+        SlideIn(state.overview, Edge.BOTTOM, Modifier.align(Alignment.BottomCenter)) { overview ->
             RouteOverviewSheet(
                 overview = overview,
                 onClose = actions.onCloseOverview,
                 modifier =
                     Modifier
-                        .align(Alignment.BottomCenter)
                         .heightIn(max = LocalConfiguration.current.screenHeightDp.dp * OVERVIEW_HEIGHT)
                         .then(if (landscape) Modifier.width(560.dp) else Modifier.fillMaxWidth()),
             )

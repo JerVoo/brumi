@@ -151,3 +151,49 @@ fun ToggleRow(title: String, checked: Boolean, onToggle: (Boolean) -> Unit, modi
 fun ThemedBackground(modifier: Modifier = Modifier, content: @Composable BoxWithConstraintsScope.() -> Unit) {
     BoxWithConstraints(modifier.background(BrumiTheme.colors.background), content = content)
 }
+
+/** A one-line text entry with its [label] above it. */
+@Composable
+fun TextInputRow(
+    label: String,
+    state: androidx.compose.foundation.text.input.TextFieldState,
+    modifier: Modifier = Modifier,
+    placeholder: String = "",
+    capitals: Boolean = false,
+) {
+    val t = BrumiTheme.current
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(label, style = t.typography.caption, color = t.colors.onPanel)
+        androidx.compose.foundation.text.BasicTextField(
+            state = state,
+            lineLimits = androidx.compose.foundation.text.input.TextFieldLineLimits.SingleLine,
+            textStyle = t.typography.title.copy(color = t.colors.onPanel),
+            cursorBrush =
+                androidx.compose.ui.graphics
+                    .SolidColor(t.colors.accent),
+            keyboardOptions =
+                androidx.compose.foundation.text.KeyboardOptions(
+                    capitalization =
+                        if (capitals) {
+                            androidx.compose.ui.text.input.KeyboardCapitalization.Characters
+                        } else {
+                            androidx.compose.ui.text.input.KeyboardCapitalization.Sentences
+                        },
+                ),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 52.dp)
+                    .themedSurface(SurfaceRole.PanelAlt, shape = t.shapes.controlShape, withEffect = false)
+                    .padding(horizontal = 12.dp, vertical = 14.dp),
+            decorator = { inner ->
+                androidx.compose.foundation.layout.Box {
+                    if (state.text.isEmpty() && placeholder.isNotEmpty()) {
+                        Text(placeholder, style = t.typography.title, color = t.colors.onPanelMuted)
+                    }
+                    inner()
+                }
+            },
+        )
+    }
+}

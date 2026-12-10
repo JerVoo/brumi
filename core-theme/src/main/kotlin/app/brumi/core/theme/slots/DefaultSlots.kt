@@ -52,7 +52,10 @@ import app.brumi.core.model.Format
 import app.brumi.core.model.MatrixAspect
 import app.brumi.core.model.PlaceKind
 import app.brumi.core.theme.BrumiTheme
+import app.brumi.core.theme.components.ChangeFromTop
+import app.brumi.core.theme.components.Edge
 import app.brumi.core.theme.components.ReportBadge
+import app.brumi.core.theme.components.SlideIn
 import app.brumi.core.theme.components.SurfaceRole
 import app.brumi.core.theme.components.ThemedIcon
 import app.brumi.core.theme.components.themedSurface
@@ -145,11 +148,13 @@ private fun PortraitHud(p: NavigationHudParams, modifier: Modifier) {
                 .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            if (!p.instructionCollapsed) {
-                t.slots.instructionBanner(
-                    InstructionParams(p.instruction, onClick = p.actions.onToggleInstruction),
-                    Modifier.fillMaxWidth(),
-                )
+            SlideIn(!p.instructionCollapsed, Edge.TOP) {
+                ChangeFromTop(p.instruction, { it.maneuverKey }) { instruction ->
+                    t.slots.instructionBanner(
+                        InstructionParams(instruction, onClick = p.actions.onToggleInstruction),
+                        Modifier.fillMaxWidth(),
+                    )
+                }
             }
             HudWarnings(p)
         }
@@ -176,7 +181,9 @@ private fun LandscapeHud(p: NavigationHudParams, modifier: Modifier) {
             Modifier.width(320.dp).fillMaxHeight().themedSurface(),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            t.slots.instructionBanner(InstructionParams(p.instruction), Modifier.fillMaxWidth())
+            ChangeFromTop(p.instruction, { it.maneuverKey }) { instruction ->
+                t.slots.instructionBanner(InstructionParams(instruction), Modifier.fillMaxWidth())
+            }
             Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 HudWarnings(p)
             }
@@ -194,9 +201,11 @@ private fun LandscapeHud(p: NavigationHudParams, modifier: Modifier) {
 @Composable
 internal fun ColumnScope.HudWarnings(p: NavigationHudParams) {
     val t = BrumiTheme.current
-    p.sectionCheck?.let { t.slots.sectionCheck(SectionCheckParams(it), Modifier.fillMaxWidth()) }
-    p.hazard?.let { t.slots.hazardNotice(HazardNoticeParams(it, p.speed), Modifier) }
-    p.matrixBoard?.let { t.slots.matrixBoard(MatrixBoardParams(it), Modifier.align(Alignment.CenterHorizontally)) }
+    SlideIn(p.sectionCheck, Edge.NONE) { t.slots.sectionCheck(SectionCheckParams(it), Modifier.fillMaxWidth()) }
+    SlideIn(p.hazard, Edge.NONE) { t.slots.hazardNotice(HazardNoticeParams(it, p.speed), Modifier) }
+    SlideIn(p.matrixBoard, Edge.NONE, Modifier.align(Alignment.CenterHorizontally)) {
+        t.slots.matrixBoard(MatrixBoardParams(it), Modifier)
+    }
     p.debugContent?.invoke()
 }
 
@@ -210,13 +219,13 @@ internal fun HudBottomItems(
 ) {
     val t = BrumiTheme.current
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        p.toast?.let {
+        SlideIn(p.toast, Edge.BOTTOM) {
             t.slots.toast(
                 ToastParams(it, onUndo = p.actions.onUndoToast, onSecondary = p.actions.onToastSecondary),
                 Modifier.widthIn(max = 420.dp),
             )
         }
-        p.reroute?.let {
+        SlideIn(p.reroute, Edge.BOTTOM) {
             t.slots.rerouteAdvice(
                 RerouteAdviceParams(it, p.actions.onAcceptReroute, p.actions.onDismissReroute),
                 Modifier.widthIn(max = 420.dp),
@@ -381,12 +390,22 @@ private fun DefaultMapCallout(p: MapCalloutParams, modifier: Modifier) {
                 p.limitKmh != null -> t.slots.speedSign(SpeedSignParams(p.limitKmh, size = 30.dp), Modifier)
             }
             if (label != null) {
-                Text(
-                    t.typography.transform(label),
-                    style = t.typography.label.copy(fontSize = 13.sp),
-                    color = t.colors.onPanel,
-                    maxLines = 1,
-                )
+                Column {
+                    Text(
+                        t.typography.transform(label),
+                        style = t.typography.label.copy(fontSize = 13.sp),
+                        color = t.colors.onPanel,
+                        maxLines = 1,
+                    )
+                    p.hazard?.until?.let {
+                        Text(
+                            it,
+                            style = t.typography.label.copy(fontSize = 11.sp),
+                            color = t.colors.onPanelMuted,
+                            maxLines = 1,
+                        )
+                    }
+                }
             }
         }
     }
@@ -434,6 +453,29 @@ private fun DefaultMapPlace(p: MapPlaceParams, modifier: Modifier) {
         }
     }
     val description = listOfNotNull(name, place.summary).joinToString(", ")
+    // Zoomed out only the disc, so a busy area stays readable; zoomed in the card with name and, for chargers,
+    // free points, power and price.
+    val line = place.shortSummary
+    val free = place.available?.let { a -> place.total?.let { "$a/$it" } ?: "$a" }
+    if (!p.expanded && p.count && place.kind == PlaceKind.CHARGING && free != null) {
+        Row(
+            modifier
+                .semantics { contentDescription = description }
+                .themedSurface(shape = t.shapes.controlShape, withEffect = false)
+                .padding(start = 2.dp, end = 7.dp, top = 2.dp, bottom = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            disc()
+            Text(
+                free,
+                style = t.typography.label.copy(fontSize = 12.sp),
+                color = if (place.full) t.colors.onPanelMuted else t.colors.onPanel,
+                maxLines = 1,
+            )
+        }
+        return
+    }
     if (!p.expanded) {
         Box(modifier.semantics { contentDescription = description }) { disc() }
         return
@@ -442,20 +484,27 @@ private fun DefaultMapPlace(p: MapPlaceParams, modifier: Modifier) {
         modifier
             .semantics { contentDescription = description }
             .themedSurface(shape = t.shapes.controlShape, withEffect = false)
-            .padding(start = 3.dp, end = 10.dp, top = 3.dp, bottom = 3.dp),
+            .padding(start = 3.dp, end = 8.dp, top = 3.dp, bottom = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         disc()
         Column {
-            Text(
-                t.typography.transform(name),
-                style = t.typography.label.copy(fontSize = 12.sp),
-                color = t.colors.onPanel,
-                maxLines = 1,
-            )
-            place.summary?.let {
-                Text(it, style = t.typography.body.copy(fontSize = 11.sp), color = t.colors.onPanelMuted, maxLines = 1)
+            if (p.expanded || line == null) {
+                Text(
+                    t.typography.transform(name),
+                    style = t.typography.label.copy(fontSize = 12.sp),
+                    color = t.colors.onPanel,
+                    maxLines = 1,
+                )
+            }
+            line?.let {
+                Text(
+                    it,
+                    style = t.typography.label.copy(fontSize = 11.sp),
+                    color = if (p.expanded) t.colors.onPanelMuted else t.colors.onPanel,
+                    maxLines = 1,
+                )
             }
         }
     }

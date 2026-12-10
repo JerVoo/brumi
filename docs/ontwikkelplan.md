@@ -680,3 +680,57 @@ Nu leest de server ongeveer 17.000 meetpunten in plaats van 4.200, en zag hij om
 - Nieuwe toon (`AlertSound.MATRIX`: twee korte hoge tonen en één langere) als het volgende matrixbord (binnen 1,2 km) een andere snelheid toont dan de limiet die nu geldt (die van de weg, of van het laatste bord).
 - De toon klinkt ook als een bord tijdens het naderen een ander getal gaat tonen (NDW ververst elke minuut).
 - Borden die de geldende limiet herhalen, blijven stil. Elk bord klinkt één keer per getoond getal.
+
+### 2026-12-10 — Laadpunten: info direct op de kaart, details bij tikken
+
+- Laadpunten op de kaart tonen altijd vrije plekken, vermogen en prijs ("3/8 · 300 kW · € 0,59"). Bij ver inzoomen komt de beheerder erbij. Tankstations tonen hun merk bij ver inzoomen.
+- Tik op een laadpunt of tankstation voor de details: adres, beschikbaarheid, laadsnelheid, stekkers met vermogen per type, en het tarief. De knop is "Route" op het startscherm en "Tussenstop" tijdens het rijden.
+- De server geeft nu ook het adres mee (NDW voor laadpunten, OSM voor tankstations).
+### 2026-12-10 — Verkeer als gekleurde weg, met vertraging
+
+- Langzame stukken snelweg worden een doorlopende lijn over de weg, net als in andere verkeerskaarten: geel bij druk (onder 70 km/u), rood bij file (onder 35 km/u), in de kleuren van het thema. Dit vervangt de losse puntjes.
+- De server koppelt elk NDW-meetpunt aan het volgende meetpunt op dezelfde weg en rijbaan (`FlowLinks`). Het stuk daartussen volgt de echte weg: die vorm vraagt de server één keer op bij de routeplanner (`SegmentShapes`, één verzoek per seconde) en onthoudt hem. Tot die vorm er is, is het een rechte lijn.
+- Bij elke aaneengesloten file of drukte staat de vertraging ten opzichte van 100 km/u, bijvoorbeeld "+6 min".
+### 2026-12-10 — Rijstroken bij kruisingen, aankomst op parkeerterrein
+
+- Rijstrookpijlen staan nu ook in beeld als je rechtdoor over een kruising met voorsorteervakken rijdt. Ze verschijnen vanaf 250 m ervoor, niet op de snelweg. Tot nu toe kwamen ze alleen vlak voor een afslag.
+- Pijlen van een kruising die je al gepasseerd bent verdwijnen. Pijlen die niet bij de afslag passen, zoals rechts aanbevolen terwijl je linksaf moet, worden niet getoond.
+- Getest met echte routes door Zwolle en Utrecht.
+- Eindigt de route op een parkeerterrein (OSM `parking_aisle`, hoogstens 400 m), dan geldt het oprijden van het terrein als aankomst. Dit komt mee met de bestaande `trace_attributes`-aanvraag (`edge.use`).
+- "Je hebt je bestemming bereikt" wordt niet meer afgekapt bij het sluiten van de rit.
+### 2026-12-10 — Matrixbord-piep alleen bij een ander bord
+
+- Een nieuw matrixbord wordt nu vergeleken met wat het vorige bord toonde, niet meer met de limiet van de weg. Een rij portalen met steeds 90 piept daardoor één keer.
+- Is het vorige bord leeg, of langer dan 3 minuten geleden gezien, dan telt weer de limiet van de weg.
+- Een bord dat verspringt terwijl je ernaartoe rijdt, piept nog steeds.
+- Matrixborden: per plek alleen de borden boven je eigen rijbaan. Van portalen binnen 80 m van elkaar (hoofdrijbaan, parallelbaan, verbindingsweg) blijft het portaal het dichtst bij de route staan.
+- Staat er binnen 150 m van een matrixbord een nieuwe snelheidslimiet, dan vervalt het losse limietbord. Zo loopt er geen streep meer door de matrixborden.
+- Vertraging: bij het begin van elke file op de route staat een label met de vertraging, bijvoorbeeld "Vertraging +7 min". Komt de file dichtbij, dan verschijnt hij ook als waarschuwing.
+- Alternatief: de app zoekt eerder naar een andere route.
+  - Dat gebeurt zodra er 3 minuten of meer vertraging is (was 5), en opnieuw zodra die met 2 minuten groeit.
+  - Naast de alternatieven van de routeplanner vraagt de app een route aan die om de files verderop heen gaat (Valhalla `exclude_polygons`).
+- Knooppunten: "Houd links/rechts aan" vervalt waar je op hetzelfde wegnummer blijft. Een genummerde afrit of een parallelbaan houdt de instructie wel.
+### 2026-12-10 — Centreren: aanwijzer beweegt mee met de kaart
+
+- Na het verschuiven van de kaart en tikken op centreren sprong de aanwijzer direct naar zijn vaste plek in beeld, terwijl de kaart er los achteraan schoof.
+- Nu blijft de aanwijzer op zijn plek op de kaart staan en schuift hij met de kaart mee tot de camera terug is; daarna volgt hij weer zoals gewoonlijk.
+### 2026-12-10 — Menu opgedeeld, pagina "Over Brumi"
+
+- Het menu was één lange lijst. Nu staat op de hoofdpagina alleen: de rit (tussenstop, navigatie stoppen), gesproken instructies en geluid bij te hard rijden, Thuis en Werk, en per groep instellingen één regel met de huidige keuze eronder.
+- Onderpagina's: Weergave (dag/nacht als vier knoppen, thema's), Route, Kaart, Waarschuwingen (marge, geluid, meldingen bevestigen) en in testbuilds Ontwikkelaar. Terug-knop en de terugtoets gaan naar de hoofdpagina.
+- Nieuwe pagina "Over Brumi": wat de app is, versie, privacy en de gebruikte bronnen (OpenStreetMap, OpenFreeMap, Valhalla, Photon, NDW, luchtfoto's, MapLibre).
+- Screenshottests: `menu`, `menu-weergave`, `menu-over`.
+### 2026-12-10 — Laadpunten: info direct op de kaart, details bij tikken
+
+- Laadpunten op de kaart tonen altijd vrije plekken, vermogen en prijs ("3/8 · 300 kW · € 0,59"). Bij ver inzoomen komt de beheerder erbij. Tankstations tonen hun merk bij ver inzoomen.
+- Tik op een laadpunt of tankstation voor de details: adres, beschikbaarheid, laadsnelheid, stekkers met vermogen per type, en het tarief. De knop is "Route" op het startscherm en "Tussenstop" tijdens het rijden.
+- De server geeft nu ook het adres mee (NDW voor laadpunten, OSM voor tankstations).
+
+### 2026-12-11 — Voertuigen, Mijn plaatsen, routekeuze, afsluitingen en thema's
+
+- Voertuigen (omschrijving, kenteken, soort, brandstof, stekkers) filteren de laad- en tankstations op de kaart. Tikken op een station opent een volledige pagina met alle tarieven (per kWh, start, laadtijd, blokkeren) en stekkers met iconen.
+- Mijn plaatsen: Thuis, Werk en eigen plaatsen tot 10, met naam, een van 20 iconen en volgorde. In de zoekbalk staan ze meteen als suggestie, meest bezocht eerst (alleen op de telefoon geteld). Snelknop "Mijn plaatsen" op het startscherm.
+- Routekeuze: altijd Snelste, Kortste en Eco, plus "Zonder snelweg" en één alternatief als ze anders lopen. Standaard route instelbaar in het menu. Files ("+N min"), afsluitingen en werkzaamheden staan op de kaart van de gekozen route.
+- Afsluitingen en werkzaamheden van NDW staan altijd op de kaart, met "tot …" als NDW het einde weet. Verkeer: alleen hoofdrijbanen, echte snelwegnamen, minimaal 3 voertuigen en twee minuten traag.
+- Thema's: Brumi (licht overdag, donker 's nachts) en Brumi nacht in de huisstijlkleuren; satelliet is een knop op de kaart in plaats van een thema.
+- Kaart: noordknop, satellietknop, vrije plekken bij half inzoomen, schuivende overgangen zonder fades.

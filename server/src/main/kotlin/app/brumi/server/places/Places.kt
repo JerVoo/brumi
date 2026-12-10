@@ -45,6 +45,25 @@ data class ChargingDto(
     val pricePerKwh: Double?,
     /** Plug types with the fastest power for each, so the app can pick a charger that fits the car. */
     val connectors: List<ConnectorDto> = emptyList(),
+    /** "Stationsweg 12, Utrecht". */
+    val address: String? = null,
+    /** Location name, e.g. "Fastned Velsen". */
+    val name: String? = null,
+    /** The cheapest tariff per kWh, with its other fees. */
+    val tariff: TariffDto? = null,
+)
+
+/**
+ * A charging tariff in euro, VAT included: per kWh, a start fee per session, per hour of charging, and an idle or
+ * parking fee per hour from [idleAfterMinutes] on. Null where it is not charged.
+ */
+@Serializable
+data class TariffDto(
+    val perKwh: Double? = null,
+    val perSession: Double? = null,
+    val perHour: Double? = null,
+    val idlePerHour: Double? = null,
+    val idleAfterMinutes: Int? = null,
 )
 
 /** [type]: type1, type2, ccs1, ccs2, chademo, tesla or other. */
@@ -67,7 +86,16 @@ data class PlacesAlongRequest(
 )
 
 @Serializable
-data class FuelDto(val id: String, val lat: Double, val lon: Double, val brand: String?, val name: String?)
+data class FuelDto(
+    val id: String,
+    val lat: Double,
+    val lon: Double,
+    val brand: String?,
+    val name: String?,
+    val address: String? = null,
+    /** Fuels sold, as far as tagged: petrol, diesel, lpg, cng, lng, hydrogen. Empty when not known. */
+    val fuels: List<String> = emptyList(),
+)
 
 @Serializable
 data class PlacesDto(val charging: List<ChargingDto>, val fuel: List<FuelDto>)
@@ -208,6 +236,9 @@ internal data class OcpiLocation(
     val owner: OcpiParty? = null,
     val evses: List<OcpiEvse>? = null,
     val publish: Boolean? = null,
+    val address: String? = null,
+    val city: String? = null,
+    val name: String? = null,
 )
 
 @Serializable
@@ -233,7 +264,13 @@ internal data class OcpiConnector(
 internal data class OcpiTariff(val id: String, val elements: List<OcpiTariffElement>? = null)
 
 @Serializable
-internal data class OcpiTariffElement(val price_components: List<OcpiPriceComponent>? = null)
+internal data class OcpiTariffElement(
+    val price_components: List<OcpiPriceComponent>? = null,
+    val restrictions: OcpiRestrictions? = null,
+)
+
+@Serializable
+internal data class OcpiRestrictions(val min_duration: Long? = null)
 
 @Serializable
 internal data class OcpiPriceComponent(val type: String, val price: Double, val vat: Double? = null)
@@ -242,30 +279,51 @@ object NdwCharging {
     @OptIn(ExperimentalSerializationApi::class)
     private val json = Json { ignoreUnknownKeys = true }
 
-    /** Price per kWh of each tariff that has one, VAT included when the tariff gives it. */
+    /** Each tariff that charges anything, its prices VAT included when the tariff gives the VAT. */
     @OptIn(ExperimentalSerializationApi::class)
-    fun tariffs(input: InputStream): Map<String, Double> =
+    fun tariffs(input: InputStream): Map<String, TariffDto> =
         json
             .decodeFromStream<List<OcpiTariff>>(input)
-            .mapNotNull { t ->
-                val energy =
-                    t.elements
-                        ?.flatMap { it.price_components.orEmpty() }
-                        ?.firstOrNull { it.type == "ENERGY" && it.price > 0 }
-                        ?: return@mapNotNull null
-                t.id to energy.price * (1 + (energy.vat ?: 0.0) / 100)
-            }.toMap()
+            .mapNotNull { t -> tariff(t)?.let { t.id to it } }
+            .toMap()
+
+    /**
+     * The fees of a tariff: the lowest of each kind. A time fee that starts only after a while (OCPI
+     * min_duration), and any parking time fee, is the idle fee: what standing at the charger costs.
+     */
+    internal fun tariff(t: OcpiTariff): TariffDto? {
+        val parts =
+            t.elements.orEmpty().flatMap { e ->
+                e.price_components.orEmpty().filter { it.price > 0 }.map { it to (e.restrictions?.min_duration ?: 0L) }
+            }
+        if (parts.isEmpty()) return null
+
+        fun euro(c: OcpiPriceComponent) = round2(c.price * (1 + (c.vat ?: 0.0) / 100))
+        val idle =
+            parts
+                .filter { (c, after) -> c.type == "PARKING_TIME" || (c.type == "TIME" && after > 0) }
+                .minByOrNull { euro(it.first) }
+        return TariffDto(
+            perKwh = parts.filter { it.first.type == "ENERGY" }.minOfOrNull { euro(it.first) },
+            perSession = parts.filter { it.first.type == "FLAT" }.minOfOrNull { euro(it.first) },
+            perHour = parts.filter { (c, after) -> c.type == "TIME" && after == 0L }.minOfOrNull { euro(it.first) },
+            idlePerHour = idle?.let { euro(it.first) },
+            idleAfterMinutes = idle?.second?.takeIf { it > 0 }?.let { (it / 60).toInt() },
+        )
+    }
+
+    private fun round2(v: Double) = (v * 100).roundToInt() / 100.0
 
     @OptIn(ExperimentalSerializationApi::class)
     fun locations(
         input: InputStream,
-        tariffs: Map<String, Double>,
+        tariffs: Map<String, TariffDto>,
     ): List<ChargingDto> =
         json.decodeFromStream<List<OcpiLocation>>(input).mapNotNull { l -> location(l, tariffs) }
 
     internal fun location(
         l: OcpiLocation,
-        tariffs: Map<String, Double>,
+        tariffs: Map<String, TariffDto>,
     ): ChargingDto? {
         if (l.publish == false) return null
         val lat = l.coordinates?.latitude?.toDoubleOrNull() ?: return null
@@ -275,7 +333,9 @@ object NdwCharging {
         val connectors = evses.flatMap { it.connectors.orEmpty() }
         val known = evses.filter { it.status != null && it.status != "UNKNOWN" }
         val watts = connectors.mapNotNull { watts(it) }.maxOrNull()
-        val price = connectors.flatMap { it.tariff_ids.orEmpty() }.mapNotNull { tariffs[it] }.minOrNull()
+        val prices = connectors.flatMap { it.tariff_ids.orEmpty() }.distinct().mapNotNull { tariffs[it] }
+        val tariff = prices.filter { it.perKwh != null }.minByOrNull { it.perKwh!! } ?: prices.firstOrNull()
+        val price = tariff?.perKwh
         return ChargingDto(
             id = l.id,
             lat = lat,
@@ -285,6 +345,9 @@ object NdwCharging {
             total = evses.size,
             maxKw = watts?.let { (it / 1000.0).roundToInt() }?.takeIf { it > 0 },
             pricePerKwh = price?.let { (it * 100).roundToInt() / 100.0 },
+            name = l.name?.trim()?.ifEmpty { null },
+            tariff = tariff,
+            address = listOfNotNull(l.address?.trim()?.ifEmpty { null }, l.city?.trim()?.ifEmpty { null }).joinToString(", ").ifEmpty { null },
             connectors =
                 connectors
                     .groupBy { plug(it.standard) }
@@ -343,8 +406,44 @@ object OsmFuel {
                 lon = lon,
                 brand = tags["brand"] ?: tags["operator"],
                 name = tags["name"],
+                address =
+                    listOfNotNull(
+                        listOfNotNull(tags["addr:street"], tags["addr:housenumber"]).joinToString(" ").ifEmpty { null },
+                        tags["addr:city"],
+                    ).joinToString(", ").ifEmpty { null },
+                fuels = fuels(tags),
             )
         }
+
+    /** The fuels a station's tags say it sells ("fuel:diesel=yes"), in the app's names. */
+    fun fuels(tags: Map<String, String>): List<String> =
+        tags
+            .filter { (k, v) -> k.startsWith("fuel:") && v == "yes" }
+            .keys
+            .mapNotNull { FUEL_TAGS[it.removePrefix("fuel:")] }
+            .distinct()
+            .sorted()
+
+    private val FUEL_TAGS =
+        mapOf(
+            "octane_95" to "petrol",
+            "octane_98" to "petrol",
+            "octane_100" to "petrol",
+            "octane_91" to "petrol",
+            "e10" to "petrol",
+            "e5" to "petrol",
+            "diesel" to "diesel",
+            "HGV_diesel" to "diesel",
+            "GTL_diesel" to "diesel",
+            "biodiesel" to "diesel",
+            "lpg" to "lpg",
+            "cng" to "cng",
+            "biogas" to "cng",
+            "lng" to "lng",
+            "h70" to "hydrogen",
+            "h35" to "hydrogen",
+            "hydrogen" to "hydrogen",
+        )
 }
 
 class PlacesImporter(
@@ -359,7 +458,7 @@ class PlacesImporter(
             .connectTimeout(Duration.ofSeconds(20))
             .followRedirects(HttpClient.Redirect.NORMAL)
             .build()
-    private var tariffs: Map<String, Double> = emptyMap()
+    private var tariffs: Map<String, TariffDto> = emptyMap()
     private var tariffsAt = 0L
 
     private fun open(file: String): InputStream {

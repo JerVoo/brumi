@@ -9,6 +9,7 @@ import app.brumi.core.model.JamStretch
 import app.brumi.core.model.MatrixAspect
 import app.brumi.core.model.MatrixPortal
 import app.brumi.core.model.ReportType
+import app.brumi.core.model.RoadClosure
 import app.brumi.core.model.RoadReport
 import app.brumi.core.model.Route
 import app.brumi.core.model.RouteReport
@@ -22,6 +23,7 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import java.util.Locale
 
@@ -50,6 +52,9 @@ interface TrafficFeed {
 
     /** GeoJSON for the traffic layer in the box (west, south, east, north). */
     suspend fun area(west: Double, south: Double, east: Double, north: Double): String
+
+    /** Closures and roadworks in the box (west, south, east, north). */
+    suspend fun closures(west: Double, south: Double, east: Double, north: Double): List<RoadClosure> = emptyList()
 }
 
 /**
@@ -137,7 +142,13 @@ class BrumiTraffic(
     override suspend fun area(west: Double, south: Double, east: Double, north: Double): String {
         if (!available) throw ServiceException("Geen Brumi-server ingesteld")
         val box = listOf(west, south, east, north).joinToString(",") { "%.5f".format(Locale.ROOT, it) }
-        return http.get("$base/v1/traffic/area?bbox=$box").toString()
+        return http.get("$base/v1/traffic/area?bbox=$box&flow=1").toString()
+    }
+
+    override suspend fun closures(west: Double, south: Double, east: Double, north: Double): List<RoadClosure> {
+        if (!available) throw ServiceException("Geen Brumi-server ingesteld")
+        val box = listOf(west, south, east, north).joinToString(",") { "%.5f".format(Locale.ROOT, it) }
+        return BrumiServer.parseClosures(http.get("$base/v1/traffic/closures?bbox=$box"))
     }
 }
 
@@ -170,6 +181,18 @@ object BrumiServer {
         )
     }
 
+    fun parseClosures(json: JsonElement): List<RoadClosure> =
+        json.jsonArray.mapNotNull { e ->
+            val x = e.jsonObject
+            RoadClosure(
+                id = x.string("id") ?: return@mapNotNull null,
+                type = x.string("type")?.let(ReportType::fromKey) ?: return@mapNotNull null,
+                description = x.string("description").orEmpty(),
+                point = GeoPoint(x.double("lat") ?: return@mapNotNull null, x.double("lon") ?: return@mapNotNull null),
+                until = x["end"]?.jsonPrimitive?.longOrNull,
+            )
+        }
+
     fun parseTraffic(json: JsonElement): TrafficAlong {
         val o = json.jsonObject
         val events =
@@ -182,6 +205,7 @@ object BrumiServer {
                     alongMeters = x.double("alongMeters") ?: return@mapNotNull null,
                     lengthMeters = x.double("lengthMeters") ?: 0.0,
                     point = GeoPoint(x.double("lat") ?: 0.0, x.double("lon") ?: 0.0),
+                    until = x["end"]?.jsonPrimitive?.longOrNull,
                 )
             }
         val portals =

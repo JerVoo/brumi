@@ -54,6 +54,7 @@ import app.brumi.core.data.places.chargingFor
 import app.brumi.core.data.search.PlaceCategory
 import app.brumi.core.data.search.PlaceSearch
 import app.brumi.core.data.search.alongRoute
+import app.brumi.core.data.settings.MyPlace
 import app.brumi.core.data.settings.SavedPlace
 import app.brumi.core.data.settings.SettingsRepository
 import app.brumi.core.model.Format
@@ -77,6 +78,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
@@ -92,11 +94,18 @@ data class SearchMode(
     val saveAs: SavedPlace? = null,
     /** Choosing a stop on the way during a trip; categories then search along the route. */
     val stop: Boolean = false,
+    /** Choosing the address of one of my places: its id and name. */
+    val placeId: String? = null,
+    val placeName: String? = null,
 ) {
+    /** Just looking for somewhere to go: then my places are suggested before anything is typed. */
+    val suggestsMyPlaces: Boolean get() = saveAs == null && placeId == null && category == null
+
     val placeholder: String
         get() =
             when {
                 saveAs != null -> "Adres van ${saveAs.label.lowercase()}"
+                placeId != null -> "Adres van ${placeName ?: "deze plaats"}"
                 stop && category == null -> "Tussenstop: adres of naam"
                 category != null -> "${category.label}: zoek op naam"
                 else -> "Adres, plaats of naam"
@@ -106,6 +115,7 @@ data class SearchMode(
         get() =
             when {
                 saveAs != null -> "Kies het adres voor ${saveAs.label}."
+                placeId != null -> "Kies het adres voor ${placeName ?: "deze plaats"}."
                 stop -> "Zoek een tussenstop, of kies tanken, laden of parkeren langs de route."
                 else -> "Zoek een adres, plaats of naam."
             }
@@ -119,6 +129,8 @@ data class SearchUiState(
     val origin: GeoPoint? = null,
     /** Charging results: free points, power and price, where known. */
     val charging: Map<Place, MapPlace> = emptyMap(),
+    /** My places with an address, most used first: suggested before anything is typed. */
+    val myPlaces: List<MyPlace> = emptyList(),
 )
 
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
@@ -139,6 +151,7 @@ class SearchViewModel
                     category = PlaceCategory.entries.firstOrNull { it.name == d.category },
                     saveAs = SavedPlace.entries.firstOrNull { it.name == d.saveAs },
                     stop = d.stop,
+                    placeId = d.place,
                 )
             }
         val query = MutableStateFlow("")
@@ -194,13 +207,33 @@ class SearchViewModel
                         val details = places.chargingFor(s.results)
                         if (details.isNotEmpty()) emit(s.copy(charging = details))
                     }
+                }.combine(settings.settings) { s, app ->
+                    s.copy(
+                        myPlaces =
+                            app.myPlaces
+                                .filter { it.place != null }
+                                .withIndex()
+                                .sortedWith(
+                                    compareByDescending<IndexedValue<MyPlace>> { it.value.uses }.thenBy { it.index },
+                                ).map { it.value },
+                    )
                 }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchUiState())
+
+        /** The name of the place whose address is chosen, for the placeholder. */
+        val placeName: StateFlow<String?> =
+            settings.settings
+                .map { s -> s.myPlaces.firstOrNull { it.id == mode.placeId }?.name }
+                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
         /** Plans a route to [place], stores it as Thuis or Werk, or adds it as a stop. */
         fun choose(place: Place): SearchOutcome {
             if (mode.stop) {
                 trip.addStop(place)
                 return SearchOutcome.STOP
+            }
+            mode.placeId?.let { id ->
+                viewModelScope.launch { settings.setMyPlaceAddress(id, place) }
+                return SearchOutcome.SAVED
             }
             val saveAs = mode.saveAs
             if (saveAs != null) {
@@ -220,6 +253,7 @@ fun SearchRoute(onBack: () -> Unit, onChosen: (SearchOutcome) -> Unit, viewModel
     val state by viewModel.state.collectAsStateWithLifecycle()
     val query by viewModel.query.collectAsStateWithLifecycle()
     val category by viewModel.category.collectAsStateWithLifecycle()
+    val placeName by viewModel.placeName.collectAsStateWithLifecycle()
     var spoken by remember { mutableStateOf<String?>(null) }
     val voice =
         rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -233,7 +267,7 @@ fun SearchRoute(onBack: () -> Unit, onChosen: (SearchOutcome) -> Unit, viewModel
     SearchScreen(
         query = query,
         state = state,
-        mode = viewModel.mode.copy(category = category),
+        mode = viewModel.mode.copy(category = category, placeName = placeName),
         onCategory = { viewModel.category.value = it },
         spoken = spoken,
         onQuery = { viewModel.query.value = it },
@@ -345,6 +379,7 @@ fun SearchScreen(
                     state.error != null -> state.error
                     state.loading -> "Zoeken…"
                     (query.trim().length >= 2 || mode.category != null) && state.results.isEmpty() -> NOTHING_FOUND
+                    query.isBlank() && mode.suggestsMyPlaces && state.myPlaces.isNotEmpty() -> null
                     query.isBlank() && mode.category == null -> mode.hint
                     else -> null
                 }
@@ -357,6 +392,18 @@ fun SearchScreen(
                 )
             }
             LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (query.isBlank() && mode.suggestsMyPlaces) {
+                    items(state.myPlaces, key = { "mine-" + it.id }) { mine ->
+                        val place = mine.place ?: return@items
+                        ListRow(
+                            title = mine.name,
+                            subtitle = listOf(place.name, place.detail).filter { it.isNotBlank() }.joinToString(", "),
+                            trailing = state.origin?.let { Format.distance(it.distanceTo(place.point).roundToInt()) },
+                            iconKey = mine.icon,
+                            onClick = { onPick(place) },
+                        )
+                    }
+                }
                 items(state.results, key = { it.name + it.detail + it.point }) { place ->
                     val live = state.charging[place]
                     ListRow(
