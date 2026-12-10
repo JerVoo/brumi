@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -45,6 +46,8 @@ import app.brumi.core.model.MapPlace
 import app.brumi.core.model.Place
 import app.brumi.core.model.ToastMessage
 import app.brumi.core.theme.BrumiTheme
+import app.brumi.core.theme.components.Edge
+import app.brumi.core.theme.components.SlideIn
 import app.brumi.core.theme.components.ThemedIcon
 import app.brumi.core.theme.components.themedSurface
 import app.brumi.core.theme.slots.ActionButtonParams
@@ -83,6 +86,12 @@ data class HomeUiState(
     val selectedPlace: MapPlace? = null,
     /** Own position, for the distance to [selectedPlace]. */
     val position: GeoPoint? = null,
+    /** The driver moved the map away from the own position: the recent list makes room. */
+    val mapMoved: Boolean = false,
+    /** The map is turned away from north: a button turns it back. */
+    val mapRotated: Boolean = false,
+    /** Raised to turn the map back to north. */
+    val northUp: Int = 0,
 )
 
 /** Actions on the start screen. */
@@ -104,6 +113,8 @@ data class HomeActions(
     val onDismissResume: () -> Unit = {},
     val onMapArea: (MapArea) -> Unit = {},
     val onPlaceClick: (MapPlace?) -> Unit = {},
+    val onMapRotated: (Boolean) -> Unit = {},
+    val onNorthUp: () -> Unit = {},
 )
 
 @Composable
@@ -131,6 +142,8 @@ fun HomeRoute(
     var follow by rememberSaveable { mutableStateOf(true) }
     var toast by remember { mutableStateOf<ToastMessage?>(null) }
     var selectedPlace by remember { mutableStateOf<MapPlace?>(null) }
+    var rotated by remember { mutableStateOf(false) }
+    var northUp by remember { mutableIntStateOf(0) }
     LaunchedEffect(toast) {
         if (toast != null) {
             delay(3_500)
@@ -152,6 +165,9 @@ fun HomeRoute(
                 places = places,
                 selectedPlace = selectedPlace,
                 position = position,
+                mapMoved = !follow,
+                mapRotated = rotated,
+                northUp = northUp,
             ),
         actions =
             HomeActions(
@@ -170,6 +186,8 @@ fun HomeRoute(
                 onMapMoved = { follow = false },
                 onMapArea = onMapArea,
                 onPlaceClick = { selectedPlace = it },
+                onMapRotated = { rotated = it },
+                onNorthUp = { northUp++ },
                 onQuickPick = { pick ->
                     SavedPlace.entries.firstOrNull { it.label == pick }?.let { which ->
                         val saved = if (which == SavedPlace.HOME) settings.home else settings.work
@@ -225,6 +243,8 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions) {
             marks = state.places.map { MapMark.Place(it.point, it) },
             onVisibleArea = actions.onMapArea,
             onPlaceClick = actions.onPlaceClick,
+            onRotated = actions.onMapRotated,
+            northUp = state.northUp,
         )
 
         Box(Modifier.fillMaxSize().safeDrawingPadding().padding(12.dp)) {
@@ -260,6 +280,12 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions) {
             }
             // Map buttons on the right.
             Column(Modifier.align(Alignment.CenterEnd), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (state.mapRotated) {
+                    t.slots.actionButton(
+                        ActionButtonParams(null, "north", actions.onNorthUp, contentDescription = "Noorden boven"),
+                        Modifier,
+                    )
+                }
                 t.slots.actionButton(
                     ActionButtonParams(
                         null,
@@ -293,10 +319,20 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions) {
                 state.toast?.let { t.slots.toast(ToastParams(it), Modifier.fillMaxWidth()) }
                 val chosen = state.chosen
                 val resume = state.resume
-                when {
-                    chosen != null -> ChosenSheet(chosen, actions)
-                    resume != null -> ResumeSheet(resume, actions)
-                    else -> RecentSheet(state.recent, actions)
+                // One sheet at a time, sliding up from the bottom; none while the driver looks around the map.
+                val sheet =
+                    when {
+                        chosen != null -> chosen
+                        resume != null -> resume
+                        !state.mapMoved -> state.recent
+                        else -> null
+                    }
+                SlideIn(sheet, Edge.BOTTOM) { s ->
+                    when (s) {
+                        is ChosenLocation -> ChosenSheet(s, actions)
+                        is Place -> ResumeSheet(s, actions)
+                        else -> RecentSheet(state.recent, actions)
+                    }
                 }
                 Text(
                     "© OpenStreetMap-bijdragers · OpenFreeMap" + if (t.map.imagery) " · $IMAGERY_CREDITS" else "",
@@ -304,7 +340,7 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions) {
                     color = t.map.label,
                 )
             }
-            state.selectedPlace?.let { selected ->
+            SlideIn(state.selectedPlace, Edge.BOTTOM) { selected ->
                 PlaceDetailsPage(
                     selected,
                     state.position,

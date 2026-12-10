@@ -3,6 +3,8 @@ package app.brumi.ui.menu
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -48,6 +50,7 @@ import app.brumi.core.model.Vehicle
 import app.brumi.core.model.VehicleType
 import app.brumi.core.theme.BrumiTheme
 import app.brumi.core.theme.ThemeSpec
+import app.brumi.core.theme.components.Motion
 import app.brumi.core.theme.components.themedSurface
 import app.brumi.core.theme.slots.ActionButtonParams
 import app.brumi.core.theme.slots.ButtonEmphasis
@@ -212,6 +215,9 @@ enum class MenuPage(val title: String) {
 
     /** Where back goes. */
     val parent: MenuPage get() = if (this == VEHICLE) VEHICLES else MAIN
+
+    /** How deep the page is: deeper pages slide in from the right. */
+    val depth: Int get() = if (this == MAIN) 0 else parent.depth + 1
 }
 
 @Composable
@@ -247,58 +253,69 @@ fun MenuScreen(state: MenuUiState, actions: MenuActions, initialPage: MenuPage =
                     Modifier,
                 )
             }
-            when (page) {
-                MenuPage.MAIN -> MainPage(state, actions) { page = it }
-                MenuPage.DISPLAY -> DisplayPage(state, actions)
-                MenuPage.ROUTE -> {
-                    ToggleRow("Snelwegen vermijden", state.avoidMotorways, actions.onAvoidMotorways)
-                    ToggleRow("Tol vermijden", state.avoidTolls, actions.onAvoidTolls)
-                    ToggleRow("Veerboten vermijden", state.avoidFerries, actions.onAvoidFerries)
-                }
-                MenuPage.MAP -> {
-                    ToggleRow("Laadpalen tonen", state.showCharging, actions.onShowCharging)
-                    ToggleRow("Tankstations tonen", state.showFuel, actions.onShowFuel)
-                }
-                MenuPage.WARNINGS -> {
-                    StepperRow(
-                        "Snelheidsmarge",
-                        "${state.speedMarginKmh} km/u",
-                        onMinus = { actions.onSpeedMargin(state.speedMarginKmh - 1) },
-                        onPlus = { actions.onSpeedMargin(state.speedMarginKmh + 1) },
-                    )
-                    ToggleRow("Geluid bij te hard rijden", state.speedWarningSound, actions.onSpeedWarningSound)
-                    ToggleRow(
-                        "Vragen of meldingen kloppen",
-                        state.askReportConfirmation,
-                        actions.onAskReportConfirmation,
-                    )
-                }
-                MenuPage.DEVELOPER -> DeveloperPage(state, actions)
-                MenuPage.ABOUT -> AboutPage(state)
-                MenuPage.VEHICLES ->
-                    VehiclesPage(
-                        state,
-                        actions,
-                        onEdit = {
-                            editing = it
-                            page = MenuPage.VEHICLE
-                        },
-                    )
-                MenuPage.VEHICLE ->
-                    editing?.let { vehicle ->
-                        VehicleEditor(
-                            vehicle = vehicle,
-                            isNew = state.vehicles.none { it.id == vehicle.id },
-                            onSave = {
-                                actions.onSaveVehicle(it)
-                                page = MenuPage.VEHICLES
-                            },
-                            onDelete = {
-                                actions.onRemoveVehicle(vehicle.id)
-                                page = MenuPage.VEHICLES
-                            },
-                        )
+            AnimatedContent(
+                targetState = page,
+                transitionSpec = {
+                    val forward = targetState.depth > initialState.depth
+                    Motion.pageEnter(forward) togetherWith Motion.pageExit(forward)
+                },
+                label = "menu",
+            ) { target ->
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    when (target) {
+                        MenuPage.MAIN -> MainPage(state, actions) { page = it }
+                        MenuPage.DISPLAY -> DisplayPage(state, actions)
+                        MenuPage.ROUTE -> {
+                            ToggleRow("Snelwegen vermijden", state.avoidMotorways, actions.onAvoidMotorways)
+                            ToggleRow("Tol vermijden", state.avoidTolls, actions.onAvoidTolls)
+                            ToggleRow("Veerboten vermijden", state.avoidFerries, actions.onAvoidFerries)
+                        }
+                        MenuPage.MAP -> {
+                            ToggleRow("Laadpalen tonen", state.showCharging, actions.onShowCharging)
+                            ToggleRow("Tankstations tonen", state.showFuel, actions.onShowFuel)
+                        }
+                        MenuPage.WARNINGS -> {
+                            StepperRow(
+                                "Snelheidsmarge",
+                                "${state.speedMarginKmh} km/u",
+                                onMinus = { actions.onSpeedMargin(state.speedMarginKmh - 1) },
+                                onPlus = { actions.onSpeedMargin(state.speedMarginKmh + 1) },
+                            )
+                            ToggleRow("Geluid bij te hard rijden", state.speedWarningSound, actions.onSpeedWarningSound)
+                            ToggleRow(
+                                "Vragen of meldingen kloppen",
+                                state.askReportConfirmation,
+                                actions.onAskReportConfirmation,
+                            )
+                        }
+                        MenuPage.DEVELOPER -> DeveloperPage(state, actions)
+                        MenuPage.ABOUT -> AboutPage(state)
+                        MenuPage.VEHICLES ->
+                            VehiclesPage(
+                                state,
+                                actions,
+                                onEdit = {
+                                    editing = it
+                                    page = MenuPage.VEHICLE
+                                },
+                            )
+                        MenuPage.VEHICLE ->
+                            editing?.let { vehicle ->
+                                VehicleEditor(
+                                    vehicle = vehicle,
+                                    isNew = state.vehicles.none { it.id == vehicle.id },
+                                    onSave = {
+                                        actions.onSaveVehicle(it)
+                                        page = MenuPage.VEHICLES
+                                    },
+                                    onDelete = {
+                                        actions.onRemoveVehicle(vehicle.id)
+                                        page = MenuPage.VEHICLES
+                                    },
+                                )
+                            }
                     }
+                }
             }
         }
     }
@@ -522,10 +539,10 @@ private fun VehicleEditor(vehicle: Vehicle, isNew: Boolean, onSave: (Vehicle) ->
     TextInputRow("Kenteken", plate, placeholder = "AB-123-C", capitals = true)
 
     GroupTitle("Soort voertuig")
-    Choices(VehicleType.entries, type, { it.label }) { type = it }
+    Choices(VehicleType.entries, type, { it.label }, { it.icon }) { type = it }
 
     GroupTitle("Brandstof")
-    Choices(Drive.entries, drive, { it.label }) { drive = it }
+    Choices(Drive.entries, drive, { it.label }, { null }) { drive = it }
 
     if (drive?.charges == true) {
         GroupTitle("Stekkers")
@@ -572,7 +589,13 @@ private fun VehicleEditor(vehicle: Vehicle, isNew: Boolean, onSave: (Vehicle) ->
 
 /** Buttons to pick one of [options]; tapping the chosen one again leaves it open. */
 @Composable
-private fun <T> Choices(options: List<T>, chosen: T?, label: (T) -> String, onChoose: (T?) -> Unit) {
+private fun <T> Choices(
+    options: List<T>,
+    chosen: T?,
+    label: (T) -> String,
+    icon: (T) -> String?,
+    onChoose: (T?) -> Unit,
+) {
     val t = BrumiTheme.current
     options.chunked(2).forEach { row ->
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -580,7 +603,7 @@ private fun <T> Choices(options: List<T>, chosen: T?, label: (T) -> String, onCh
                 t.slots.actionButton(
                     ActionButtonParams(
                         label(o),
-                        null,
+                        icon(o),
                         { onChoose(if (o == chosen) null else o) },
                         selected = o == chosen,
                     ),
