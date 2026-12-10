@@ -375,7 +375,7 @@ class NavigationRun(
                 update = u,
                 ahead = e.upcoming(u.distanceAlongMeters),
                 mapMarks =
-                    road.marks + listOfNotNull(e.upcomingLimit(u.distanceAlongMeters)),
+                    road.marks + listOfNotNull(limitMark(e.upcomingLimit(u.distanceAlongMeters), road.marks)),
             )
         }
         voice?.next(u)?.let { if (s.spokenInstructions) speaker.speak(it) }
@@ -389,6 +389,13 @@ class NavigationRun(
             reroute(fix.point, fix.bearing)
         }
     }
+
+    /** No separate limit sign where a gantry stands: the matrix board already shows it, and the two would overlap. */
+    private fun limitMark(
+        limit: MapMark.LimitChange?,
+        marks: List<MapMark>,
+    ): MapMark.LimitChange? =
+        limit?.takeIf { l -> marks.none { it is MapMark.Gantry && it.point.distanceTo(l.point) < GANTRY_LIMIT_METERS } }
 
     private fun arrive(route: Route, u: NavigationUpdate) {
         fixJob?.cancel()
@@ -680,6 +687,8 @@ class NavigationRun(
     }
 
     private companion object {
+        const val GANTRY_LIMIT_METERS = 150.0
+
         val TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
         const val ROAD_REFRESH_MS = 60_000L
         const val QUIET_BEFORE_TURN_M = 500.0

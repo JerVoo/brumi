@@ -107,17 +107,21 @@ class TrafficService(
                 .mapNotNull { sign ->
                     if (sign.position !in route.bbox.grow(SIGN_CORRIDOR)) return@mapNotNull null
                     val p = route.project(sign.position)
-                    if (p.offset > SIGN_CORRIDOR || headingDifference(p.bearing, sign.bearing) > 45) null else sign to p.along
-                }.groupBy { (sign, _) -> Triple(sign.road, sign.carriageway, sign.km) }
-                .mapNotNull { (key, group) ->
+                    if (p.offset > SIGN_CORRIDOR || headingDifference(p.bearing, sign.bearing) > 45) null else Triple(sign, p.along, p.offset)
+                }.groupBy { (sign, _, _) -> Triple(sign.road, sign.carriageway, sign.km) }
+                .values
+                .toList()
+                .let(::ownCarriageway)
+                .mapNotNull { group ->
+                    val key = group.first().first
                     val lanes =
                         group
                             .sortedBy { it.first.lane }
-                            .map { (sign, _) -> s.displays[sign.id]?.let { LaneAspect(it.aspect, it.speed, it.flashing) } ?: LaneAspect("blank") }
+                            .map { (sign, _, _) -> s.displays[sign.id]?.let { LaneAspect(it.aspect, it.speed, it.flashing) } ?: LaneAspect("blank") }
                     // Only gantries that ask something of the driver: a limit, a closed lane or "move over".
                     if (lanes.none { it.aspect == "speedlimit" || it.aspect.startsWith("lane_closed") }) return@mapNotNull null
                     val at = group.first().first.position
-                    MatrixPortal(group.minOf { it.second }, at.lat, at.lon, key.first, lanes)
+                    MatrixPortal(group.minOf { it.second }, at.lat, at.lon, key.road, lanes)
                 }.sortedBy { it.alongMeters }
 
         val measured = jams(route, s)
@@ -187,6 +191,23 @@ class TrafficService(
         }.toString()
     }
 
+    /**
+     * Gantries side by side over parallel carriageways (main road and parallel road, or a connector) are all
+     * near the route: of gantries within [PORTAL_SAME_PLACE] of each other only the one closest to the route
+     * stays, the one above the road the driver is on.
+     */
+    private fun ownCarriageway(groups: List<List<Triple<MsiSign, Double, Double>>>): List<List<Triple<MsiSign, Double, Double>>> {
+        fun along(g: List<Triple<MsiSign, Double, Double>>) = g.minOf { it.second }
+
+        fun offset(g: List<Triple<MsiSign, Double, Double>>) = g.minOf { it.third }
+        return groups.filterIndexed { i, g ->
+            groups.withIndex().none { (j, o) ->
+                j != i && kotlin.math.abs(along(o) - along(g)) < PORTAL_SAME_PLACE &&
+                    (offset(o) < offset(g) || (offset(o) == offset(g) && j < i))
+            }
+        }
+    }
+
     private fun feature(type: String, points: List<LatLon>, props: Map<String, String>) =
         buildJsonObject {
             put("type", "Feature")
@@ -205,6 +226,7 @@ class TrafficService(
     companion object {
         const val CORRIDOR = 40.0
         const val SIGN_CORRIDOR = 30.0
+        private const val PORTAL_SAME_PLACE = 80.0
         const val BUSY_KMH = 70.0
         const val JAM_KMH = 35.0
 

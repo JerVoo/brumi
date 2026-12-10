@@ -686,3 +686,5 @@ Nu leest de server ongeveer 17.000 meetpunten in plaats van 4.200, en zag hij om
 - Een nieuw matrixbord wordt nu vergeleken met wat het vorige bord toonde, niet meer met de limiet van de weg. Een rij portalen met steeds 90 piept daardoor één keer.
 - Is het vorige bord leeg, of langer dan 3 minuten geleden gezien, dan telt weer de limiet van de weg.
 - Een bord dat verspringt terwijl je ernaartoe rijdt, piept nog steeds.
+- Matrixborden: per plek alleen de borden boven je eigen rijbaan. Van portalen binnen 80 m van elkaar (hoofdrijbaan, parallelbaan, verbindingsweg) blijft het portaal het dichtst bij de route staan.
+- Staat er binnen 150 m van een matrixbord een nieuwe snelheidslimiet, dan vervalt het losse limietbord. Zo loopt er geen streep meer door de matrixborden.
