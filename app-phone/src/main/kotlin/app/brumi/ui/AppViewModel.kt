@@ -256,6 +256,8 @@ class AppViewModel
 
         fun setShowFuel(on: Boolean) = launch { settingsRepository.setShowFuel(on) }
 
+        fun setTestRangeKm(km: Int) = launch { settingsRepository.setTestRangeKm(km) }
+
         /** The part of the home map on screen, for the charging and fuel places. */
         private val mapArea = MutableStateFlow<MapArea?>(null)
 

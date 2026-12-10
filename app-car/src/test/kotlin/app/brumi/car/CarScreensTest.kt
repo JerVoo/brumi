@@ -329,6 +329,12 @@ class CarScreensTest {
         override fun clearStops() {
             stops.value = emptyList()
         }
+
+        override fun reportEnergy(energy: app.brumi.core.model.VehicleEnergy?) = Unit
+
+        override suspend fun energyAdvice(route: Route): CarEnergyAdvice? = null
+
+        override suspend fun planEnergyStops(route: Route): List<CarRouteChoice> = emptyList()
     }
 
     private companion object {
