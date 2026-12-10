@@ -119,6 +119,9 @@ sealed interface MapMark {
 
     /** Where the speed limit changes ahead: a small sign, no text. */
     data class LimitChange(override val point: GeoPoint, val limitKmh: Int) : MapMark
+
+    /** A charging location or fuel station; shown from a city zoom level on. */
+    data class Place(override val point: GeoPoint, val place: MapPlace) : MapMark
 }
 
 /**

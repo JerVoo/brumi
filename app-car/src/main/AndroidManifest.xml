@@ -3,6 +3,8 @@
 
     <uses-permission android:name="androidx.car.app.NAVIGATION_TEMPLATES" />
     <uses-permission android:name="androidx.car.app.ACCESS_SURFACE" />
+    <!-- Battery or tank level, range and plug types, to plan charging or fuel stops. -->
+    <uses-permission android:name="com.google.android.gms.permission.CAR_FUEL" />
 
     <application>
         <meta-data

@@ -2,12 +2,15 @@ package app.brumi.car
 
 import app.brumi.core.map.MapSource
 import app.brumi.core.model.GeoPoint
+import app.brumi.core.model.MapArea
 import app.brumi.core.model.MapMark
+import app.brumi.core.model.MapPlace
 import app.brumi.core.model.Place
 import app.brumi.core.model.ReportType
 import app.brumi.core.model.RerouteOffer
 import app.brumi.core.model.Route
 import app.brumi.core.model.ToastMessage
+import app.brumi.core.model.VehicleEnergy
 import app.brumi.core.navigation.NavigationUpdate
 import app.brumi.core.theme.ThemeSpec
 import dagger.hilt.EntryPoint
@@ -93,7 +96,25 @@ interface CarBridge {
     fun addStop(place: Place)
 
     fun clearStops()
+
+    /** What the car reports about its battery or tank and range; null when it stops reporting. */
+    fun reportEnergy(energy: VehicleEnergy?)
+
+    /** Range against [route] ("Actieradius 180 km: te weinig voor deze rit"), or null without range. */
+    suspend fun energyAdvice(route: Route): CarEnergyAdvice?
+
+    /** Plans charging or fuel stops on [route] and returns the route through them. */
+    suspend fun planEnergyStops(route: Route): List<CarRouteChoice>
+
+    /** Charging locations and fuel stations for the part of the map on screen, as the phone's settings ask. */
+    val places: Flow<List<MapPlace>>
+
+    /** The car's map came to rest showing [area]. */
+    fun mapArea(area: MapArea)
 }
+
+/** [action] ("Laadstop inplannen") is set when a stop is needed and none is planned. */
+data class CarEnergyAdvice(val text: String, val action: String?, val stops: List<String> = emptyList())
 
 data class CarPlace(val label: String, val place: Place, val iconKey: String)
 

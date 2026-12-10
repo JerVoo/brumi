@@ -174,6 +174,8 @@ class ThemePackageLoader(private val source: ThemeFileSource) {
                         decorAlt = m.decorAlt?.let { color(it) } ?: color(m.label),
                         shield = m.shield?.let { color(it) } ?: jam,
                         onShield = m.onShield?.let { color(it) } ?: color(m.vehicleInner),
+                        imagery = m.imagery,
+                        imageryBrightness = m.imageryBrightness.coerceIn(0f, 1f),
                     ),
                 reportColors =
                     v.reportColors

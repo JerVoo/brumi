@@ -141,6 +141,8 @@ internal data class MapDto(
     val decorAlt: String? = null,
     val shield: String? = null,
     val onShield: String? = null,
+    val imagery: Boolean = false,
+    val imageryBrightness: Float = 1f,
 )
 
 @Serializable

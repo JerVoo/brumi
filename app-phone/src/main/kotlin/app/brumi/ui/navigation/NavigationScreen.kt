@@ -28,6 +28,7 @@ import app.brumi.core.map.MapCamera
 import app.brumi.core.map.PlaceholderScene
 import app.brumi.core.map.ThemedMap
 import app.brumi.core.model.GeoPoint
+import app.brumi.core.model.MapArea
 import app.brumi.core.model.MapMark
 import app.brumi.core.model.ReportType
 import app.brumi.core.model.ToastMessage
@@ -86,6 +87,7 @@ data class NavigationActions(
     val onToastSecondary: () -> Unit = {},
     val reportDone: ReportDoneActions = ReportDoneActions(),
     val onNextDemoStep: () -> Unit = {},
+    val onMapArea: (MapArea) -> Unit = {},
 )
 
 /** Plays the fixed demo states. The real navigation engine replaces this in phase 5. */
@@ -182,6 +184,7 @@ fun NavigationScreen(state: NavigationScreenState, actions: NavigationActions) {
             hazard = hazard,
             traffic = state.trafficGeoJson,
             marks = state.mapMarks,
+            onVisibleArea = actions.onMapArea,
         )
         t.slots.navigationHud(
             NavigationHudParams(

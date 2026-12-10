@@ -8,6 +8,8 @@ import androidx.car.app.CarContext
 import androidx.car.app.Screen
 import androidx.car.app.Session
 import androidx.car.app.validation.HostValidator
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import app.brumi.core.model.GeoPoint
 import app.brumi.core.model.Place
@@ -37,6 +39,12 @@ class BrumiCarSession : Session() {
     override fun onCreateScreen(intent: Intent): Screen {
         bridge = EntryPointAccessors.fromApplication(carContext.applicationContext, CarEntryPoint::class.java).bridge()
         map = CarMapRenderer(carContext, bridge).also { it.register() }
+        val energy = CarEnergyReader(carContext, bridge::reportEnergy).also { it.start() }
+        lifecycle.addObserver(
+            object : DefaultLifecycleObserver {
+                override fun onDestroy(owner: LifecycleOwner) = energy.stop()
+            },
+        )
         val home = CarHomeScreen(carContext, bridge, map)
         lifecycleScope.launch {
             // A trip started on the phone continues on the car screen.

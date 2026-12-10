@@ -33,12 +33,14 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.brumi.core.model.GeoPoint
 import app.brumi.core.model.Hazard
+import app.brumi.core.model.MapArea
 import app.brumi.core.model.MapMark
 import app.brumi.core.theme.BrumiTheme
 import app.brumi.core.theme.components.ThemedIcon
 import app.brumi.core.theme.slots.CALLOUT_DOT
 import app.brumi.core.theme.slots.CalloutSide
 import app.brumi.core.theme.slots.MapCalloutParams
+import app.brumi.core.theme.slots.MapPlaceParams
 import app.brumi.core.theme.slots.MatrixBoardParams
 import app.brumi.core.theme.slots.VehicleParams
 import org.maplibre.android.MapLibre
@@ -98,6 +100,8 @@ fun ThemedMap(
     traffic: String? = null,
     /** Reports and matrix gantries drawn at their place, in the theme's marker and matrix board slots. */
     marks: List<MapMark> = emptyList(),
+    /** Called when the map comes to rest, with the part on screen (to load charging and fuel places for it). */
+    onVisibleArea: ((MapArea) -> Unit)? = null,
 ) {
     val source = LocalMapSource.current
     if (source == null || camera == null) {
@@ -129,6 +133,7 @@ fun ThemedMap(
             alternatives,
             traffic.takeIf { showTraffic },
             marks,
+            onVisibleArea,
         )
     }
 }
@@ -144,6 +149,10 @@ private fun PinMarker(modifier: Modifier) {
 
 private val PIN_SIZE = 40.dp
 
+/** Charging and fuel places appear from this zoom level (a town) and get their card from the next. */
+private const val PLACE_ZOOM = 12.5
+private const val PLACE_EXPANDED_ZOOM = 15.5
+
 @Composable
 private fun BrumiMap(
     modifier: Modifier,
@@ -158,6 +167,7 @@ private fun BrumiMap(
     alternatives: List<List<GeoPoint>>,
     traffic: String?,
     marks: List<MapMark>,
+    onVisibleArea: ((MapArea) -> Unit)?,
 ) {
     val theme = BrumiTheme.current
     val context = LocalContext.current
@@ -179,6 +189,7 @@ private fun BrumiMap(
     // Bumped on every camera move. Overlays tied to a coordinate read it while being placed, not while being
     // composed: a pan then only moves them, in the same frame as the map, without rebuilding the screen.
     var cameraTick by remember { mutableIntStateOf(0) }
+    val currentOnArea = rememberUpdatedState(onVisibleArea)
     val tick = { cameraTick }
     // Whether this map has been put anywhere yet; a fresh map without one starts at zoom 0 (the whole world).
     var positioned by remember { mutableStateOf(false) }
@@ -220,7 +231,19 @@ private fun BrumiMap(
                 m.moveCamera(CameraUpdateFactory.newCameraPosition(it))
                 positioned = true
             }
-            m.addOnCameraIdleListener { LastCamera.position = m.cameraPosition }
+            m.addOnCameraIdleListener {
+                LastCamera.position = m.cameraPosition
+                val bounds = m.projection.visibleRegion.latLngBounds
+                currentOnArea.value?.invoke(
+                    MapArea(
+                        bounds.longitudeWest,
+                        bounds.latitudeSouth,
+                        bounds.longitudeEast,
+                        bounds.latitudeNorth,
+                        m.cameraPosition.zoom,
+                    ),
+                )
+            }
             m.addOnCameraMoveStartedListener { reason ->
                 if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) onMoved()
             }
@@ -331,7 +354,9 @@ private fun BrumiMap(
             val visible by remember(m, marks, w, h) {
                 derivedStateOf {
                     tick()
+                    val zoom = m.cameraPosition.zoom
                     marks.filter { mark ->
+                        if (mark is MapMark.Place && zoom < PLACE_ZOOM) return@filter false
                         val screen = m.projection.toScreenLocation(LatLng(mark.point.lat, mark.point.lon))
                         screen.x in -MARK_MARGIN..w + MARK_MARGIN && screen.y in -MARK_MARGIN..h + MARK_MARGIN
                     }
@@ -352,6 +377,13 @@ private fun BrumiMap(
                                     MapCalloutParams(limitKmh = mark.limitKmh, side = side),
                                     Modifier,
                                 )
+                            }
+                        is MapMark.Place ->
+                            AtPoint(m, mark.point, tick, bottom = false) {
+                                val expanded by remember(m) {
+                                    derivedStateOf { tick().let { m.cameraPosition.zoom >= PLACE_EXPANDED_ZOOM } }
+                                }
+                                theme.slots.mapPlace(MapPlaceParams(mark.place, expanded), Modifier)
                             }
                         is MapMark.Gantry ->
                             AtPoint(m, mark.point, tick, bottom = true) {

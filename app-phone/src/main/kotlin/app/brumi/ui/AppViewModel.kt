@@ -7,6 +7,7 @@ import app.brumi.BuildConfig
 import app.brumi.core.data.history.HistoryRepository
 import app.brumi.core.data.history.RecentDestination
 import app.brumi.core.data.network.ServiceException
+import app.brumi.core.data.places.MapPlacesLoader
 import app.brumi.core.data.road.TrafficFeed
 import app.brumi.core.data.search.LinkResolver
 import app.brumi.core.data.search.PlaceSearch
@@ -17,6 +18,8 @@ import app.brumi.core.data.update.AvailableUpdate
 import app.brumi.core.data.update.UpdateCheck
 import app.brumi.core.model.DayNightMode
 import app.brumi.core.model.GeoPoint
+import app.brumi.core.model.MapArea
+import app.brumi.core.model.MapPlace
 import app.brumi.core.model.Place
 import app.brumi.core.navigation.TrackReplay
 import app.brumi.trip.IncomingLinks
@@ -63,6 +66,7 @@ class AppViewModel
         private val session: NavigationSession,
         private val updates: UpdateCheck,
         private val installer: ApkInstaller,
+        private val placesLoader: MapPlacesLoader,
     ) : ViewModel() {
         val installState: StateFlow<InstallState> = installer.state
         val installConfirm: StateFlow<Intent?> = installer.confirm
@@ -247,6 +251,24 @@ class AppViewModel
         fun setAskReportConfirmation(on: Boolean) = launch { settingsRepository.setAskReportConfirmation(on) }
 
         fun setShowTraffic(on: Boolean) = launch { settingsRepository.setShowTraffic(on) }
+
+        fun setShowCharging(on: Boolean) = launch { settingsRepository.setShowCharging(on) }
+
+        fun setShowFuel(on: Boolean) = launch { settingsRepository.setShowFuel(on) }
+
+        fun setTestRangeKm(km: Int) = launch { settingsRepository.setTestRangeKm(km) }
+
+        /** The part of the home map on screen, for the charging and fuel places. */
+        private val mapArea = MutableStateFlow<MapArea?>(null)
+
+        fun mapArea(area: MapArea) {
+            mapArea.value = area
+        }
+
+        val places: StateFlow<List<MapPlace>> =
+            placesLoader
+                .places(mapArea)
+                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
         fun completeOnboarding() = launch { settingsRepository.setOnboardingDone() }
 
