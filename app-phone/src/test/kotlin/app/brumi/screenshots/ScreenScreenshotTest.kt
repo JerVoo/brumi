@@ -521,9 +521,8 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
         /** Themes with their own screen parts: every screen, day and night, portrait and landscape. */
         private val FULL =
             listOf(
-                "klassiek-licht",
-                "klassiek-donker",
-                "klassiek-nacht",
+                "brumi",
+                "brumi-nacht",
                 "pixel-rpg",
                 "retro-arcade",
                 "steampunk",
