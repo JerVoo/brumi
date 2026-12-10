@@ -12,10 +12,12 @@ import app.brumi.core.model.Maneuver
 import app.brumi.core.model.Place
 import app.brumi.core.model.Route
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.jsonArray
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -247,5 +249,38 @@ class RoutingAndSearchTest {
                "properties":{"name":"Domplein","postcode":"3512 JC","city":"Utrecht","country":"Nederland","countrycode":"NL"}}
             ]}
             """.trimIndent()
+    }
+
+    @Test
+    fun `jams to avoid become small excluded squares`() {
+        val router =
+            app.brumi.core.data.routing
+                .ValhallaRouter(
+                    "https://x",
+                    app.brumi.core.data.network
+                        .JsonHttp(),
+                )
+        val body =
+            router.request(
+                GeoPoint(52.0, 5.0),
+                app.brumi.core.model
+                    .Place("B", "", GeoPoint(52.1, 5.1)),
+                app.brumi.core.data.routing
+                    .RouteOptions(avoid = listOf(GeoPoint(52.05, 5.05))),
+                null,
+            )
+        val square = body["exclude_polygons"]!!.jsonArray.single().jsonArray
+        assertEquals(5, square.size)
+        assertEquals(square.first(), square.last())
+        assertNull(
+            router.request(
+                GeoPoint(52.0, 5.0),
+                app.brumi.core.model
+                    .Place("B", "", GeoPoint(52.1, 5.1)),
+                app.brumi.core.data.routing
+                    .RouteOptions(),
+                null,
+            )["exclude_polygons"],
+        )
     }
 }
