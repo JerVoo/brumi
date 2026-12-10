@@ -1,0 +1,73 @@
+package app.brumi.map
+
+import androidx.compose.ui.graphics.Color
+import app.brumi.core.map.MapSource
+import app.brumi.core.map.MapStyle
+import app.brumi.core.theme.tokens.MapPalette
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class MapStyleImageryTest {
+    private val grey = Color(0.5f, 0.5f, 0.5f)
+    private val palette =
+        MapPalette(
+            grey,
+            grey,
+            grey,
+            grey,
+            grey,
+            grey,
+            grey,
+            grey,
+            grey,
+            grey,
+            grey,
+            grey,
+            grey,
+            grey,
+            grey,
+            grey,
+            grey,
+            grey,
+            grey,
+            grey,
+        )
+    private val source = MapSource("https://tiles.example/planet", "https://fonts.example/{fontstack}/{range}.pbf")
+
+    private fun layerIds(p: MapPalette): List<String> =
+        Json
+            .parseToJsonElement(MapStyle.build(p, source))
+            .jsonObject["layers"]!!
+            .jsonArray
+            .map { it.jsonObject["id"]!!.jsonPrimitive.content }
+
+    @Test
+    fun `drawn map has no photos`() {
+        val ids = layerIds(palette)
+        assertTrue("building" in ids)
+        assertFalse(ids.any { it.startsWith("imagery-") })
+    }
+
+    @Test
+    fun `satellite map shows photos under roads, labels and route`() {
+        val style =
+            Json.parseToJsonElement(
+                MapStyle.build(palette.copy(imagery = true, imageryBrightness = 0.6f), source),
+            )
+        val ids = style.jsonObject["layers"]!!.jsonArray.map { it.jsonObject["id"]!!.jsonPrimitive.content }
+        // Dutch photos above Sentinel-2, all photos below the roads, the route and the names.
+        assertTrue(ids.indexOf("imagery-sentinel") < ids.indexOf("imagery-nl"))
+        val lastPhoto = ids.indexOfLast { it.startsWith("imagery-") }
+        listOf("road-motorway", "route", "road-name").forEach { assertTrue(it, ids.indexOf(it) > lastPhoto) }
+        assertFalse("building" in ids)
+        assertFalse("road-marking" in ids)
+        val nl = style.jsonObject["sources"]!!.jsonObject["imagery-nl"]!!.jsonObject
+        assertEquals("raster", nl["type"]!!.jsonPrimitive.content)
+    }
+}

@@ -39,10 +39,14 @@ Update the same way: an update through the app or a browser makes Android Auto r
 
 <p align="center"><img src="docs/images/classic.png" alt="Classic light, dark and night themes, arrival and a hazard with a reroute"></p>
 
-### 43 themes
+### 44 themes
 
 Every theme has its own colours, fonts, shapes and map style. Many also replace whole parts of the screen, such as
 the instruction card, the vehicle, the buttons or the report pop-ups. Each theme has a day and a night version.
+
+The **Satelliet** theme has the classic screens on aerial photos, with roads, names and the route on top. The
+photos are open government data: PDOK (Netherlands), Digitaal Vlaanderen and SPW (Belgium), geoportail.lu
+(Luxembourg), Geobasis NRW and LGLN (Germany), and Sentinel-2 cloudless by EOX elsewhere.
 
 <p align="center"><img src="docs/images/themes.png" alt="A selection of themes"></p>
 
