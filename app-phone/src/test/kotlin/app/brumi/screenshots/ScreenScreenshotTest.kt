@@ -134,6 +134,13 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
                     Modifier,
                 )
                 t.slots.mapCallout(MapCalloutParams(limitKmh = 80), Modifier)
+                // A closure from NDW, with until when.
+                t.slots.mapCallout(
+                    MapCalloutParams(
+                        hazard = Hazard(ReportType.ROAD_CLOSED, "Weg dicht (werk)", 0, until = "tot ma 05:00"),
+                    ),
+                    Modifier,
+                )
                 t.slots.matrixBoard(
                     MatrixBoardParams(
                         MatrixBoardInfo(
@@ -149,6 +156,7 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
                 val fuel = MapPlace("c", PlaceKind.FUEL, GeoPoint(52.0, 5.0), "Shell")
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     listOf(fast, slow, fuel).forEach { t.slots.mapPlace(MapPlaceParams(it), Modifier) }
+                    t.slots.mapPlace(MapPlaceParams(fast, count = true), Modifier)
                 }
                 t.slots.mapPlace(MapPlaceParams(fast, expanded = true), Modifier)
                 t.slots.mapPlace(MapPlaceParams(fuel, expanded = true), Modifier)

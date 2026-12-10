@@ -34,11 +34,13 @@ import app.brumi.core.model.MapPlace
 import app.brumi.core.model.Place
 import app.brumi.core.model.ReportType
 import app.brumi.core.model.RerouteOffer
+import app.brumi.core.model.RoadClosure
 import app.brumi.core.model.RoadReport
 import app.brumi.core.model.Route
 import app.brumi.core.model.ToastMessage
 import app.brumi.core.model.TrafficAlong
 import app.brumi.core.model.VehicleEnergy
+import app.brumi.core.model.toMark
 import app.brumi.core.navigation.AheadState
 import app.brumi.core.navigation.EnergyPlanner
 import app.brumi.core.navigation.HazardAlerts
@@ -96,6 +98,8 @@ data class LiveNavigationState(
     val reportDone: ReportDone? = null,
     /** Reports and gantries ahead, for the map. */
     val mapMarks: List<MapMark> = emptyList(),
+    /** Closures and roadworks around, also off the route. */
+    val closures: List<RoadClosure> = emptyList(),
 )
 
 /** A report that was just sent; [id] is null while it is on its way. */
@@ -243,6 +247,12 @@ class NavigationRun(
             _state.update { it.copy(trafficGeoJson = geo) }
         } catch (_: ServiceException) {
             // Keep the last layer.
+        }
+        try {
+            val closures = trafficFeed.closures(p.lon - AREA_LON, p.lat - AREA_LAT, p.lon + AREA_LON, p.lat + AREA_LAT)
+            _state.update { it.copy(closures = closures) }
+        } catch (_: ServiceException) {
+            // Keep the last ones.
         }
     }
 
@@ -881,7 +891,18 @@ fun LiveNavigationRoute(
                 trafficGeoJson = live.trafficGeoJson,
                 reportDone = live.reportDone,
                 // Places first, so reports ahead are drawn on top of them.
-                mapMarks = places.map { MapMark.Place(it.point, it) } + live.mapMarks,
+                // Places first, so reports ahead are drawn on top; closures off the route between them, the ones on
+                // the route already come with the road ahead.
+                mapMarks =
+                    places.map { MapMark.Place(it.point, it) } +
+                        remember(live.closures, live.mapMarks) {
+                            val onRoute =
+                                live.mapMarks
+                                    .filterIsInstance<MapMark.Report>()
+                                    .map { it.point }
+                                    .toSet()
+                            live.closures.filter { it.point !in onRoute }.map { it.toMark() }
+                        } + live.mapMarks,
                 selectedPlace = selectedPlace,
                 instructionCollapsed = foldable && unfolded != instructionKey,
                 overview =

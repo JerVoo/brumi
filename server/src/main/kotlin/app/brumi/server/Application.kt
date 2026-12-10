@@ -235,6 +235,12 @@ fun Application.brumi(
                 require((box.maxLon - box.minLon) * (box.maxLat - box.minLat) <= MAX_AREA) { "Gebied te groot" }
                 call.respondText(traffic.area(box), ContentType.Application.Json)
             }
+            // Closures and roadworks: only the box is asked, nothing about the trip.
+            get("/closures") {
+                val box = BBox.parse(call.request.queryParameters["bbox"]) ?: throw IllegalArgumentException("bbox ontbreekt")
+                require((box.maxLon - box.minLon) * (box.maxLat - box.minLat) <= MAX_AREA) { "Gebied te groot" }
+                call.respond(traffic.closures(box))
+            }
         }
 
         // Charging locations and fuel stations on screen. Only the box is asked: nothing about the trip.

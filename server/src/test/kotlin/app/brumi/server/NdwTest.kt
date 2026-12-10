@@ -126,6 +126,9 @@ class NdwTest {
         assertEquals("file", along.jams[0].level)
         assertTrue(along.delaySeconds in 60..200, "delay ${along.delaySeconds}")
         assertTrue(traffic.area(BBox(5.1, 52.0, 5.2, 52.2)).contains("\"LineString\""))
+        // Closures and roadworks on the map, also without a route: only those, not the breakdown.
+        assertEquals(listOf("werk"), traffic.closures(BBox(5.0, 52.0, 5.3, 52.2)).map { it.type })
+        assertTrue(traffic.closures(BBox(6.0, 53.0, 6.1, 53.1)).isEmpty())
     }
 
     @Test
