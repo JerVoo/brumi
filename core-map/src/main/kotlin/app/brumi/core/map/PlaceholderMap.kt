@@ -26,7 +26,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.brumi.core.model.Hazard
 import app.brumi.core.theme.BrumiTheme
-import app.brumi.core.theme.slots.MapMarkerParams
+import app.brumi.core.theme.slots.CALLOUT_DOT
+import app.brumi.core.theme.slots.MapCalloutParams
 import app.brumi.core.theme.slots.VehicleParams
 import kotlin.math.roundToInt
 
@@ -102,7 +103,11 @@ fun PlaceholderMap(
             }
         }
         if (hazard != null) {
-            Placed(world.hazard, scale, origin) { theme.slots.mapMarker(MapMarkerParams(hazard), Modifier) }
+            // As on the real map: a callout beside the road, its dot on the place.
+            val dot = with(LocalDensity.current) { CALLOUT_DOT.toPx() }
+            Placed(world.hazard, scale, origin, pointX = dot / 2) {
+                theme.slots.mapCallout(MapCalloutParams(hazard = hazard), Modifier)
+            }
         }
         if (showVehicle) {
             Placed(world.vehicle, scale, origin) { theme.slots.vehicle(VehicleParams(), Modifier) }
@@ -110,9 +115,15 @@ fun PlaceholderMap(
     }
 }
 
-/** Places [content] centred on a world point. */
+/** Places [content] centred on a world point, or with the spot [pointX] from its left edge on it. */
 @Composable
-private fun Placed(at: Offset, scale: Float, origin: Offset, content: @Composable () -> Unit) {
+private fun Placed(
+    at: Offset,
+    scale: Float,
+    origin: Offset,
+    pointX: Float? = null,
+    content: @Composable () -> Unit,
+) {
     Box(
         Modifier
             .layout { measurable, constraints ->
@@ -123,7 +134,10 @@ private fun Placed(at: Offset, scale: Float, origin: Offset, content: @Composabl
                     // Markers with a label keep their symbol (left part) on the point.
                     val symbolWidth = minOf(placeable.width, placeable.height)
                     placeable.place(
-                        IntOffset((x - symbolWidth / 2f).roundToInt(), (y - placeable.height / 2f).roundToInt()),
+                        IntOffset(
+                            (x - (pointX ?: (symbolWidth / 2f))).roundToInt(),
+                            (y - placeable.height / 2f).roundToInt(),
+                        ),
                     )
                 }
             },
