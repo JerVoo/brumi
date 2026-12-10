@@ -11,6 +11,7 @@ import app.brumi.core.model.RoadReport
 import app.brumi.core.model.RouteReport
 import app.brumi.core.model.SectionCheck
 import app.brumi.core.model.TrafficAlong
+import app.brumi.core.model.untilLabel
 import kotlin.math.roundToInt
 
 /** A matrix sign ahead: [key] tells signs apart, [limitKmh] is what it shows (null: no speed). */
@@ -174,7 +175,12 @@ class RoadAhead(
                     .map { e ->
                         MapMark.Report(
                             e.point,
-                            Hazard(e.type, e.description, (e.alongMeters - alongMeters).coerceAtLeast(0.0).toInt()),
+                            Hazard(
+                                e.type,
+                                e.description,
+                                (e.alongMeters - alongMeters).coerceAtLeast(0.0).toInt(),
+                                until = untilLabel(e.until),
+                            ),
                             focus = e.id == nearest?.second,
                         )
                     } +

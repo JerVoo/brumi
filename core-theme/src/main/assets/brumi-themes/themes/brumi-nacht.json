@@ -1,0 +1,43 @@
+{
+  "id": "brumi-nacht",
+  "name": "Brumi nacht",
+  "group": "Brumi",
+  "day": "nacht",
+  "night": "nacht",
+  "fonts": {
+    "display": "inter",
+    "body": "inter",
+    "displayWeight": 800
+  },
+  "shapes": {
+    "panel": {
+      "type": "rounded",
+      "size": 22
+    },
+    "control": {
+      "type": "rounded",
+      "size": 16
+    },
+    "badge": {
+      "type": "rounded",
+      "size": 8
+    },
+    "chip": {
+      "type": "pill"
+    }
+  },
+  "borderWidth": 2,
+  "effect": {
+    "type": "none"
+  },
+  "slots": {
+    "instructionBanner": "night",
+    "hazardNotice": "night",
+    "tripPanel": "night",
+    "mapControls": "night",
+    "currentSpeed": "night",
+    "vehicle": "night",
+    "mapMarker": "night"
+  },
+  "mapDecor": "classic"
+}

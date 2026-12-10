@@ -7,12 +7,27 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import app.brumi.core.data.routing.RoutePreference
+import app.brumi.core.model.Connector
 import app.brumi.core.model.DayNightMode
+import app.brumi.core.model.Drive
 import app.brumi.core.model.GeoPoint
 import app.brumi.core.model.Place
+import app.brumi.core.model.Vehicle
+import app.brumi.core.model.VehicleType
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -32,6 +47,8 @@ data class AppSettings(
     val showCharging: Boolean = false,
     /** Fuel stations on the map, with their brand. */
     val showFuel: Boolean = false,
+    /** Aerial photos under the map, whatever the theme. */
+    val satellite: Boolean = false,
     /** Set after the first-run explanation (permissions and disclaimer) has been shown. */
     val onboardingDone: Boolean = false,
     val home: Place? = null,
@@ -44,7 +61,17 @@ data class AppSettings(
     val simulationSpeed: Float = 2f,
     /** Developer setting: a pretend electric car with this range (km) when no car tells its own; 0 is off. */
     val testRangeKm: Int = 0,
-)
+    /** The driver's vehicles, on the phone only. */
+    val vehicles: List<Vehicle> = emptyList(),
+    /** The vehicle driven now; null for none, and then the map shows every place. */
+    val activeVehicleId: String? = null,
+    /** The standard kind of route: the one chosen first and the one used when rerouting. */
+    val routePreference: RoutePreference = RoutePreference.FASTEST,
+    /** Thuis, Werk and the driver's own places, in the driver's order. */
+    val myPlaces: List<MyPlace> = myPlaces(home, work, emptyList(), emptyList(), emptyMap()),
+) {
+    val activeVehicle: Vehicle? get() = vehicles.firstOrNull { it.id == activeVehicleId }
+}
 
 /** Which saved place. */
 enum class SavedPlace(val label: String) { HOME("Thuis"), WORK("Werk") }
@@ -69,6 +96,7 @@ class SettingsRepository
                     showTraffic = p[SHOW_TRAFFIC] ?: true,
                     showCharging = p[SHOW_CHARGING] ?: false,
                     showFuel = p[SHOW_FUEL] ?: false,
+                    satellite = p[SATELLITE] ?: false,
                     onboardingDone = p[ONBOARDING_DONE] ?: false,
                     home = p[HOME]?.let(::decodePlace),
                     work = p[WORK]?.let(::decodePlace),
@@ -76,6 +104,19 @@ class SettingsRepository
                     speedWarningSound = p[SPEED_SOUND] ?: true,
                     simulationSpeed = p[SIM_SPEED] ?: 2f,
                     testRangeKm = p[TEST_RANGE] ?: 0,
+                    vehicles = p[VEHICLES]?.let(::decodeVehicles).orEmpty(),
+                    activeVehicleId = p[ACTIVE_VEHICLE],
+                    routePreference =
+                        p[ROUTE_PREFERENCE]?.let { v -> RoutePreference.entries.firstOrNull { it.name == v } }
+                            ?: RoutePreference.FASTEST,
+                    myPlaces =
+                        myPlaces(
+                            p[HOME]?.let(::decodePlace),
+                            p[WORK]?.let(::decodePlace),
+                            p[MY_PLACES]?.let(::decodeMyPlaces).orEmpty(),
+                            p[PLACE_ORDER]?.split(',').orEmpty(),
+                            p[PLACE_USES]?.let(::decodeUses).orEmpty(),
+                        ),
                 )
             }
 
@@ -126,6 +167,10 @@ class SettingsRepository
             store.edit { it[SHOW_CHARGING] = on }
         }
 
+        suspend fun setSatellite(on: Boolean) {
+            store.edit { it[SATELLITE] = on }
+        }
+
         suspend fun setShowFuel(on: Boolean) {
             store.edit { it[SHOW_FUEL] = on }
         }
@@ -137,6 +182,87 @@ class SettingsRepository
         suspend fun setSavedPlace(which: SavedPlace, place: Place?) {
             val key = if (which == SavedPlace.HOME) HOME else WORK
             store.edit { if (place == null) it.remove(key) else it[key] = encodePlace(place) }
+        }
+
+        /** Adds or changes one of my places (Thuis and Werk: only the address). Full: a new one is not added. */
+        suspend fun saveMyPlace(place: MyPlace) {
+            when (place.id) {
+                MyPlace.HOME_ID -> return setSavedPlace(SavedPlace.HOME, place.place)
+                MyPlace.WORK_ID -> return setSavedPlace(SavedPlace.WORK, place.place)
+            }
+            store.edit { p ->
+                val own = p[MY_PLACES]?.let(::decodeMyPlaces).orEmpty()
+                val known = own.any { it.id == place.id }
+                if (!known && own.size + 2 >= MAX_MY_PLACES) return@edit
+                val list = if (known) own.map { if (it.id == place.id) place else it } else own + place
+                p[MY_PLACES] = encodeMyPlaces(list)
+            }
+        }
+
+        /** Sets the address of one of my places. */
+        suspend fun setMyPlaceAddress(id: String, place: Place) {
+            when (id) {
+                MyPlace.HOME_ID -> setSavedPlace(SavedPlace.HOME, place)
+                MyPlace.WORK_ID -> setSavedPlace(SavedPlace.WORK, place)
+                else ->
+                    store.edit { p ->
+                        val own = p[MY_PLACES]?.let(::decodeMyPlaces).orEmpty()
+                        p[MY_PLACES] = encodeMyPlaces(own.map { if (it.id == id) it.copy(place = place) else it })
+                    }
+            }
+        }
+
+        /** Removes an own place; Thuis and Werk only lose their address. */
+        suspend fun removeMyPlace(id: String) {
+            when (id) {
+                MyPlace.HOME_ID -> setSavedPlace(SavedPlace.HOME, null)
+                MyPlace.WORK_ID -> setSavedPlace(SavedPlace.WORK, null)
+                else ->
+                    store.edit { p ->
+                        val own = p[MY_PLACES]?.let(::decodeMyPlaces).orEmpty()
+                        p[MY_PLACES] = encodeMyPlaces(own.filter { it.id != id })
+                    }
+            }
+        }
+
+        /** Moves one of my places one up ([by] -1) or down (+1) in the list. */
+        suspend fun moveMyPlace(id: String, by: Int) {
+            store.edit { p ->
+                val ids =
+                    myPlaces(
+                        p[HOME]?.let(::decodePlace),
+                        p[WORK]?.let(::decodePlace),
+                        p[MY_PLACES]?.let(::decodeMyPlaces).orEmpty(),
+                        p[PLACE_ORDER]?.split(',').orEmpty(),
+                        emptyMap(),
+                    ).map { it.id }.toMutableList()
+                val from = ids.indexOf(id)
+                val to = from + by
+                if (from < 0 || to !in ids.indices) return@edit
+                ids.add(to, ids.removeAt(from))
+                p[PLACE_ORDER] = ids.joinToString(",")
+            }
+        }
+
+        /** A trip went to [point]: when that is one of my places, it counts once more for the suggestions. */
+        suspend fun countTripTo(point: GeoPoint) {
+            store.edit { p ->
+                val places =
+                    myPlaces(
+                        p[HOME]?.let(::decodePlace),
+                        p[WORK]?.let(::decodePlace),
+                        p[MY_PLACES]?.let(::decodeMyPlaces).orEmpty(),
+                        emptyList(),
+                        emptyMap(),
+                    )
+                val hit = placeAt(places, point) ?: return@edit
+                val uses = p[PLACE_USES]?.let(::decodeUses).orEmpty()
+                p[PLACE_USES] = encodeUses(uses + (hit.id to (uses[hit.id] ?: 0) + 1))
+            }
+        }
+
+        suspend fun setRoutePreference(preference: RoutePreference) {
+            store.edit { it[ROUTE_PREFERENCE] = preference.name }
         }
 
         suspend fun setSpeedMargin(kmh: Int) {
@@ -155,9 +281,38 @@ class SettingsRepository
             store.edit { it[TEST_RANGE] = km.coerceIn(0, 1_000) }
         }
 
+        /** Adds [vehicle], or replaces the one with its id. A new vehicle becomes the one driven. */
+        suspend fun saveVehicle(vehicle: Vehicle) {
+            store.edit { p ->
+                val list = p[VEHICLES]?.let(::decodeVehicles).orEmpty()
+                val isNew = list.none { it.id == vehicle.id }
+                p[VEHICLES] =
+                    encodeVehicles(if (isNew) list + vehicle else list.map { if (it.id == vehicle.id) vehicle else it })
+                if (isNew) p[ACTIVE_VEHICLE] = vehicle.id
+            }
+        }
+
+        suspend fun removeVehicle(id: String) {
+            store.edit { p ->
+                p[VEHICLES] = encodeVehicles(p[VEHICLES]?.let(::decodeVehicles).orEmpty().filter { it.id != id })
+                if (p[ACTIVE_VEHICLE] == id) p.remove(ACTIVE_VEHICLE)
+            }
+        }
+
+        /** The vehicle driven now; null for none. */
+        suspend fun setActiveVehicle(id: String?) {
+            store.edit { if (id == null) it.remove(ACTIVE_VEHICLE) else it[ACTIVE_VEHICLE] = id }
+        }
+
         private companion object {
+            val VEHICLES = stringPreferencesKey("vehicles")
+            val ACTIVE_VEHICLE = stringPreferencesKey("active_vehicle")
             val DEVICE_ID = stringPreferencesKey("device_id")
             val HOME = stringPreferencesKey("home")
+            val MY_PLACES = stringPreferencesKey("my_places")
+            val ROUTE_PREFERENCE = stringPreferencesKey("route_preference")
+            val PLACE_ORDER = stringPreferencesKey("my_places_order")
+            val PLACE_USES = stringPreferencesKey("my_places_uses")
             val WORK = stringPreferencesKey("work")
             val SPEED_MARGIN = intPreferencesKey("speed_margin_kmh")
             val SPEED_SOUND = booleanPreferencesKey("speed_warning_sound")
@@ -173,6 +328,7 @@ class SettingsRepository
             val SHOW_TRAFFIC = booleanPreferencesKey("show_traffic")
             val SHOW_CHARGING = booleanPreferencesKey("show_charging")
             val SHOW_FUEL = booleanPreferencesKey("show_fuel")
+            val SATELLITE = booleanPreferencesKey("satellite")
             val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
         }
     }
@@ -181,7 +337,45 @@ class SettingsRepository
 val AppSettings.routeOptions: app.brumi.core.data.routing.RouteOptions
     get() =
         app.brumi.core.data.routing
-            .RouteOptions(avoidMotorways, avoidTolls, avoidFerries)
+            .RouteOptions(avoidMotorways, avoidTolls, avoidFerries, routePreference)
+
+internal fun encodeVehicles(list: List<Vehicle>): String =
+    buildJsonArray {
+        list.forEach { v ->
+            add(
+                buildJsonObject {
+                    put("id", v.id)
+                    put("description", v.description)
+                    put("plate", v.plate)
+                    v.type?.let { put("type", it.name) }
+                    v.drive?.let { put("drive", it.name) }
+                    putJsonArray("plugs") { v.plugs.forEach { add(it.key) } }
+                },
+            )
+        }
+    }.toString()
+
+internal fun decodeVehicles(s: String): List<Vehicle> =
+    runCatching {
+        Json.parseToJsonElement(s).jsonArray.mapNotNull { e ->
+            val o = e.jsonObject
+
+            fun str(key: String) = o[key]?.jsonPrimitive?.contentOrNull
+            Vehicle(
+                id = str("id") ?: return@mapNotNull null,
+                description = str("description").orEmpty(),
+                plate = str("plate").orEmpty(),
+                type = str("type")?.let { n -> VehicleType.entries.firstOrNull { it.name == n } },
+                drive = str("drive")?.let { n -> Drive.entries.firstOrNull { it.name == n } },
+                plugs =
+                    o["plugs"]
+                        ?.jsonArray
+                        .orEmpty()
+                        .mapNotNull { it.jsonPrimitive.contentOrNull?.let(Connector::fromKey) }
+                        .toSet(),
+            )
+        }
+    }.getOrDefault(emptyList())
 
 private const val SEP = ''
 

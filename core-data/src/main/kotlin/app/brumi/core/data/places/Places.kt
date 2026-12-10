@@ -4,13 +4,16 @@ import app.brumi.core.data.network.JsonHttp
 import app.brumi.core.data.network.ServiceException
 import app.brumi.core.data.routing.Polyline
 import app.brumi.core.data.settings.SettingsRepository
+import app.brumi.core.model.ChargingTariff
 import app.brumi.core.model.Connector
 import app.brumi.core.model.EnergyCandidate
+import app.brumi.core.model.FuelType
 import app.brumi.core.model.GeoPoint
 import app.brumi.core.model.MapArea
 import app.brumi.core.model.MapPlace
 import app.brumi.core.model.Place
 import app.brumi.core.model.PlaceKind
+import app.brumi.core.model.Vehicle
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -107,7 +110,23 @@ class BrumiPlaces(
                 maxKw = p.int("maxKw"),
                 pricePerKwh = p.double("pricePerKwh"),
                 address = p.string("address"),
-                title = if (kind == PlaceKind.FUEL) p.string("name") else null,
+                title = p.string("name"),
+                fuels =
+                    p["fuels"]
+                        ?.jsonArray
+                        .orEmpty()
+                        .mapNotNull { it.jsonPrimitive.content.let(FuelType::fromKey) }
+                        .toSet(),
+                tariff =
+                    p["tariff"]?.takeIf { it is JsonObject }?.jsonObject?.let { t ->
+                        ChargingTariff(
+                            perKwh = t.double("perKwh"),
+                            perSession = t.double("perSession"),
+                            perHour = t.double("perHour"),
+                            idlePerHour = t.double("idlePerHour"),
+                            idleAfterMinutes = t.int("idleAfterMinutes"),
+                        )
+                    },
                 connectors =
                     p["connectors"]
                         ?.jsonArray
@@ -205,9 +224,9 @@ class MapPlacesLoader(
     fun places(area: Flow<MapArea?>): Flow<List<MapPlace>> =
         combine(
             area.map { a -> a?.let(::block) }.distinctUntilChanged(),
-            settings.settings.map { it.showCharging to it.showFuel }.distinctUntilChanged(),
-        ) { block, (charging, fuel) -> Triple(block, charging, fuel) }
-            .flatMapLatest { (block, charging, fuel) ->
+            settings.settings.map { Triple(it.showCharging, it.showFuel, it.activeVehicle) }.distinctUntilChanged(),
+        ) { block, (charging, fuel, vehicle) -> Shown(block, charging, fuel, vehicle) }
+            .flatMapLatest { (block, charging, fuel, vehicle) ->
                 if (block == null || !feed.available || !(charging || fuel)) {
                     flowOf(emptyList())
                 } else {
@@ -216,8 +235,11 @@ class MapPlacesLoader(
                             try {
                                 emit(
                                     feed.area(block.west, block.south, block.east, block.north).filter {
-                                        (it.kind == PlaceKind.CHARGING && charging) ||
-                                            (it.kind == PlaceKind.FUEL && fuel)
+                                        (
+                                            (it.kind == PlaceKind.CHARGING && charging) ||
+                                                (it.kind == PlaceKind.FUEL && fuel)
+                                        ) &&
+                                            vehicle?.canUse(it) != false
                                     },
                                 )
                             } catch (_: ServiceException) {
@@ -228,6 +250,8 @@ class MapPlacesLoader(
                     }
                 }
             }
+
+    private data class Shown(val block: MapArea?, val charging: Boolean, val fuel: Boolean, val vehicle: Vehicle?)
 
     companion object {
         const val CELL = 0.05

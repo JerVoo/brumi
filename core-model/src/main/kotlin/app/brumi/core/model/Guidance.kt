@@ -30,7 +30,10 @@ data class Instruction(
     val exitNumber: String? = null,
     /** On a roundabout: which exit to take (1 = the first). */
     val roundaboutExit: Int? = null,
-)
+) {
+    /** The same for every distance to the same maneuver; changes when the next maneuver comes up. */
+    val maneuverKey: Any get() = listOf(maneuver, road, towards, exitNumber, roundaboutExit)
+}
 
 /** Direction a lane allows, as in OSM `turn:lanes`. */
 enum class LaneDirection(val iconKey: String) {
@@ -106,6 +109,8 @@ data class Hazard(
     val subtype: String? = null,
     /** Cameras and sections: the enforced limit. */
     val limitKmh: Int? = null,
+    /** Closures and roadworks: until when, as "tot vr 18:00". */
+    val until: String? = null,
 )
 
 /** Something drawn on the map at its own place: a report or incident, or a gantry of matrix signs. */
@@ -113,7 +118,13 @@ sealed interface MapMark {
     val point: GeoPoint
 
     /** [focus]: the nearest one ahead, which gets the tooltip. */
-    data class Report(override val point: GeoPoint, val hazard: Hazard, val focus: Boolean = false) : MapMark
+    data class Report(
+        override val point: GeoPoint,
+        val hazard: Hazard,
+        val focus: Boolean = false,
+        /** Not on the route but in the area (closures, roadworks): only from a regional zoom level on. */
+        val ambient: Boolean = false,
+    ) : MapMark
 
     data class Gantry(override val point: GeoPoint, val board: MatrixBoardInfo) : MapMark
 
@@ -129,3 +140,7 @@ sealed interface MapMark {
  * "Staat er nog"); [secondaryLabel] an optional second one ("Weg").
  */
 data class ToastMessage(val text: String, val undoLabel: String? = null, val secondaryLabel: String? = null)
+
+/** A closure or roadworks in the area as a callout on the map. */
+fun RoadClosure.toMark(now: Long = System.currentTimeMillis()): MapMark.Report =
+    MapMark.Report(point, Hazard(type, description, 0, until = untilLabel(until, now)), ambient = true)
