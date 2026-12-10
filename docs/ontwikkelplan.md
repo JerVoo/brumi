@@ -597,3 +597,38 @@ Ook: zoeken werkte niet in v0.1.4 omdat de CI-secret `BRUMI_SERVER_URL` ontbrak 
 - De kaart beweegt vloeiend: lineaire animaties die even lang duren als de tijd tussen twee posities, en een rijrichting die 30 m vooruit op de route kijkt.
 
 **2026-12-09** — Eigen positie vloeiend: tijdens het volgen bleef de voertuigindicator niet op zijn plek. Hij werd direct op de nieuwe positie getekend terwijl de kaart er nog naartoe gleed, en sprong zo elke seconde vooruit. Nu staat hij vast op het ankerpunt en beweegt de kaart eronder. Alleen als de bestuurder de kaart verschuift, staat hij op zijn plek op de kaart.
+
+**2026-12-10** — Opritten en dynamische limieten:
+- Valhalla noemt de oprit naar een snelweg een "afslag" als het knooppunt een nummer heeft ("Neem afslag 26 naar A28"). Een afslag vanaf een gewone weg wordt nu verteld als afslaan de snelweg op: "Sla rechtsaf de A28 richting Assen / Groningen op", zonder afritnummer.
+- De tijdafhankelijke limieten (100 overdag, 130 's avonds en 's nachts) bleken correct: de A28 geeft overdag 100.
+- Wat ontbrak, was de dynamische limiet op de matrixborden. De rode-ringlimiet van het laatst gepasseerde portaal geldt nu als limiet tot het volgende portaal of 2,5 km daarna. Een leeg portaal of een advies zonder rode ring laat weer de gewone limiet gelden.
+
+**2026-12-10** — Knooppunten en aankondigingen:
+- Valhalla's "houd links/rechts aan" (type 23/24, bijvoorbeeld op de A28 bij Assen) werd als "neem afrit" verteld. Dat is nu "houd links aan richting Groningen".
+- Het invoegen direct na een oprit krijgt geen eigen instructie meer.
+- Rijstroken ontbraken op bijna elke route: de rijstrookaanvraag stuurde 12 punten, en de routeserver accepteert er maximaal 10 (fout 400). Nu zijn het er 10. Bij Assen staan de twee aanbevolen rijstroken vanaf ongeveer 1,1 km in beeld.
+- Aankondigingen op de snelweg: na een lang stuk zonder instructies op 5 km, daarna op 2 km, 1 km en 300 m, met ronde afstanden. Een instructie die snel na de vorige volgt, krijgt eerst de werkelijke afstand. In de stad blijft het 1 km, 200 m en "nu".
+
+**2026-12-10** — Rotondes en de 100-regel:
+- Rotonde: Valhalla geeft "rotonde op" en "rotonde af" als twee stappen, en het afslagnummer las de app niet. Daardoor klonk "Ga nu de rotonde op, en daarna ga de rotonde op". Nu is het één instructie: "neem op de rotonde de eerste afslag naar Schutstraat". De kaart toont "Rotonde · 1e afslag · Schutstraat", en Android Auto krijgt het afslagnummer mee.
+- Nederlandse snelwegen: van 6:00 tot 19:00 maximaal 100, ook waar OpenStreetMap alleen 130 heeft. De app vraagt per wegdeel het land en het wegtype op. Waar de limiet lager is, blijft die gelden.
+**2026-12-10** — Updates in de app: het updatescherm toont de wijzigingen van elke release sinds de geïnstalleerde versie, uit de GitHub-releaseteksten ("Wat is er nieuw"). "Installeren" downloadt de APK in de app en geeft hem aan Android's PackageInstaller. Android vraagt altijd om bevestiging, en de eerste keer om installeren vanuit Brumi toe te staan. Daarvoor is de permissie `REQUEST_INSTALL_PACKAGES` nodig. Voor Google Play moet die er later uit (of in een aparte variant), want Play staat zelf-updaten niet toe. Heeft een release geen APK, dan opent de knop de releasepagina.
+
+**2026-12-10** — Android Auto in de auto (issue #28): de weigering ("Package DENIED") komt van Android Auto zelf. Dat laat in een echte auto alleen apps toe met een vertrouwde installer of record; "Onbekende bronnen" geldt alleen nog voor de Desktop Head Unit. Zonder Google Play werkt het met `scripts/installeer-voor-android-auto.sh` (`adb install -i com.android.vending`). De updater herkent zo'n installatie: hij installeert dan niet zelf, want dan weigert Android Auto weer. Hij toont wel de wijzigingen en een knop "Nu niet".
+**2026-12-10** — Files van NDW: in de ochtendspits zag de server voor heel Nederland maar 16 trage meetpunten. Er waren twee oorzaken:
+- Wegnummers werden alleen herkend in namen als "A12 …". Rijkswaterstaat noemt zijn meetpunten ook "0028hrr0123ra", "1 HRR_van_…" of "RWS04_…_A27_…", waardoor ongeveer 80.000 van de 88.600 meetpunten geen weg hadden.
+- Snelheden zonder het attribuut `numberOfInputValuesUsed` (de meeste RWS-metingen) werden weggegooid. Nu tellen ze mee, behalve 0 km/u zonder telling.
+
+Nu leest de server ongeveer 17.000 meetpunten in plaats van 4.200, en zag hij om 08:02 610 file- en 1.522 drukke punten. NDW-filemeldingen ("file") tellen voortaan ook mee voor de vertraging (25 km/u), op plaatsen waar geen meetpunt de file al laat zien. De server is meteen bijgewerkt.
+**2026-12-10** — Kaart tijdens het rijden:
+- Het voertuig staat hoger in beeld (60 % van de hoogte, 52 % met rijstroken, liggend 70 %). Het verdwijnt niet meer achter de ingeklapte instructie, zoals bij Cyberpunk.
+- De zoom volgt de snelheid: 17 tot 30 km/u, en geleidelijk uit tot ongeveer 15,1 bij 130 km/u. Vlak voor een afslag zoomt de kaart nog steeds in.
+- Terug uit de achtergrond: het positiefilter begint opnieuw, de app vraagt meteen een verse positie op, en de kaart springt daar direct heen in plaats van erheen te glijden.
+**2026-12-10** — Waarschuwingen naast de weg, zoals in de ontwerpen: meldingen, incidenten en snelheidswijzigingen staan niet meer op de weg. Ze staan ernaast als kaartje met het thema-icoon (of snelheidsbord) en een label, met een lijntje naar een stip op de exacte plek. Dit gebeurt via het nieuwe slot `mapCallout`, zodat thema's het kunnen vervangen. Het kaartje staat rechts van de weg, behalve als de plek links van het voertuig ligt.
+**2026-12-10** — Themavoertuigen en kaartdecoraties volgens het prototype (`carSvg()` / `deco()`):
+- Voertuigen: arrenslee met rendier (Kerst), vuurpijl (Oud en nieuw), pompoen (Halloween), pion (Bordspel) en blokje (Bouwsteentjes).
+- Kaartdecoraties via het nieuwe slot `mapDecoration`: kerstbomen, cadeaus en sneeuwpoppen; vuurwerk; pompoenen, grafstenen, spookjes en vleermuizen.
+- De decoraties staan op vaste plekken in een raster over de wereld, dus ze bewegen met de kaart mee. Een plek op een weg, de route, water of een label blijft leeg.
+- De kleuren komen uit de extras van de dag- en nachtvariant.
+
+**2026-12-10** — Wisselende screenshotfout opgelost: Robolectric tekende soms tekst in het lettertype van een ander thema, omdat Compose en Android geladen lettertypes onthouden terwijl Robolectric zijn lettertypetabel per test vernieuwt. De screenshottests legen nu voor elke opname de lettertypecaches. Wijkt een opname af, dan volgt nog één opname met verse lettertypes; een echte wijziging faalt dan nog steeds.

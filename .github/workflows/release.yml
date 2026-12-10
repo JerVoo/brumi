@@ -1,6 +1,6 @@
 name: Release
 
-# Called by CI after every merge to main, with the tag it just made; a tag like v0.2.0 pushed by hand also builds a signed App Bundle and APK and publishes a GitHub release with the APK. The upload key comes from repository secrets:
+# Called by CI after every merge to main, with the tag it just made; a tag like v0.2.0 pushed by hand also builds the signed release APK (only that: no debug APK, no App Bundle) and publishes a GitHub release with it. The upload key comes from repository secrets:
 # BRUMI_KEYSTORE_BASE64 (the .jks file as base64), BRUMI_KEYSTORE_PASSWORD, BRUMI_KEY_ALIAS, BRUMI_KEY_PASSWORD.
 # And BRUMI_SERVER_URL (the Brumi server, https): without it the app has no reports, no traffic and no own search
 # and routing addresses. Without either secret the job stops with a clear message.
@@ -58,29 +58,28 @@ jobs:
           echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/upload.jks"
           echo "BRUMI_KEYSTORE_PATH=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
 
-      - name: Signed bundle and APK
+      - name: Signed release APK
         env:
           BRUMI_KEYSTORE_PASSWORD: ${{ secrets.BRUMI_KEYSTORE_PASSWORD }}
           BRUMI_KEY_ALIAS: ${{ secrets.BRUMI_KEY_ALIAS }}
           BRUMI_KEY_PASSWORD: ${{ secrets.BRUMI_KEY_PASSWORD }}
           BRUMI_SERVER_URL: ${{ secrets.BRUMI_SERVER_URL }}
-        run: ./gradlew --stacktrace :app-phone:bundleRelease :app-phone:assembleRelease
+        run: ./gradlew --stacktrace :app-phone:assembleRelease
 
       - name: Remove key
         if: always()
         run: rm -f "$RUNNER_TEMP/upload.jks"
 
+      - name: Name the APK
+        run: cp app-phone/build/outputs/apk/release/*.apk "Brumi-$BRUMI_VERSION_NAME.apk"
+
       - uses: actions/upload-artifact@v4
         with:
           name: brumi-${{ inputs.tag || github.ref_name }}
-          path: |
-            app-phone/build/outputs/bundle/release/*.aab
-            app-phone/build/outputs/apk/release/*.apk
-            app-phone/build/outputs/mapping/release/mapping.txt
+          path: Brumi-${{ env.BRUMI_VERSION_NAME }}.apk
 
       - name: GitHub release with the APK
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app-phone/build/outputs/apk/release/*.apk "Brumi-$BRUMI_VERSION_NAME.apk"
           gh release create "$RELEASE_TAG" "Brumi-$BRUMI_VERSION_NAME.apk" --title "Brumi $BRUMI_VERSION_NAME" --generate-notes

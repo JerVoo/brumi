@@ -57,7 +57,8 @@ class ValhallaLanes(
     }
 
     companion object {
-        private const val PINS = 10
+        /** Valhalla accepts at most 10 locations in OSRM format: start, end and 8 pins. More gives a 400. */
+        private const val PINS = 8
 
         /** Start, a few points spread over the route, and the end. */
         internal fun pinPoints(points: List<GeoPoint>): List<GeoPoint> {

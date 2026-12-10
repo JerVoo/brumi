@@ -53,6 +53,56 @@ class VoiceGuideTest {
     }
 
     @Test
+    fun `on the motorway prompts come at 5 km, 2 km, 1 km and 300 m`() {
+        val start = GeoPoint(52.0, 5.0)
+        val exit = GeoPoint(52.0 + 8_000 / mPerLat, 5.0)
+        val end = GeoPoint(exit.lat, 5.0 + 500 / (mPerLat * Math.cos(Math.toRadians(exit.lat))))
+        val motorway =
+            Route(
+                points = listOf(start, exit, end),
+                maneuvers =
+                    listOf(
+                        RouteManeuver(
+                            Maneuver.STRAIGHT,
+                            0,
+                            "A28",
+                            lengthMeters = 8_000.0,
+                            durationSeconds = 288.0,
+                            onMotorway = true,
+                        ),
+                        RouteManeuver(
+                            Maneuver.EXIT_RIGHT,
+                            1,
+                            "Afrit 37",
+                            "Groningen",
+                            exitNumber = "37",
+                            lengthMeters = 500.0,
+                        ),
+                        RouteManeuver(Maneuver.ARRIVE, 2, ""),
+                    ),
+                lengthMeters = 8_500.0,
+                durationSeconds = 330.0,
+                destination = Place("Werk", "", end),
+            )
+        val engine = NavigationEngine(motorway)
+        val guide = VoiceGuide(motorway)
+        val prompts =
+            SAMPLES.mapNotNull { along ->
+                guide.next(engine.update(LocationFix(GeoPoint(start.lat + along / mPerLat, 5.0), 30.0)))
+            }
+        assertEquals(
+            listOf(
+                "Volg de route. Over 8 kilometer, neem afrit 37 richting Groningen.",
+                "Over 5 kilometer, neem afrit 37 richting Groningen.",
+                "Over 2 kilometer, neem afrit 37 richting Groningen.",
+                "Over 1 kilometer, neem afrit 37 richting Groningen.",
+                "Over 300 meter, neem afrit 37 richting Groningen.",
+            ),
+            prompts,
+        )
+    }
+
+    @Test
     fun `the overview lists the turns still ahead`() {
         val engine = NavigationEngine(route)
         val ahead = engine.upcoming(alongMeters = 1_000.0)
@@ -69,6 +119,24 @@ class VoiceGuideTest {
     }
 
     @Test
+    fun `onto the motorway by its on-ramp`() {
+        assertEquals(
+            "sla rechtsaf de A28 richting Assen / Groningen op",
+            VoiceGuide.action(
+                RouteManeuver(Maneuver.RIGHT, 0, "A28", "Assen / Groningen", entersMotorway = true),
+            ),
+        )
+        assertEquals(
+            "rijd de A7 op",
+            VoiceGuide.action(RouteManeuver(Maneuver.STRAIGHT, 0, "A7", entersMotorway = true)),
+        )
+        assertEquals(
+            "neem de oprit links richting Zwolle",
+            VoiceGuide.action(RouteManeuver(Maneuver.LEFT, 0, "", "Zwolle", entersMotorway = true)),
+        )
+    }
+
+    @Test
     fun `exits and roundabouts`() {
         assertEquals(
             "neem afrit 12 richting Utrecht",
@@ -76,7 +144,16 @@ class VoiceGuideTest {
         )
         assertEquals(
             "neem op de rotonde de tweede afslag",
-            VoiceGuide.action(RouteManeuver(Maneuver.ROUNDABOUT, 0, "", exitNumber = "2")),
+            VoiceGuide.action(RouteManeuver(Maneuver.ROUNDABOUT, 0, "", roundaboutExit = 2)),
         )
+        assertEquals(
+            "neem op de rotonde de eerste afslag naar Schutstraat",
+            VoiceGuide.action(RouteManeuver(Maneuver.ROUNDABOUT, 0, "Schutstraat", roundaboutExit = 1)),
+        )
+    }
+
+    private companion object {
+        /** Metres along the motorway route: just before and just past each mark. */
+        val SAMPLES = listOf(0.0, 2_900.0, 3_010.0, 3_200.0, 6_010.0, 6_200.0, 7_010.0, 7_200.0, 7_710.0, 7_800.0)
     }
 }

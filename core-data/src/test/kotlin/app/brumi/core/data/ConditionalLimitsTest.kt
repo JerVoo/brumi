@@ -37,4 +37,26 @@ class ConditionalLimitsTest {
         assertEquals(130, profile.limitAt(500.0, evening))
         assertEquals(100, profile.limitAt(1500.0, evening))
     }
+
+    @Test
+    fun `dutch motorways are 100 by day, also where the map only knows 130`() {
+        val profile =
+            ValhallaSpeedLimits.parse(
+                Json
+                    .parseToJsonElement(
+                        """{"admins":[{"country_code":"NL"},{"country_code":"DE"}],"edges":[
+                          {"speed_limit":130,"road_class":"motorway","length":1.0,"end_node":{"admin_index":0}},
+                          {"speed_limit":80,"road_class":"motorway","length":1.0,"end_node":{"admin_index":0}},
+                          {"speed_limit":100,"road_class":"trunk","length":1.0,"end_node":{"admin_index":0}},
+                          {"speed_limit":130,"road_class":"motorway","length":1.0,"end_node":{"admin_index":1}}]}""",
+                    ).jsonObject,
+            )
+        val morning = LocalDateTime.of(2026, 12, 10, 8, 0)
+        val night = LocalDateTime.of(2026, 12, 10, 22, 0)
+        assertEquals(100, profile.limitAt(500.0, morning))
+        assertEquals(130, profile.limitAt(500.0, night))
+        assertEquals(80, profile.limitAt(1_500.0, morning))
+        assertEquals(100, profile.limitAt(2_500.0, morning))
+        assertEquals(130, profile.limitAt(3_500.0, morning))
+    }
 }
