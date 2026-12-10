@@ -680,3 +680,10 @@ Nu leest de server ongeveer 17.000 meetpunten in plaats van 4.200, en zag hij om
 - Nieuwe toon (`AlertSound.MATRIX`: twee korte hoge tonen en één langere) als het volgende matrixbord (binnen 1,2 km) een andere snelheid toont dan de limiet die nu geldt (die van de weg, of van het laatste bord).
 - De toon klinkt ook als een bord tijdens het naderen een ander getal gaat tonen (NDW ververst elke minuut).
 - Borden die de geldende limiet herhalen, blijven stil. Elk bord klinkt één keer per getoond getal.
+
+### 2026-12-10 — Menu opgedeeld, pagina "Over Brumi"
+
+- Het menu was één lange lijst. Nu staat op de hoofdpagina alleen: de rit (tussenstop, navigatie stoppen), gesproken instructies en geluid bij te hard rijden, Thuis en Werk, en per groep instellingen één regel met de huidige keuze eronder.
+- Onderpagina's: Weergave (dag/nacht als vier knoppen, thema's), Route, Kaart, Waarschuwingen (marge, geluid, meldingen bevestigen) en in testbuilds Ontwikkelaar. Terug-knop en de terugtoets gaan naar de hoofdpagina.
+- Nieuwe pagina "Over Brumi": wat de app is, versie, privacy en de gebruikte bronnen (OpenStreetMap, OpenFreeMap, Valhalla, Photon, NDW, luchtfoto's, MapLibre).
+- Screenshottests: `menu`, `menu-weergave`, `menu-over`.
