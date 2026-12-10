@@ -1,5 +1,6 @@
 package app.brumi.ui
 
+import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.LocalActivity
@@ -10,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -69,7 +71,24 @@ fun BrumiAppRoot(themes: ThemeRegistry, appViewModel: AppViewModel = hiltViewMod
         val update by appViewModel.availableUpdate.collectAsStateWithLifecycle()
         update?.let { newer ->
             val uri = LocalUriHandler.current
-            UpdateScreen(newer, BuildConfig.VERSION_NAME, onDownload = { uri.openUri(newer.downloadUrl) })
+            val context = LocalContext.current
+            val install by appViewModel.installState.collectAsStateWithLifecycle()
+            val confirm by appViewModel.installConfirm.collectAsStateWithLifecycle()
+            LaunchedEffect(confirm) {
+                confirm?.let {
+                    context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    appViewModel.confirmShown()
+                }
+            }
+            UpdateScreen(
+                newer,
+                BuildConfig.VERSION_NAME,
+                install,
+                installedByPlay = appViewModel.installedByPlay,
+                onInstall = { appViewModel.install(newer) },
+                onLater = appViewModel::dismissUpdate,
+                onOpenPage = { uri.openUri(newer.pageUrl) },
+            )
             return@BrumiTheme
         }
         val nav = rememberNavController()
