@@ -26,7 +26,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.brumi.core.model.Hazard
 import app.brumi.core.theme.BrumiTheme
-import app.brumi.core.theme.slots.MapMarkerParams
+import app.brumi.core.theme.slots.CALLOUT_DOT
+import app.brumi.core.theme.slots.MapCalloutParams
+import app.brumi.core.theme.slots.MapDecorationParams
 import app.brumi.core.theme.slots.VehicleParams
 import kotlin.math.roundToInt
 
@@ -101,8 +103,17 @@ fun PlaceholderMap(
                 drawText(measurer, text, Offset(p.x, p.y - 13.sp.toPx()), TextStyle(color = color).merge(labelStyle))
             }
         }
+        theme.slots.mapDecoration?.let { ornament ->
+            world.decorations.forEachIndexed { i, at ->
+                Placed(at, scale, origin) { ornament(MapDecorationParams(i), Modifier) }
+            }
+        }
         if (hazard != null) {
-            Placed(world.hazard, scale, origin) { theme.slots.mapMarker(MapMarkerParams(hazard), Modifier) }
+            // As on the real map: a callout beside the road, its dot on the place.
+            val dot = with(LocalDensity.current) { CALLOUT_DOT.toPx() }
+            Placed(world.hazard, scale, origin, pointX = dot / 2) {
+                theme.slots.mapCallout(MapCalloutParams(hazard = hazard), Modifier)
+            }
         }
         if (showVehicle) {
             Placed(world.vehicle, scale, origin) { theme.slots.vehicle(VehicleParams(), Modifier) }
@@ -110,9 +121,15 @@ fun PlaceholderMap(
     }
 }
 
-/** Places [content] centred on a world point. */
+/** Places [content] centred on a world point, or with the spot [pointX] from its left edge on it. */
 @Composable
-private fun Placed(at: Offset, scale: Float, origin: Offset, content: @Composable () -> Unit) {
+private fun Placed(
+    at: Offset,
+    scale: Float,
+    origin: Offset,
+    pointX: Float? = null,
+    content: @Composable () -> Unit,
+) {
     Box(
         Modifier
             .layout { measurable, constraints ->
@@ -123,7 +140,10 @@ private fun Placed(at: Offset, scale: Float, origin: Offset, content: @Composabl
                     // Markers with a label keep their symbol (left part) on the point.
                     val symbolWidth = minOf(placeable.width, placeable.height)
                     placeable.place(
-                        IntOffset((x - symbolWidth / 2f).roundToInt(), (y - placeable.height / 2f).roundToInt()),
+                        IntOffset(
+                            (x - (pointX ?: (symbolWidth / 2f))).roundToInt(),
+                            (y - placeable.height / 2f).roundToInt(),
+                        ),
                     )
                 }
             },
@@ -141,6 +161,9 @@ internal interface MapWorld {
     val hazard: Offset
     val labels: List<Triple<String, Offset, LabelKind>>
 
+    /** Where a theme's ornaments stand (`DP` in the prototype). */
+    val decorations: List<Offset>
+
     fun draw(p: MapPainter, showRoute: Boolean, showTraffic: Boolean)
 }
 
@@ -148,6 +171,15 @@ internal interface MapWorld {
 internal object CityWorld : MapWorld {
     override val vehicle = Offset(195f, 628f)
     override val hazard = Offset(195f, 452f)
+    override val decorations =
+        listOf(
+            Offset(28f, 640f),
+            Offset(360f, 560f),
+            Offset(260f, 620f),
+            Offset(150f, 460f),
+            Offset(360f, 170f),
+            Offset(130f, 120f),
+        )
     override val labels =
         listOf(
             Triple("Stationsweg", Offset(214f, 324f), LabelKind.Street),
@@ -252,6 +284,16 @@ internal object CityWorld : MapWorld {
 internal object MotorwayWorld : MapWorld {
     override val vehicle = Offset(207f, 628f)
     override val hazard = Offset(207f, 400f)
+    override val decorations =
+        listOf(
+            Offset(345f, 760f),
+            Offset(352f, 520f),
+            Offset(40f, 600f),
+            Offset(345f, 300f),
+            Offset(36f, 380f),
+            Offset(330f, 110f),
+            Offset(44f, 160f),
+        )
     override val labels = listOf(Triple("Houten", Offset(318f, 118f), LabelKind.Street))
 
     private val exit =

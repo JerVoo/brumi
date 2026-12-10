@@ -37,6 +37,7 @@ internal object SlotText {
     fun actionLine(t: ResolvedTheme, i: Instruction): String =
         when {
             i.exitNumber != null -> Format.roadLine(i)
+            i.roundaboutExit != null -> "Rotonde · ${Format.roadLine(i)}"
             i.maneuver == Maneuver.STRAIGHT -> i.towards?.let { "${i.road} richting $it" } ?: i.road
             else -> "${maneuverWord(t, i.maneuver).replaceFirstChar { it.uppercase() }} · ${i.road}"
         }

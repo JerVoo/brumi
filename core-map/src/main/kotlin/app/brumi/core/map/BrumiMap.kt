@@ -36,10 +36,10 @@ import app.brumi.core.model.Hazard
 import app.brumi.core.model.MapMark
 import app.brumi.core.theme.BrumiTheme
 import app.brumi.core.theme.components.ThemedIcon
-import app.brumi.core.theme.slots.MapMarkerParams
+import app.brumi.core.theme.slots.CALLOUT_DOT
+import app.brumi.core.theme.slots.CalloutSide
+import app.brumi.core.theme.slots.MapCalloutParams
 import app.brumi.core.theme.slots.MatrixBoardParams
-import app.brumi.core.theme.slots.ReportTooltipParams
-import app.brumi.core.theme.slots.SpeedSignParams
 import app.brumi.core.theme.slots.VehicleParams
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
@@ -190,7 +190,11 @@ private fun BrumiMap(
         val observer =
             LifecycleEventObserver { _, event ->
                 when (event) {
-                    Lifecycle.Event.ON_START -> mapView.onStart()
+                    Lifecycle.Event.ON_START -> {
+                        mapView.onStart()
+                        // Back from the background: jump to the next followed position instead of gliding there.
+                        lastFollow[0] = SNAP_NEXT
+                    }
                     Lifecycle.Event.ON_RESUME -> mapView.onResume()
                     Lifecycle.Event.ON_PAUSE -> mapView.onPause()
                     Lifecycle.Event.ON_STOP -> mapView.onStop()
@@ -304,6 +308,11 @@ private fun BrumiMap(
             // Linear, and as long as the time since the previous position: each move runs straight into the next,
             // so the map glides instead of stopping briefly at every fix.
             val now = SystemClock.elapsedRealtime()
+            if (lastFollow[0] == SNAP_NEXT) {
+                lastFollow[0] = now
+                m.moveCamera(CameraUpdateFactory.newCameraPosition(position))
+                return@LaunchedEffect
+            }
             val interval = if (lastFollow[0] == 0L) FOLLOW_DEFAULT_MILLIS else now - lastFollow[0]
             lastFollow[0] = now
             val duration = (interval * FOLLOW_OVERLAP).toLong().coerceIn(FOLLOW_MIN_MILLIS, FOLLOW_MAX_MILLIS)
@@ -311,6 +320,8 @@ private fun BrumiMap(
         }
         AndroidView({ mapView }, Modifier.fillMaxSize())
         val m = map
+        val ornament = theme.slots.mapDecoration
+        if (m != null && ornament != null) MapOrnaments(m, tick, w, h, ornament)
         if (pin != null && m != null) {
             val pinPx = with(density) { PIN_SIZE.toPx() }
             AtPoint(m, pin, tick, bottom = true, extraLift = -pinPx) { PinMarker(Modifier) }
@@ -329,21 +340,18 @@ private fun BrumiMap(
             visible.forEach { mark ->
                 key(mark) {
                     when (mark) {
-                        // A report sits on the road; a gantry stands above it, its foot on the road.
-                        is MapMark.Report -> {
-                            AtPoint(m, mark.point, tick, bottom = false) {
-                                theme.slots.mapMarker(MapMarkerParams(mark.hazard), Modifier)
+                        // Reports and new limits stand beside the road with a line to their place (the designs'
+                        // tips); a gantry stands above the road, its foot on it.
+                        is MapMark.Report ->
+                            AtCallout(m, mark.point, tick, anchor.x * w) { side ->
+                                theme.slots.mapCallout(MapCalloutParams(hazard = mark.hazard, side = side), Modifier)
                             }
-                            if (mark.focus) {
-                                val lift = with(density) { TOOLTIP_LIFT.toPx() }
-                                AtPoint(m, mark.point, tick, bottom = true, extraLift = lift) {
-                                    theme.slots.reportTooltip(ReportTooltipParams(mark.hazard), Modifier)
-                                }
-                            }
-                        }
                         is MapMark.LimitChange ->
-                            AtPoint(m, mark.point, tick, bottom = false) {
-                                theme.slots.speedSign(SpeedSignParams(mark.limitKmh, size = LIMIT_SIGN_SIZE), Modifier)
+                            AtCallout(m, mark.point, tick, anchor.x * w) { side ->
+                                theme.slots.mapCallout(
+                                    MapCalloutParams(limitKmh = mark.limitKmh, side = side),
+                                    Modifier,
+                                )
                             }
                         is MapMark.Gantry ->
                             AtPoint(m, mark.point, tick, bottom = true) {
@@ -425,17 +433,55 @@ private fun AtPoint(
     ) { content() }
 }
 
+/**
+ * Places a map callout so its dot is on [point]. It stands on the right of the road, unless the place is clearly
+ * left of the vehicle ([vehicleX]): then on the left, pointing away from the route.
+ */
+@Composable
+private fun AtCallout(
+    map: MapLibreMap,
+    point: GeoPoint,
+    tick: () -> Int,
+    vehicleX: Float,
+    content: @Composable (CalloutSide) -> Unit,
+) {
+    val density = LocalDensity.current
+    val dot = with(density) { CALLOUT_DOT.toPx() }
+    val leftMargin = with(density) { CALLOUT_SIDE_MARGIN.toPx() }
+    val side by remember(map, point, vehicleX) {
+        derivedStateOf {
+            tick()
+            val x = map.projection.toScreenLocation(LatLng(point.lat, point.lon)).x
+            if (x < vehicleX - leftMargin) CalloutSide.LEFT else CalloutSide.RIGHT
+        }
+    }
+    Box(
+        Modifier.layout { measurable, constraints ->
+            val p = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+            layout(constraints.maxWidth, constraints.maxHeight) {
+                tick()
+                val screen = map.projection.toScreenLocation(LatLng(point.lat, point.lon))
+                val x = if (side == CalloutSide.RIGHT) screen.x - dot / 2 else screen.x - p.width + dot / 2
+                p.place(IntOffset(x.roundToInt(), (screen.y - p.height / 2f).roundToInt()))
+            }
+        },
+    ) { content(side) }
+}
+
+/** How far left of the vehicle a place must be before its callout goes to the left. */
+private val CALLOUT_SIDE_MARGIN = 24.dp
+
 private const val MARK_MARGIN = 200f
+
+/** Marks [lastFollow]-style timestamps: the next followed position is jumped to, not eased. */
+private const val SNAP_NEXT = -1L
 
 /** Camera moves while following: a little longer than the time between fixes, so they join up. */
 private const val FOLLOW_OVERLAP = 1.1
 private const val FOLLOW_DEFAULT_MILLIS = 1_000L
 private const val FOLLOW_MIN_MILLIS = 300L
 private const val FOLLOW_MAX_MILLIS = 1_600L
-private val LIMIT_SIGN_SIZE = 30.dp
 
-/** Half a marker: the tooltip's line ends on top of it. */
-private val TOOLTIP_LIFT = 14.dp
 private const val GANTRY_SCALE = 0.55f
 
 /** Camera that shows the whole route. */

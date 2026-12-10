@@ -128,6 +128,67 @@ class NdwTest {
         assertTrue(traffic.area(BBox(5.1, 52.0, 5.2, 52.2)).contains("\"LineString\""))
     }
 
+    @Test
+    fun `the road of a measurement site from its name`() {
+        assertEquals("A28", Ndw.roadOf("0028hrr0123ra"))
+        assertEquals("A10", Ndw.roadOf("0010vwa0541ra0"))
+        assertEquals("A1", Ndw.roadOf("1 HRR_van_12400_tot_12900"))
+        assertEquals("A7", Ndw.roadOf("007_HRR_Bolsward Oost"))
+        assertEquals("A6", Ndw.roadOf("A6_HRL_van_96600_tot_96100"))
+        assertEquals("A16", Ndw.roadOf("A16R hm23.2 - A16R hm25.8 hoofdrijbaan"))
+        assertEquals("A27", Ndw.roadOf("RWS04_ZN_dBD34_r1_A27_Galder"))
+        assertEquals("A4", Ndw.roadOf("RWS100175 S2 A4Re16.5-Keukenhof"))
+        assertEquals("N207", Ndw.roadOf("N 207 hmp 33.5 Re"))
+        assertEquals("N470", Ndw.roadOf("N470 km 15.391 Re"))
+        assertEquals(null, Ndw.roadOf("Z_RWS_1204-Z_RWS_1205"))
+    }
+
+    @Test
+    fun `speeds without a vehicle count still count, but not a zero`() {
+        val xml =
+            """
+            <d2LogicalModel><payloadPublication>
+              <siteMeasurements><measurementSiteReference id="rws"/>
+                <measuredValue><measuredValue><basicData><averageVehicleSpeed><speed>32</speed></averageVehicleSpeed></basicData></measuredValue></measuredValue>
+                <measuredValue><measuredValue><basicData><averageVehicleSpeed><speed>28</speed></averageVehicleSpeed></basicData></measuredValue></measuredValue>
+              </siteMeasurements>
+              <siteMeasurements><measurementSiteReference id="empty"/>
+                <measuredValue><measuredValue><basicData><averageVehicleSpeed><speed>0</speed></averageVehicleSpeed></basicData></measuredValue></measuredValue>
+              </siteMeasurements>
+              <siteMeasurements><measurementSiteReference id="counted"/>
+                <measuredValue><measuredValue><basicData><averageVehicleSpeed numberOfInputValuesUsed="4"><speed>0</speed></averageVehicleSpeed></basicData></measuredValue></measuredValue>
+                <measuredValue><measuredValue><basicData><averageVehicleSpeed numberOfInputValuesUsed="0"><speed>90</speed></averageVehicleSpeed></basicData></measuredValue></measuredValue>
+              </siteMeasurements>
+            </payloadPublication></d2LogicalModel>
+            """.trimIndent()
+        assertEquals(mapOf("rws" to 30.0, "counted" to 0.0), Ndw.speeds(xml.byteInputStream()))
+    }
+
+    @Test
+    fun `a reported jam without measurements still adds delay`() {
+        val traffic = TrafficService { now }
+        traffic.update {
+            it.copy(
+                situations =
+                    listOf(
+                        app.brumi.server.traffic.Situation(
+                            "j1",
+                            "file",
+                            "File",
+                            listOf(LatLon(52.09, 5.12), LatLon(52.09, 5.15)),
+                            null,
+                            null,
+                        ),
+                    ),
+            )
+        }
+        val along = traffic.along(RouteLine(listOf(LatLon(52.09, 5.10), LatLon(52.09, 5.20))))
+        assertEquals(1, along.jams.size)
+        assertEquals("file", along.jams[0].level)
+        // About 2 km at 25 instead of 100 km/h: some 3.5 minutes.
+        assertTrue(along.delaySeconds in 150..300, "delay ${along.delaySeconds}")
+    }
+
     /** Builds a tiny point shapefile in memory. */
     private fun shapefile(points: List<Triple<String, Double, Double>>): Pair<ByteArray, ByteArray> {
         val shp = ByteBuffer.allocate(100 + points.size * 28)

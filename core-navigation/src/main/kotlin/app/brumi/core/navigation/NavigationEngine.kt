@@ -157,6 +157,7 @@ class NavigationEngine(
                         thenManeuver = if (showThen) after.maneuver else null,
                         thenRoad = if (showThen) after.road.ifBlank { null } else null,
                         exitNumber = next.exitNumber,
+                        roundaboutExit = next.roundaboutExit,
                     ),
                 lanes = lanesFor(next, toNext, maneuverAlong, current?.onMotorway ?: false),
                 speed =
