@@ -71,6 +71,8 @@ data class TrafficSnapshot(
     val displays: Map<String, MsiDisplay> = emptyMap(),
     val sites: Map<String, MeasurementSite> = emptyMap(),
     val speeds: Map<String, Double> = emptyMap(),
+    /** Each motorway site to the next one downstream (see [FlowLinks]). */
+    val links: Map<String, String> = emptyMap(),
     val updatedAt: Long = 0,
 )
 
@@ -79,6 +81,7 @@ data class TrafficSnapshot(
  * measured speeds (for queues). Belgium, Luxembourg and Germany follow with their own feeds.
  */
 class TrafficService(
+    private val shapes: SegmentShapes = SegmentShapes(null),
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private val state = AtomicReference(TrafficSnapshot())
@@ -175,17 +178,73 @@ class TrafficService(
                     mapOf("type" to sit.type, "level" to if (sit.type == "file") "file" else "melding", "text" to sit.description),
                 )
         }
-        s.speeds.forEach { (id, speed) ->
-            val site = s.sites[id] ?: return@forEach
-            if (site.road?.startsWith("A") == true && speed < BUSY_KMH && site.position in box) {
-                features += feature("Point", listOf(site.position), mapOf("level" to if (speed < JAM_KMH) "file" else "druk"))
-            }
-        }
+        flow(s, box.grow(SITE_REACH * 4)).forEach { features += it }
         return buildJsonObject {
             put("type", "FeatureCollection")
             put("features", JsonArray(features))
         }.toString()
     }
+
+    /**
+     * Slow stretches as coloured road ("flow"): each slow site with the road to the next site, yellow when busy
+     * and red in a jam. Joined stretches get one label with their delay ("+6 min") in the middle.
+     */
+    private fun flow(
+        s: TrafficSnapshot,
+        box: BBox,
+    ): List<kotlinx.serialization.json.JsonObject> {
+        fun slow(id: String): Double? {
+            val site = s.sites[id] ?: return null
+            val speed = s.speeds[id] ?: return null
+            return speed.takeIf { site.road?.startsWith("A") == true && it < BUSY_KMH }
+        }
+        val previous = HashMap<String, String>().also { m -> s.links.forEach { (a, b) -> m[b] = a } }
+        val out = mutableListOf<kotlinx.serialization.json.JsonObject>()
+        val starts =
+            s.speeds.keys.filter { id ->
+                slow(id) != null && s.sites[id]?.position?.let { it in box } == true &&
+                    previous[id]?.let { slow(it) } == null
+            }
+        for (start in starts) {
+            var id: String? = start
+            var delaySeconds = 0.0
+            var worst = Double.MAX_VALUE
+            val chain = mutableListOf<LatLon>()
+            var guard = 0
+            while (id != null && guard++ < MAX_CHAIN) {
+                val speed = slow(id) ?: break
+                val site = s.sites.getValue(id)
+                worst = minOf(worst, speed)
+                val nextId = s.links[id]
+                val next = nextId?.let { s.sites[it] }
+                if (next == null) {
+                    out += feature("Point", listOf(site.position), mapOf("level" to level(speed)))
+                    chain += site.position
+                    break
+                }
+                val line = shapes.shape(site, next)
+                val nextSpeed = s.speeds[next.id] ?: speed
+                val v = (speed + nextSpeed) / 2
+                val length = site.position.distanceTo(next.position)
+                delaySeconds += (length / (v.coerceAtLeast(5.0) / 3.6) - length / (FREE_FLOW_KMH / 3.6)).coerceAtLeast(0.0)
+                out += feature("LineString", line, mapOf("level" to level(v), "flow" to "1"))
+                chain += line
+                id = nextId.takeIf { slow(it) != null }
+            }
+            val minutes = (delaySeconds / 60).toInt()
+            if (minutes >= 1 && chain.isNotEmpty()) {
+                out +=
+                    feature(
+                        "Point",
+                        listOf(chain[chain.size / 2]),
+                        mapOf("level" to level(worst), "delay" to "+$minutes min"),
+                    )
+            }
+        }
+        return out
+    }
+
+    private fun level(speed: Double) = if (speed < JAM_KMH) "file" else "druk"
 
     private fun feature(type: String, points: List<LatLon>, props: Map<String, String>) =
         buildJsonObject {
@@ -211,6 +270,7 @@ class TrafficService(
         /** Assumed speed in a jam NDW reports without a measurement on the route. */
         const val REPORTED_JAM_KMH = 25.0
         const val FREE_FLOW_KMH = 100.0
+        private const val MAX_CHAIN = 200
         const val JOIN_METERS = 1_500.0
 
         /** Half the usual distance between loop detectors on a motorway. */
@@ -262,7 +322,8 @@ class NdwImporter(
             }
         }
         val signs = if (shp != null && dbf != null) Ndw.msiSigns(shp!!, dbf!!) else emptyList()
-        traffic.update { it.copy(sites = sites, signs = signs) }
+        val links = FlowLinks.build(sites)
+        traffic.update { it.copy(sites = sites, signs = signs, links = links) }
         log.info("NDW static: {} measurement sites, {} matrix signs", sites.size, signs.size)
     }
 
