@@ -1,6 +1,7 @@
 package app.brumi.core.data
 
 import app.brumi.core.data.routing.RoutePlanner
+import app.brumi.core.data.routing.RoutePreference
 import app.brumi.core.model.GeoPoint
 import app.brumi.core.model.Place
 import app.brumi.core.model.Route
@@ -29,8 +30,21 @@ class RoutePlannerTest {
     }
 
     @Test
-    fun `the three standard choices stay when they are the same route, extras only when they differ`() {
+    fun `the same route is one choice, extras only when they differ`() {
         val choices = RoutePlanner.combine(listOf(route(5.0, 12.0)), noMotorway = route(5.05, 12.0))
-        assertEquals(listOf("Snelste", "Kortste", "Eco"), choices.map { it.label })
+        assertEquals(listOf("Snelste · kortste · eco"), choices.map { it.label })
+        assertEquals(RoutePreference.entries.toSet(), choices.single().preferences)
+    }
+
+    @Test
+    fun `only the standard routes that coincide are merged`() {
+        val choices =
+            RoutePlanner.combine(
+                listOf(route(21.0, 18.0)),
+                noMotorway = null,
+                shortest = route(16.0, 29.0),
+                eco = route(21.0, 18.0),
+            )
+        assertEquals(listOf("Snelste · eco", "Kortste"), choices.map { it.label })
     }
 }

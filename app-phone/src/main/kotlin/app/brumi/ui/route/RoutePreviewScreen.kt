@@ -135,7 +135,7 @@ class RoutePreviewViewModel
                                 .copy(via = trip.stops.value)
                         val choices = planner.choices(start.point, destination, options)
                         // The driver's standard kind of route is chosen first.
-                        val first = choices.indexOfFirst { it.preference == options.preference }.coerceAtLeast(0)
+                        val first = choices.indexOfFirst { options.preference in it.preferences }.coerceAtLeast(0)
                         trip.route = choices[first].route
                         countOnRoute(choices)
                         val advice =

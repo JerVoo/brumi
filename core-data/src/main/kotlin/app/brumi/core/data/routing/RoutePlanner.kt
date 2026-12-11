@@ -13,13 +13,13 @@ import kotlin.math.abs
 data class RouteChoice(
     val label: String,
     val route: Route,
-    /** For the three standard choices: which one. */
-    val preference: RoutePreference? = null,
+    /** Which of the three standard choices this route is; more than one when they are the same route. */
+    val preferences: Set<RoutePreference> = emptySet(),
 )
 
 /**
- * Plans the choices for the route preview: always the fastest, the shortest and the economical route (the same
- * route under more names when they coincide), a route without motorways when it differs and the driver does not
+ * Plans the choices for the route preview: the fastest, the shortest and the economical route (one choice under
+ * more names when they are the same route), a route without motorways when it differs and the driver does not
  * already avoid them, and one of the router's own alternatives.
  */
 class RoutePlanner
@@ -61,7 +61,10 @@ class RoutePlanner
             /** Routes whose length differs less than this fraction count as the same route. */
             private const val SAME_ROUTE = 0.02
 
-            /** Snelste, Kortste and Eco always (falling back to the fastest), then the extras that differ. */
+            /**
+             * Snelste, Kortste and Eco (falling back to the fastest); standard routes that are the same become one
+             * choice, "Snelste · kortste". Then the extras that differ from all of them.
+             */
             fun combine(
                 routes: List<Route>,
                 noMotorway: Route?,
@@ -69,18 +72,34 @@ class RoutePlanner
                 eco: Route? = null,
             ): List<RouteChoice> {
                 val fastest = routes.first()
-                val result =
-                    mutableListOf(
-                        RouteChoice(RoutePreference.FASTEST.label, fastest, RoutePreference.FASTEST),
-                        RouteChoice(RoutePreference.SHORTEST.label, shortest ?: fastest, RoutePreference.SHORTEST),
-                        RouteChoice(RoutePreference.ECO.label, eco ?: fastest, RoutePreference.ECO),
-                    )
+                val result = mutableListOf<RouteChoice>()
 
-                fun isNew(r: Route) =
-                    result.none { abs(it.route.lengthMeters - r.lengthMeters) <= it.route.lengthMeters * SAME_ROUTE }
+                fun same(a: Route, b: Route) = abs(a.lengthMeters - b.lengthMeters) <= a.lengthMeters * SAME_ROUTE
+
+                fun isNew(r: Route) = result.none { same(it.route, r) }
+                listOf(
+                    RoutePreference.FASTEST to fastest,
+                    RoutePreference.SHORTEST to (shortest ?: fastest),
+                    RoutePreference.ECO to (eco ?: fastest),
+                ).forEach { (preference, route) ->
+                    val i = result.indexOfFirst { same(it.route, route) }
+                    if (i < 0) {
+                        result += RouteChoice(preference.label, route, setOf(preference))
+                    } else {
+                        val merged = result[i].preferences + preference
+                        result[i] = result[i].copy(label = label(merged), preferences = merged)
+                    }
+                }
                 if (noMotorway != null && isNew(noMotorway)) result += RouteChoice("Zonder snelweg", noMotorway)
                 routes.drop(1).firstOrNull(::isNew)?.let { result += RouteChoice("Alternatief", it) }
                 return result
             }
+
+            /** "Snelste · kortste · eco", in the standard order. */
+            private fun label(preferences: Set<RoutePreference>): String =
+                RoutePreference.entries
+                    .filter { it in preferences }
+                    .mapIndexed { i, p -> if (i == 0) p.label else p.label.lowercase() }
+                    .joinToString(" · ")
         }
     }
