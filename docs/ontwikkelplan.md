@@ -751,3 +751,13 @@ Nu leest de server ongeveer 17.000 meetpunten in plaats van 4.200, en zag hij om
 - Zoeken toont de afstand over de weg (Valhalla `sources_to_targets`, één verzoek voor alle resultaten).
 - Startscherm liggend zonder overlappende panelen; laad- en tankstations als paneel onderin; voertuigsoort en stekkers als tegels; Mijn plaatsen sorteren door te slepen; paginatitels krimpen in plaats van af te breken.
 - Aankomst: bij een elektrisch voertuig ook laadpunten in de buurt met een passende stekker.
+
+### 2026-12-11 — Release 0.2.1: bochtige wegen in vier niveaus, geluidsknop met standen, melding in de statusbalk
+
+- Bochtig is een eigen tab in de routekeuze en verschijnt alleen als de bochtige route echt anders loopt: minstens 20% over andere wegen (monsters om de 100 m, verder dan 60 m van de snelste) of 15% langer. Vier niveaus (licht, bochtig, zeer en extreem bochtig) als GraphHopper-`custom_model`: `distance_influence` plus lagere prioriteit voor grote wegen en hogere voor bochten. Het niveau wordt onthouden en omleiden houdt routetype en niveau aan.
+- Bochtigheidsgetal: graden bocht per kilometer (om de 50 m, een afslag telt hoogstens 90°), getoond als "2,4× zo bochtig" ten opzichte van de snelste route.
+- Android Auto: de bochtige route staat bij de routekeuze als hij anders loopt, met een knop "Niveau" om het niveau te kiezen. Gekozen routetypes gelden ook daar bij omleiden.
+- Melding in de statusbalk met de volgende instructie en het pijltje, altijd in Brumi-paars.
+- Geluidsknop wisselt tussen uit, alleen meldingen, kort, normaal en uitgebreid, met een tooltip naast de knop. Rijstrookbegeleiding aan/uit in het menu; met rijstroken in beeld zoomt de kaart verder in.
+- Snapping: op een heen-en-terugweg springt het voertuig niet meer naar de andere rijrichting.
+- Kleiner: zoeken op naam van een eigen plaats met kopjes "Mijn plaatsen" en "Zoekresultaten", rijstrookpijlen met één stam, cijfers in het titellettertype van Brumi, groter aankomstscherm en een compact recent-blok met "Meer".

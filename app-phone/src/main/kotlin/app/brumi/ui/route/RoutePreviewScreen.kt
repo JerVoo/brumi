@@ -463,6 +463,10 @@ fun RoutePreviewScreen(
                                         planned == null -> "Geen bochtige route gevonden"
                                         else -> summary(planned, now = now)
                                     },
+                                trailing =
+                                    planned?.let { r ->
+                                        state.choices.firstOrNull()?.let { RoutePlanner.curvinessLabel(it.route, r) }
+                                    },
                                 selected = level == state.curvyLevel,
                                 onClick = { onCurvyLevel(level) },
                             )

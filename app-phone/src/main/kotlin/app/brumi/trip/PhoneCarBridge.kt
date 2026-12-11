@@ -2,6 +2,7 @@ package app.brumi.trip
 
 import app.brumi.BuildConfig
 import app.brumi.car.CarBridge
+import app.brumi.car.CarCurvyLevel
 import app.brumi.car.CarEnergyAdvice
 import app.brumi.car.CarPlace
 import app.brumi.car.CarRouteChoice
@@ -12,7 +13,9 @@ import app.brumi.core.data.history.RecentDestination
 import app.brumi.core.data.network.ServiceEndpoints
 import app.brumi.core.data.network.ServiceException
 import app.brumi.core.data.places.MapPlacesLoader
+import app.brumi.core.data.routing.CurvyLevel
 import app.brumi.core.data.routing.RoutePlanner
+import app.brumi.core.data.routing.RoutePreference
 import app.brumi.core.data.search.PlaceCategory
 import app.brumi.core.data.search.PlaceSearch
 import app.brumi.core.data.search.alongRoute
@@ -101,11 +104,48 @@ class PhoneCarBridge
             tripRepository.route = null
             tripRepository.clearStops(notify = false)
             val options = settings.settings.first().routeOptions
-            return planner.choices(location.startPoint().point, to, options).map { CarRouteChoice(it.label, it.route) }
+            val from = location.startPoint().point
+            val choices = planner.choices(from, to, options)
+            planned = Planned(from, to, choices.firstOrNull()?.route)
+            preferences = choices.associate { it.route to it.preferences.firstOrNull() }
+            return choices.map { CarRouteChoice(it.label, it.route) }
         }
+
+        /** Where the last [plan] went from and to, and its fastest route, for the curvy route beside it. */
+        private data class Planned(val from: GeoPoint, val to: Place, val fastest: Route?)
+
+        private var planned: Planned? = null
+
+        /** The kind of each planned route, so a reroute on the way keeps to it. */
+        private var preferences: Map<Route, RoutePreference?> = emptyMap()
+
+        override val curvyLevels: List<CarCurvyLevel>
+            get() = if (planner.curvyAvailable) CurvyLevel.entries.map { it.forCar() } else emptyList()
+
+        override suspend fun curvyLevel(): CarCurvyLevel? =
+            settings.settings
+                .first()
+                .curvyLevel
+                .forCar()
+                .takeIf { planner.curvyAvailable }
+
+        override suspend fun curvy(level: CarCurvyLevel): CarRouteChoice? {
+            val p = planned ?: return null
+            val fastest = p.fastest ?: return null
+            val curvy = CurvyLevel.valueOf(level.id)
+            settings.setCurvyLevel(curvy)
+            val route = planner.curvy(p.from, p.to, settings.settings.first().routeOptions, curvy) ?: return null
+            if (!RoutePlanner.differs(fastest, route)) return null
+            preferences = preferences + (route to RoutePreference.CURVY)
+            val detail = listOfNotNull(curvy.label, RoutePlanner.curvinessLabel(fastest, route)).joinToString(" · ")
+            return CarRouteChoice("Bochtig", route, detail)
+        }
+
+        private fun CurvyLevel.forCar() = CarCurvyLevel(name, label, description)
 
         override fun choose(route: Route) {
             tripRepository.route = route
+            tripRepository.preference = preferences[route]
         }
 
         override fun start(simulate: Boolean) {

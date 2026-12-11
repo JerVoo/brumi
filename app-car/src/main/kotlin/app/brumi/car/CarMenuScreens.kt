@@ -140,6 +140,25 @@ class CarThemeScreen(
         }
 }
 
+/** How curvy the curvy route may be; [onPick] plans it at the level picked. */
+class CarCurvyLevelScreen(
+    carContext: CarContext,
+    bridge: CarBridge,
+    map: CarMapRenderer,
+    private val current: CarCurvyLevel?,
+    private val onPick: (CarCurvyLevel) -> Unit,
+) : CarItemsScreen(carContext, bridge, map) {
+    override val title = "Hoe bochtig?"
+
+    override fun items(): List<CarListItem> =
+        bridge.curvyLevels.map { level ->
+            CarListItem(level.label, level.description, selected = level.id == current?.id) {
+                onPick(level)
+                screenManager.pop()
+            }
+        }
+}
+
 /**
  * Search in the theme: places by category (along the route while driving, nearby otherwise) or an address.
  * Only typing or speaking an address uses the host's own search screen: the car allows text input nowhere else.

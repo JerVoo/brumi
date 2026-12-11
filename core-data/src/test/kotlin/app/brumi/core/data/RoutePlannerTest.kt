@@ -71,4 +71,15 @@ class RoutePlannerTest {
         val north = line(a, GeoPoint(52.018, 5.01), GeoPoint(52.018, 5.09), b)
         assertTrue(RoutePlanner.differs(fastest, north))
     }
+
+    @Test
+    fun `a winding road measures more curviness than a straight one`() {
+        val straight = line(GeoPoint(52.0, 5.0), GeoPoint(52.0, 5.1))
+        // A zigzag of 200 m legs between two parallel lines, about 7 km long.
+        val zigzag = line(*Array(40) { i -> GeoPoint(52.0 + if (i % 2 == 0) 0.0 else 0.0015, 5.0 + i * 0.0025) })
+        assertEquals(0.0, RoutePlanner.curviness(straight), 0.01)
+        assertTrue(RoutePlanner.curviness(zigzag) > 100)
+        assertEquals(null, RoutePlanner.curvinessLabel(straight, straight))
+        assertTrue(RoutePlanner.curvinessLabel(zigzag, zigzag) == null)
+    }
 }

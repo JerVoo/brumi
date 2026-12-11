@@ -108,8 +108,42 @@ class RoutePlanner
                 return off >= samples.size * DIFFERENT_SHARE
             }
 
-            /** A point every [SAMPLE_M] along [points]. */
-            private fun sample(points: List<GeoPoint>): List<GeoPoint> {
+            /** Samples this far apart smooth out the small kinks in a road's geometry. */
+            private const val CURVE_SAMPLE_M = 50.0
+
+            /** A change of direction smaller than this between samples is a straight road, not a bend. */
+            private const val STRAIGHT_DEG = 4.0
+            private const val MAX_TURN_DEG = 90.0
+
+            /**
+             * How winding [route] is: degrees of bend per kilometre, measured every [CURVE_SAMPLE_M]. A sharp turn at
+             * a junction counts at most [MAX_TURN_DEG], so a route through a town does not look like a mountain pass.
+             */
+            fun curviness(route: Route): Double {
+                val samples = sample(route.points, CURVE_SAMPLE_M)
+                if (samples.size < 3 || route.lengthMeters <= 0) return 0.0
+                val bearings = samples.zipWithNext { a, b -> a.bearingTo(b) }
+                val degrees =
+                    bearings
+                        .zipWithNext { a, b ->
+                            val turn = abs(((b - a) % 360 + 540) % 360 - 180)
+                            if (turn < STRAIGHT_DEG) 0.0 else minOf(turn, MAX_TURN_DEG)
+                        }.sum()
+                return degrees / (route.lengthMeters / 1000.0)
+            }
+
+            /**
+             * "2,1× zo bochtig" against [fastest], or null when [curvy] is hardly more winding.
+             */
+            fun curvinessLabel(fastest: Route, curvy: Route): String? {
+                val base = curviness(fastest)
+                val ratio = if (base > 0) curviness(curvy) / base else return null
+                if (ratio < 1.1) return null
+                return "${"%.1f".format(java.util.Locale.forLanguageTag("nl"), ratio)}× zo bochtig"
+            }
+
+            /** A point every [step] metres along [points]. */
+            private fun sample(points: List<GeoPoint>, step: Double = SAMPLE_M): List<GeoPoint> {
                 val out = mutableListOf<GeoPoint>()
                 var next = 0.0
                 var along = 0.0
@@ -117,7 +151,7 @@ class RoutePlanner
                     val d = a.distanceTo(b)
                     while (d > 0 && next <= along + d) {
                         out += a.lerp(b, (next - along) / d)
-                        next += SAMPLE_M
+                        next += step
                     }
                     along += d
                 }

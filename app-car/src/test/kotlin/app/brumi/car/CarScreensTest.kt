@@ -129,6 +129,34 @@ class CarScreensTest {
     }
 
     @Test
+    fun `a curvy route that goes another way joins the choices, with its level to change`() {
+        val level = CarCurvyLevel("VERY", "Zeer bochtig", "Kleine wegen")
+        val curvyBridge =
+            object : FakeBridge() {
+                override val curvyLevels = listOf(level)
+
+                override suspend fun curvyLevel() = level
+
+                override suspend fun curvy(level: CarCurvyLevel) = CarRouteChoice("Bochtig", ROUTE, "Zeer bochtig")
+            }
+        val screen =
+            CarRoutePreviewScreen(
+                car,
+                curvyBridge,
+                renderer(),
+                Place(name = "Werk", detail = "", point = GeoPoint(52.1, 5.1)),
+            )
+        ShadowLooper.idleMainLooper()
+        val t = screen.onGetTemplate() as RoutePreviewNavigationTemplate
+        assertEquals(2, t.itemList!!.items.size)
+        t.itemList!!.onSelectedDelegate!!.sendSelected(1, object : androidx.car.app.OnDoneCallback {})
+        ShadowLooper.idleMainLooper()
+        val again = screen.onGetTemplate() as RoutePreviewNavigationTemplate
+        val actions = again.actionStrip!!.actions.map { it.title.toString() }
+        assertTrue("Niveau" in actions)
+    }
+
+    @Test
     fun `menu while driving offers report, stops, sound, theme and stop`() {
         val t = CarMenuScreen(car, bridge, renderer(), navigating = true).onGetTemplate() as ListTemplate
         val titles = t.singleList!!.items.map { (it as Row).title.toString() }
@@ -231,7 +259,7 @@ class CarScreensTest {
         assertTrue(bridge.tripFlow.value == null)
     }
 
-    private class FakeBridge : CarBridge {
+    private open class FakeBridge : CarBridge {
         private val registry =
             ThemeRegistry(
                 ThemeFileSource { path -> File("../core-theme/src/main/assets/brumi-themes", path).readText() },
@@ -276,6 +304,12 @@ class CarScreensTest {
         override suspend fun search(query: String) = emptyList<Place>()
 
         override suspend fun plan(to: Place) = listOf(CarRouteChoice("Snelste", ROUTE))
+
+        override val curvyLevels: List<CarCurvyLevel> = emptyList()
+
+        override suspend fun curvyLevel(): CarCurvyLevel? = null
+
+        override suspend fun curvy(level: CarCurvyLevel): CarRouteChoice? = null
 
         override fun choose(route: Route) = Unit
 
