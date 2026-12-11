@@ -722,6 +722,7 @@ class NavigationRun(
             text = "${route.destination.name} · ${Format.minutes(
                 eta.remainingMinutes,
             )} · aankomst ${eta.arrivalTime}",
+            iconKey = u.state.instruction.maneuver.iconKey,
         )
     }
 

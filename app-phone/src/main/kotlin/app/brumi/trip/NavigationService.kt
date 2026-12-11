@@ -8,11 +8,22 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.graphics.Bitmap
 import android.os.IBinder
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import app.brumi.R
+import app.brumi.core.theme.ThemeRegistry
+import app.brumi.core.theme.components.drawGlyph
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -30,6 +41,8 @@ import javax.inject.Singleton
 data class TripNotice(
     val title: String,
     val text: String,
+    /** The theme icon of the next maneuver, shown large in the notification. */
+    val iconKey: String? = null,
 )
 
 /**
@@ -81,6 +94,13 @@ class TripForeground
 @AndroidEntryPoint
 class NavigationService : Service() {
     @Inject lateinit var trip: TripForeground
+
+    @Inject lateinit var themes: ThemeRegistry
+
+    /** Always Brumi's own colours, whatever theme the map uses, so the notification is recognisable at a glance. */
+    private val brand get() = themes.default.variant(false).colors
+
+    private val icons = mutableMapOf<String, Bitmap?>()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
@@ -148,6 +168,10 @@ class NavigationService : Service() {
             .setSmallIcon(R.drawable.ic_stat_navigation)
             .setContentTitle(n.title)
             .setContentText(n.text)
+            .setLargeIcon(n.iconKey?.let(::maneuverIcon))
+            .setColor(brand.accent.toArgb())
+            .setColorized(true)
+            .setShowWhen(false)
             .setContentIntent(open)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -157,8 +181,23 @@ class NavigationService : Service() {
             .build()
     }
 
+    /** The maneuver arrow in the brand's text colour on the accent, drawn from the theme's icon. */
+    private fun maneuverIcon(key: String): Bitmap? =
+        icons.getOrPut(key) {
+            val glyph = themes.default.icons[key] ?: return@getOrPut null
+            val image = ImageBitmap(ICON_PX, ICON_PX)
+            CanvasDrawScope().draw(
+                Density(1f),
+                LayoutDirection.Ltr,
+                Canvas(image),
+                Size(ICON_PX.toFloat(), ICON_PX.toFloat()),
+            ) { drawGlyph(glyph, brand.onAccent) }
+            image.asAndroidBitmap()
+        }
+
     private companion object {
         const val CHANNEL = "navigation"
         const val NOTIFICATION_ID = 1
+        const val ICON_PX = 144
     }
 }
