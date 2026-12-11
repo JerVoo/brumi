@@ -55,6 +55,9 @@ data class MapControlsParams(
     val onMenu: () -> Unit,
     /** Add a stop on the way; null hides the button. */
     val onAddStop: (() -> Unit)? = null,
+    /** Near the destination: parking or chargers around it; null hides the button. */
+    val onFindParking: (() -> Unit)? = null,
+    val onFindCharging: (() -> Unit)? = null,
 )
 
 data class SpeedSignParams(val limitKmh: Int, val size: Dp = 58.dp)
@@ -148,6 +151,9 @@ data class NavigationHudActions(
     val onStop: () -> Unit = {},
     val onEta: () -> Unit = {},
     val onAddStop: (() -> Unit)? = null,
+    /** Near the destination: parking or chargers around it; null hides the button. */
+    val onFindParking: (() -> Unit)? = null,
+    val onFindCharging: (() -> Unit)? = null,
     /** Fold or unfold the instruction (see [NavigationHudParams.instructionCollapsed]). */
     val onToggleInstruction: () -> Unit = {},
     val onAcceptReroute: () -> Unit = {},

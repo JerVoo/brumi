@@ -88,7 +88,7 @@ import javax.inject.Inject
 import kotlin.math.roundToInt
 
 /** What a choice in the search did. */
-enum class SearchOutcome { DESTINATION, SAVED, STOP }
+enum class SearchOutcome { DESTINATION, SAVED, STOP, NEW_DESTINATION }
 
 /** What the search is for: a destination, places of a category nearby, or setting Thuis or Werk. */
 data class SearchMode(
@@ -99,6 +99,8 @@ data class SearchMode(
     /** Choosing the address of one of my places: its id and name. */
     val placeId: String? = null,
     val placeName: String? = null,
+    /** Parking or chargers around the destination of the trip; the one chosen replaces the destination. */
+    val nearDestination: Boolean = false,
 ) {
     /** Just looking for somewhere to go: then my places are suggested before anything is typed. */
     val suggestsMyPlaces: Boolean get() = saveAs == null && placeId == null && category == null
@@ -118,6 +120,7 @@ data class SearchMode(
             when {
                 saveAs != null -> "Kies het adres voor ${saveAs.label}."
                 placeId != null -> "Kies het adres voor ${placeName ?: "deze plaats"}."
+                nearDestination -> "Rond je bestemming. Kies er een en je rijdt er meteen heen."
                 stop -> "Zoek een tussenstop, of kies tanken, laden of parkeren langs de route."
                 else -> "Zoek een adres, plaats of naam."
             }
@@ -166,6 +169,7 @@ class SearchViewModel
                     saveAs = SavedPlace.entries.firstOrNull { it.name == d.saveAs },
                     stop = d.stop,
                     placeId = d.place,
+                    nearDestination = d.nearDestination,
                 )
             }
         val query = MutableStateFlow("")
@@ -177,7 +181,9 @@ class SearchViewModel
             combine(query.debounce(350), category) { q, c -> q to c }
                 .transformLatest { (q, category) ->
                     val origin =
-                        if (mode.stop) {
+                        if (mode.nearDestination) {
+                            trip.destination?.point ?: location.startPoint().point
+                        } else if (mode.stop) {
                             trip.lastPosition ?: location.startPoint().point
                         } else {
                             location
@@ -261,6 +267,10 @@ class SearchViewModel
 
         /** Plans a route to [place], stores it as Thuis or Werk, or adds it as a stop. */
         fun choose(place: Place): SearchOutcome {
+            if (mode.nearDestination) {
+                trip.changeDestination(place)
+                return SearchOutcome.NEW_DESTINATION
+            }
             if (mode.stop) {
                 trip.addStop(place)
                 return SearchOutcome.STOP
@@ -433,8 +443,20 @@ fun SearchScreen(
                 )
             }
             LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (query.isBlank() && mode.suggestsMyPlaces) {
-                    items(state.myPlaces, key = { "mine-" + it.id }) { mine ->
+                if (mode.suggestsMyPlaces) {
+                    // Before typing: all of them. While typing: the ones whose name fits ("thuis", "werk").
+                    val matches =
+                        if (query.isBlank()) {
+                            state.myPlaces
+                        } else {
+                            state.myPlaces.filter {
+                                it.name.contains(
+                                    query.trim(),
+                                    ignoreCase = true,
+                                )
+                            }
+                        }
+                    items(matches, key = { "mine-" + it.id }) { mine ->
                         val place = mine.place ?: return@items
                         ListRow(
                             title = mine.name,
@@ -444,7 +466,7 @@ fun SearchScreen(
                             onClick = { onPick(place) },
                         )
                     }
-                    if (state.canAddPlace && onAddPlace != null) {
+                    if (query.isBlank() && state.canAddPlace && onAddPlace != null) {
                         item(key = "add-place") {
                             t.slots.actionButton(
                                 ActionButtonParams("Plaats toevoegen", "pin_add", onAddPlace),

@@ -59,6 +59,17 @@ data class EtaInfo(
 /** Speed shown bottom-left: the legal limit and the measured speed. */
 data class SpeedInfo(val limitKmh: Int?, val currentKmh: Int, val marginKmh: Int = 2) {
     val isOverLimit: Boolean get() = limitKmh != null && currentKmh > limitKmh + marginKmh
+
+    /** 0 up to the limit, 1 past the limit plus margin; in between one step for every km/h over the limit. */
+    val overShare: Float
+        get() {
+            val over = currentKmh - (limitKmh ?: return 0f)
+            return when {
+                over <= 0 -> 0f
+                over > marginKmh -> 1f
+                else -> over.toFloat() / (marginKmh + 1)
+            }
+        }
 }
 
 /** One aspect on a matrix sign above a lane. */

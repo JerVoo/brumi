@@ -18,8 +18,8 @@ data class RouteChoice(
 )
 
 /**
- * Plans the choices for the route preview: the fastest, the shortest, the economical and the scenic route (one choice under
- * more names when they are the same route), a route without motorways when it differs and the driver does not
+ * Plans the choices for the route preview: the fastest, the shortest, the economical and the scenic route (one choice when they
+ * are the same route), a route without motorways when it differs and the driver does not
  * already avoid them, and one of the router's own alternatives.
  */
 class RoutePlanner
@@ -72,7 +72,7 @@ class RoutePlanner
 
             /**
              * Snelste, Kortste, Eco and Toeristisch (falling back to the fastest) and Bochtig when there is one; standard routes that are the same become one
-             * choice, "Snelste · kortste". Then the extras that differ from all of them.
+             * choice under the first name ("Snelste"). Then the extras that differ from all of them.
              */
             fun combine(
                 routes: List<Route>,
@@ -109,11 +109,8 @@ class RoutePlanner
                 return result
             }
 
-            /** "Snelste · kortste · eco", in the standard order. */
+            /** The first of the standard names: the same route as the fastest is just "Snelste". */
             private fun label(preferences: Set<RoutePreference>): String =
-                RoutePreference.entries
-                    .filter { it in preferences }
-                    .mapIndexed { i, p -> if (i == 0) p.label else p.label.lowercase() }
-                    .joinToString(" · ")
+                RoutePreference.entries.first { it in preferences }.label
         }
     }

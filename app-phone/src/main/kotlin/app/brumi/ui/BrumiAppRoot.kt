@@ -62,6 +62,8 @@ import kotlinx.serialization.Serializable
     val saveAs: String? = null,
     val stop: Boolean = false,
     val place: String? = null,
+    /** Parking or chargers around the destination, during a trip; the one chosen becomes the destination. */
+    val nearDestination: Boolean = false,
 )
 
 @Serializable data object HistoryDest
@@ -180,7 +182,8 @@ fun BrumiAppRoot(themes: ThemeRegistry, appViewModel: AppViewModel = hiltViewMod
                         when (outcome) {
                             SearchOutcome.DESTINATION -> nav.navigate(RoutePreviewDest) { popUpTo(HomeDest) }
                             SearchOutcome.SAVED -> nav.popBackStack()
-                            SearchOutcome.STOP -> nav.popBackStack<LiveNavigationDest>(inclusive = false)
+                            SearchOutcome.STOP, SearchOutcome.NEW_DESTINATION ->
+                                nav.popBackStack<LiveNavigationDest>(inclusive = false)
                         }
                     },
                 )
@@ -218,6 +221,8 @@ fun BrumiAppRoot(themes: ThemeRegistry, appViewModel: AppViewModel = hiltViewMod
                     onStop = { nav.popBackStack(HomeDest, inclusive = false) },
                     onArrived = { nav.navigate(ArrivalDest) { popUpTo(HomeDest) } },
                     onAddStop = { nav.navigate(SearchDest(stop = true)) },
+                    onNearDestination = { nav.navigate(SearchDest(category = it.name, nearDestination = true)) },
+                    charges = settings.activeVehicle?.drive?.charges == true,
                     places = places,
                     onMapArea = appViewModel::mapArea,
                 )
@@ -257,6 +262,7 @@ fun BrumiAppRoot(themes: ThemeRegistry, appViewModel: AppViewModel = hiltViewMod
                     },
                     onEditSaved = { nav.navigate(SearchDest(saveAs = it.name)) },
                     onAddStop = { nav.navigate(SearchDest(stop = true)) },
+                    onNearDestination = { nav.navigate(SearchDest(category = it.name, nearDestination = true)) },
                     onMyPlaceAddress = { nav.navigate(SearchDest(place = it)) },
                     showDeveloper = BuildConfig.DEBUG,
                 )

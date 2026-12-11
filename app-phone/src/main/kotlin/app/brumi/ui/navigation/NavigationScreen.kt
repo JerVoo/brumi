@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import app.brumi.core.data.search.PlaceCategory
 import app.brumi.core.map.MapAnchor
 import app.brumi.core.map.MapCamera
 import app.brumi.core.map.PlaceholderScene
@@ -76,7 +77,12 @@ data class NavigationScreenState(
     val autoClose: Boolean = true,
     /** A charging location or fuel station tapped on the map. */
     val selectedPlace: MapPlace? = null,
+    /** The vehicle driven charges: chargers are offered near the destination as well as parking. */
+    val charges: Boolean = false,
 )
+
+/** From this distance to the destination, parking (and chargers) around it are offered. */
+const val NEAR_DESTINATION_METERS = 2_000
 
 data class NavigationActions(
     val onReport: () -> Unit = {},
@@ -89,6 +95,8 @@ data class NavigationActions(
     val onStop: () -> Unit = {},
     val onEta: () -> Unit = {},
     val onAddStop: (() -> Unit)? = null,
+    /** Parking or chargers around the destination. */
+    val onNearDestination: ((PlaceCategory) -> Unit)? = null,
     val onToggleInstruction: () -> Unit = {},
     val onCloseOverview: () -> Unit = {},
     val onAcceptReroute: () -> Unit = {},
@@ -200,6 +208,7 @@ fun NavigationScreen(state: NavigationScreenState, actions: NavigationActions) {
             onVisibleArea = actions.onMapArea,
             onPlaceClick = actions.onPlaceClick,
         )
+        val near = nav.eta.remainingMeters in 1..NEAR_DESTINATION_METERS
         t.slots.navigationHud(
             NavigationHudParams(
                 instruction = nav.instruction,
@@ -224,6 +233,14 @@ fun NavigationScreen(state: NavigationScreenState, actions: NavigationActions) {
                         onStop = actions.onStop,
                         onEta = actions.onEta,
                         onAddStop = actions.onAddStop,
+                        onFindParking =
+                            actions.onNearDestination
+                                ?.takeIf { near }
+                                ?.let { find -> { find(PlaceCategory.PARKING) } },
+                        onFindCharging =
+                            actions.onNearDestination
+                                ?.takeIf { near && state.charges }
+                                ?.let { find -> { find(PlaceCategory.CHARGING) } },
                         onToggleInstruction = actions.onToggleInstruction,
                         onAcceptReroute = actions.onAcceptReroute,
                         onDismissReroute = actions.onDismissReroute,

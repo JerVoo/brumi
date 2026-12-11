@@ -57,6 +57,12 @@ class TripRepository
             stopEdits.tryEmit(Unit)
         }
 
+        /** A parking place or charger near the end becomes the destination; a running trip plans again. */
+        fun changeDestination(place: Place) {
+            destination = place
+            stopEdits.tryEmit(Unit)
+        }
+
         fun clearStops(notify: Boolean = true) {
             stopList.value = emptyList()
             energyList.value = emptyList()

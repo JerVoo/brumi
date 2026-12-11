@@ -63,6 +63,7 @@ class NavigationEngine(
         }
     private val total = cumulative.last()
     private var segment = 0
+    private var lastAlong = 0.0
     private var offRouteCount = 0
 
     /** Speed limits along the route; arrives a moment after the route itself, until then no sign is shown. */
@@ -155,8 +156,9 @@ class NavigationEngine(
     }
 
     fun update(fix: LocationFix): NavigationUpdate {
-        val snap = snap(fix.point)
+        val snap = snap(fix)
         segment = snap.segment
+        lastAlong = snap.along
         // An imprecise fix (a network position) can say nothing about being off the route: it neither counts nor resets.
         val imprecise = (fix.accuracyMeters ?: 0.0) > OFF_ROUTE_METERS
         offRouteCount =
@@ -244,14 +246,32 @@ class NavigationEngine(
 
     private data class Snap(val segment: Int, val point: GeoPoint, val along: Double, val offsetMeters: Double)
 
-    /** Nearest point on the route, searched in a window ahead of the last known segment. */
-    private fun snap(p: GeoPoint): Snap {
+    /**
+     * Nearest point on the route, searched in a window ahead of the last known segment. Where the route comes back
+     * along the same road (out to a roundabout to turn, and back), both stretches are equally near: then the one in
+     * the driving direction and closest to the last position along the route wins, so the car does not jump to the
+     * way back and seem to drive backwards.
+     */
+    private fun snap(fix: LocationFix): Snap {
+        val p = fix.point
+        val heading = fix.bearing?.takeIf { fix.speedMps >= HEADING_MIN_MPS }
         var best: Snap? = null
+        var bestCost = Double.MAX_VALUE
         val from = (segment - 2).coerceAtLeast(0)
         val to = (segment + SEARCH_WINDOW).coerceAtMost(route.points.lastIndex - 1)
         for (i in from..max(from, to)) {
             val s = project(p, i)
-            if (best == null || s.offsetMeters < best.offsetMeters) best = s
+            val against =
+                heading != null &&
+                    angleBetween(heading, route.points[i].bearingTo(route.points[i + 1])) > AGAINST_DEGREES
+            val cost =
+                s.offsetMeters +
+                    (if (against) AGAINST_PENALTY_METERS else 0.0) +
+                    max(0.0, s.along - lastAlong - JUMP_FREE_METERS) * JUMP_PENALTY
+            if (cost < bestCost) {
+                best = s
+                bestCost = cost
+            }
         }
         // Lost: search the whole route.
         if (best == null || best.offsetMeters > OFF_ROUTE_METERS * 4) {
@@ -296,6 +316,21 @@ class NavigationEngine(
         private const val LANE_BEFORE_METERS = 120.0
         private const val LANE_AFTER_METERS = 15.0
         private const val SEARCH_WINDOW = 60
+
+        /** Below this speed the GPS heading is too unreliable to choose between two stretches. */
+        private const val HEADING_MIN_MPS = 2.0
+        private const val AGAINST_DEGREES = 100.0
+        private const val AGAINST_PENALTY_METERS = 40.0
+
+        /** A jump ahead along the route beyond this costs extra, as if the car were further from that point. */
+        private const val JUMP_FREE_METERS = 60.0
+        private const val JUMP_PENALTY = 0.1
+
+        private fun angleBetween(a: Double, b: Double): Double {
+            val d = ((a - b) % 360 + 360) % 360
+            return if (d > 180) 360 - d else d
+        }
+
         private val TIME = DateTimeFormatter.ofPattern("HH:mm")
 
         /** Rounds like spoken guidance: 10 m steps below 1 km, 100 m steps above. */

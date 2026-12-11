@@ -36,7 +36,7 @@ class RoutePlannerTest {
     @Test
     fun `the same route is one choice, extras only when they differ`() {
         val choices = RoutePlanner.combine(listOf(route(5.0, 12.0)), noMotorway = route(5.05, 12.0))
-        assertEquals(listOf("Snelste · kortste · eco · toeristisch"), choices.map { it.label })
+        assertEquals(listOf("Snelste"), choices.map { it.label })
         assertEquals(RoutePreference.entries.toSet() - RoutePreference.CURVY, choices.single().preferences)
     }
 
@@ -50,14 +50,14 @@ class RoutePlannerTest {
                 eco = route(21.0, 18.0),
                 tourist = route(25.0, 30.0),
             )
-        assertEquals(listOf("Snelste · eco", "Kortste", "Toeristisch"), choices.map { it.label })
+        assertEquals(listOf("Snelste", "Kortste", "Toeristisch"), choices.map { it.label })
     }
 
     @Test
     fun `a curvy route only when GraphHopper gave one`() {
         val curvy = RoutePlanner.combine(listOf(route(21.0, 18.0)), noMotorway = null, curvy = route(34.0, 41.0))
-        assertEquals(listOf("Snelste · kortste · eco · toeristisch", "Bochtig"), curvy.map { it.label })
+        assertEquals(listOf("Snelste", "Bochtig"), curvy.map { it.label })
         val none = RoutePlanner.combine(listOf(route(21.0, 18.0)), noMotorway = null)
-        assertEquals(listOf("Snelste · kortste · eco · toeristisch"), none.map { it.label })
+        assertEquals(listOf("Snelste"), none.map { it.label })
     }
 }

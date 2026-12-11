@@ -51,6 +51,7 @@ import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.brumi.BuildConfig
 import app.brumi.core.data.routing.RoutePreference
+import app.brumi.core.data.search.PlaceCategory
 import app.brumi.core.data.settings.AppSettings
 import app.brumi.core.data.settings.MAX_MY_PLACES
 import app.brumi.core.data.settings.MyPlace
@@ -139,6 +140,7 @@ data class MenuActions(
     val onTestRange: (Int) -> Unit = {},
     val onLoadTrack: () -> Unit = {},
     val onAddStop: () -> Unit = {},
+    val onNearDestination: (PlaceCategory) -> Unit = {},
     val onRemoveStops: () -> Unit = {},
     val onSelectVehicle: (String?) -> Unit = {},
     val onSaveVehicle: (Vehicle) -> Unit = {},
@@ -165,6 +167,7 @@ fun MenuRoute(
     onEditSaved: (SavedPlace) -> Unit,
     showDeveloper: Boolean,
     onAddStop: () -> Unit = {},
+    onNearDestination: (PlaceCategory) -> Unit = {},
     onMyPlaceAddress: (String) -> Unit = {},
 ) {
     val stops by appViewModel.stops.collectAsStateWithLifecycle()
@@ -229,6 +232,7 @@ fun MenuRoute(
                 onSimulationSpeed = appViewModel::setSimulationSpeed,
                 onTestRange = appViewModel::setTestRangeKm,
                 onAddStop = onAddStop,
+                onNearDestination = onNearDestination,
                 onSelectVehicle = appViewModel::setActiveVehicle,
                 onSaveVehicle = appViewModel::saveVehicle,
                 onRemoveVehicle = appViewModel::removeVehicle,
@@ -453,6 +457,24 @@ private fun MainPage(state: MenuUiState, actions: MenuActions, open: (MenuPage) 
             iconKey = "pin_add",
             onClick = actions.onAddStop,
         )
+        ListRow(
+            title = "Parkeren bij je bestemming",
+            subtitle = "Kies een plek en je rijdt er meteen heen",
+            iconKey = "parking",
+            onClick = { actions.onNearDestination(PlaceCategory.PARKING) },
+        )
+        if (state.vehicles
+                .firstOrNull { it.id == state.activeVehicleId }
+                ?.drive
+                ?.charges == true
+        ) {
+            ListRow(
+                title = "Laden bij je bestemming",
+                subtitle = "Laadpunten met een passende stekker",
+                iconKey = "charge",
+                onClick = { actions.onNearDestination(PlaceCategory.CHARGING) },
+            )
+        }
         if (state.stops.isNotEmpty()) {
             ListRow(
                 title = "Tussenstop verwijderen",

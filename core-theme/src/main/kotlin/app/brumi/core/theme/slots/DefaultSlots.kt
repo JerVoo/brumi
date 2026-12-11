@@ -56,6 +56,7 @@ import app.brumi.core.theme.components.ReportBadge
 import app.brumi.core.theme.components.SlideIn
 import app.brumi.core.theme.components.SurfaceRole
 import app.brumi.core.theme.components.ThemedIcon
+import app.brumi.core.theme.components.speedTint
 import app.brumi.core.theme.components.themedSurface
 import app.brumi.core.theme.tokens.ReportTileStyle
 
@@ -276,6 +277,8 @@ internal fun NavigationHudParams.controlsParams() =
         onLocate = actions.onLocate,
         onMenu = actions.onMenu,
         onAddStop = actions.onAddStop,
+        onFindParking = actions.onFindParking,
+        onFindCharging = actions.onFindCharging,
     )
 
 internal fun NavigationHudParams.tripParams(docked: Boolean) =
@@ -645,7 +648,7 @@ internal fun EtaTexts(p: TripPanelParams, modifier: Modifier, uppercase: Boolean
     }
 }
 
-/** Column of square map buttons: report, stop on the way, sound, re-centre, menu. */
+/** Column of square map buttons: report, stop on the way, parking and charging near the end, sound, re-centre, menu. */
 @Composable
 private fun DefaultMapControls(p: MapControlsParams, modifier: Modifier) {
     val t = BrumiTheme.current
@@ -663,6 +666,18 @@ private fun DefaultMapControls(p: MapControlsParams, modifier: Modifier) {
         p.onAddStop?.let {
             t.slots.actionButton(
                 ActionButtonParams(null, "pin_add", it, contentDescription = "Tussenstop toevoegen"),
+                Modifier,
+            )
+        }
+        p.onFindParking?.let {
+            t.slots.actionButton(
+                ActionButtonParams(null, "parking", it, contentDescription = "Parkeren bij je bestemming"),
+                Modifier,
+            )
+        }
+        p.onFindCharging?.let {
+            t.slots.actionButton(
+                ActionButtonParams(null, "charge", it, contentDescription = "Laden bij je bestemming"),
                 Modifier,
             )
         }
@@ -724,23 +739,27 @@ private fun DefaultSpeedSign(p: SpeedSignParams, modifier: Modifier) {
 @Composable
 private fun DefaultCurrentSpeed(p: CurrentSpeedParams, modifier: Modifier) {
     val t = BrumiTheme.current
-    val over = p.speed.isOverLimit
+    val tint = speedTint(p.speed, t.colors.control, t.colors.controlBorder, t.colors.speedNumber, t.colors.onPanelMuted)
     Column(
         modifier
-            .themedSurface(if (over) SurfaceRole.Danger else SurfaceRole.Control, shape = t.shapes.controlShape)
-            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .themedSurface(
+                SurfaceRole.Control,
+                shape = t.shapes.controlShape,
+                color = tint.background,
+                borderColorOverride = tint.border,
+            ).padding(horizontal = 12.dp, vertical = 6.dp)
             .semantics { contentDescription = "Huidige snelheid ${p.speed.currentKmh} kilometer per uur" },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
             "${p.speed.currentKmh}",
             style = t.typography.number.copy(fontSize = 22.sp, lineHeight = 24.sp),
-            color = if (over) t.colors.onDanger else t.colors.speedNumber,
+            color = tint.ink,
         )
         Text(
             t.typography.transform("km/u"),
             style = t.typography.caption.copy(fontSize = 11.sp, lineHeight = 13.sp),
-            color = if (over) t.colors.onDanger else t.colors.onPanelMuted,
+            color = tint.muted,
         )
     }
 }

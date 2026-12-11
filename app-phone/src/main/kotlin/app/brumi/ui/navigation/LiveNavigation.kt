@@ -19,6 +19,7 @@ import app.brumi.core.data.road.TrafficFeed
 import app.brumi.core.data.routing.LaneSource
 import app.brumi.core.data.routing.Router
 import app.brumi.core.data.routing.SpeedLimits
+import app.brumi.core.data.search.PlaceCategory
 import app.brumi.core.data.settings.AppSettings
 import app.brumi.core.data.settings.SettingsRepository
 import app.brumi.core.data.settings.routeOptions
@@ -855,6 +856,8 @@ fun LiveNavigationRoute(
     onStop: () -> Unit,
     onArrived: () -> Unit,
     onAddStop: () -> Unit,
+    onNearDestination: (PlaceCategory) -> Unit = {},
+    charges: Boolean = false,
     places: List<MapPlace> = emptyList(),
     onMapArea: (MapArea) -> Unit = {},
     viewModel: LiveNavigationViewModel = hiltViewModel(),
@@ -947,6 +950,7 @@ fun LiveNavigationRoute(
                             live.closures.filter { it.point !in onRoute }.map { it.toMark() }
                         } + live.mapMarks,
                 selectedPlace = selectedPlace,
+                charges = charges,
                 instructionCollapsed = foldable && unfolded != instructionKey,
                 overview =
                     if (overviewOpen) {
@@ -981,6 +985,7 @@ fun LiveNavigationRoute(
                 onLocate = { follow = true },
                 onEta = { overviewOpen = true },
                 onAddStop = onAddStop,
+                onNearDestination = onNearDestination,
                 onToggleInstruction = {
                     if (foldable) unfolded = if (unfolded == instructionKey) null else instructionKey
                 },
