@@ -38,6 +38,7 @@ import app.brumi.core.model.RerouteOffer
 import app.brumi.core.model.RoadClosure
 import app.brumi.core.model.RoadReport
 import app.brumi.core.model.Route
+import app.brumi.core.model.SoundMode
 import app.brumi.core.model.ToastMessage
 import app.brumi.core.model.TrafficAlong
 import app.brumi.core.model.VehicleEnergy
@@ -282,7 +283,7 @@ class NavigationRun(
         lastAdviceCheck = now
         lastAdviceDelay = delay
         val remaining = route.durationSeconds * (1 - along / route.lengthMeters.coerceAtLeast(1.0))
-        val options = current.value.routeOptions.copy(via = trip.stops.value)
+        val options = tripOptions()
         // Around the jams still well ahead: a point in each, never right where the car is.
         val engine = this.engine
         val avoid =
@@ -384,6 +385,7 @@ class NavigationRun(
                         // A kind the driver chose no sound for is not important to them: no warning in view either.
                         hazardAhead = road.hazard?.takeIf { s.warnings[it.type].sound != WarningSound.NONE },
                         matrixBoard = road.matrixBoard,
+                        lanes = if (s.laneGuidance) raw.state.lanes else emptyList(),
                         sectionCheck = road.sectionCheck,
                     ),
             )
@@ -461,7 +463,7 @@ class NavigationRun(
         lastReroute = now
         scope.launch {
             try {
-                val options = current.value.routeOptions.copy(via = trip.stops.value)
+                val options = tripOptions()
                 val route = router.route(from, destination, options, heading)
                 trip.route = route
                 _state.update { it.copy(toast = ToastMessage("Nieuwe route berekend")) }
@@ -726,6 +728,12 @@ class NavigationRun(
         )
     }
 
+    /** The settings' options, with the kind of route this trip started with, through the stops still ahead. */
+    private fun tripOptions() =
+        current.value.routeOptions
+            .let { o -> trip.preference?.let { o.copy(preference = it) } ?: o }
+            .copy(via = trip.stops.value)
+
     private companion object {
         const val GANTRY_LIMIT_METERS = 150.0
 
@@ -859,7 +867,7 @@ private const val OVERVIEW_ZOOM_OUT = 0.8
 
 @Composable
 fun LiveNavigationRoute(
-    spokenInstructions: Boolean,
+    sound: SoundMode,
     showTraffic: Boolean,
     onToggleSound: () -> Unit,
     onOpenMenu: () -> Unit,
@@ -916,7 +924,7 @@ fun LiveNavigationRoute(
         state =
             NavigationScreenState(
                 nav = nav,
-                spokenInstructions = spokenInstructions,
+                sound = sound,
                 showTraffic = showTraffic,
                 reportOpen = reportOpen,
                 toast = live.toast,
@@ -985,14 +993,7 @@ fun LiveNavigationRoute(
                     viewModel.reported(type)
                 },
                 onCloseReport = { reportOpen = false },
-                onToggleSound = {
-                    onToggleSound()
-                    viewModel.toast(
-                        ToastMessage(
-                            if (spokenInstructions) "Gesproken instructies uit" else "Gesproken instructies aan",
-                        ),
-                    )
-                },
+                onToggleSound = onToggleSound,
                 onLocate = { follow = true },
                 onEta = { overviewOpen = true },
                 onAddStop = onAddStop,

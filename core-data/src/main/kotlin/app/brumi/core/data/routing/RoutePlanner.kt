@@ -8,6 +8,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import javax.inject.Inject
 import kotlin.math.abs
+import kotlin.math.cos
 
 /** A route the driver can pick in the route preview. */
 data class RouteChoice(
@@ -20,7 +21,8 @@ data class RouteChoice(
 /**
  * Plans the choices for the route preview: the fastest, the shortest, the economical and the scenic route (one choice when they
  * are the same route), a route without motorways when it differs and the driver does not
- * already avoid them, and one of the router's own alternatives.
+ * already avoid them, and one of the router's own alternatives. Curvy routes are planned apart, per level
+ * ([curvy]), and offered only when they really differ from the fastest ([differs]).
  */
 class RoutePlanner
     @Inject
@@ -54,7 +56,6 @@ class RoutePlanner
                 val shortest = other(options.copy(preference = RoutePreference.SHORTEST))
                 val eco = other(options.copy(preference = RoutePreference.ECO))
                 val tourist = other(options.copy(preference = RoutePreference.TOURIST))
-                val curvy = if (router.hasCurvy) other(options.copy(preference = RoutePreference.CURVY)) else null
                 val noMotorway = if (options.avoidMotorways) null else other(options.copy(avoidMotorways = true))
                 combine(
                     main.await(),
@@ -62,16 +63,82 @@ class RoutePlanner
                     shortest.await(),
                     eco.await(),
                     tourist.await(),
-                    curvy?.await(),
                 )
             }
+
+        /** Whether curvy routes can be planned at all (GraphHopper configured). */
+        val curvyAvailable: Boolean get() = router.hasCurvy
+
+        /** The curvy route at [level]; null without GraphHopper or when it fails. */
+        suspend fun curvy(
+            from: GeoPoint,
+            to: Place,
+            options: RouteOptions,
+            level: CurvyLevel,
+        ): Route? {
+            if (!router.hasCurvy) return null
+            return try {
+                router.route(from, to, options.copy(preference = RoutePreference.CURVY, curvyLevel = level))
+            } catch (_: ServiceException) {
+                null
+            }
+        }
 
         companion object {
             /** Routes whose length differs less than this fraction count as the same route. */
             private const val SAME_ROUTE = 0.02
 
+            /** A point further than this from the other route is on a different road. */
+            private const val OFF_ROUTE_M = 60.0
+            private const val SAMPLE_M = 100.0
+
+            /** At least this share of the curvy route on other roads, or this much longer, is worth offering. */
+            private const val DIFFERENT_SHARE = 0.2
+            private const val LONGER_SHARE = 0.15
+
             /**
-             * Snelste, Kortste, Eco and Toeristisch (falling back to the fastest) and Bochtig when there is one; standard routes that are the same become one
+             * Whether [curvy] is a real other way than [fastest]: a fifth of it on other roads, or clearly longer.
+             * Otherwise the curvy tab would only show the same route under another name.
+             */
+            fun differs(fastest: Route, curvy: Route): Boolean {
+                if (curvy.lengthMeters > fastest.lengthMeters * (1 + LONGER_SHARE)) return true
+                val samples = sample(curvy.points)
+                if (samples.isEmpty() || fastest.points.size < 2) return false
+                val off = samples.count { p -> distanceToLine(p, fastest.points) > OFF_ROUTE_M }
+                return off >= samples.size * DIFFERENT_SHARE
+            }
+
+            /** A point every [SAMPLE_M] along [points]. */
+            private fun sample(points: List<GeoPoint>): List<GeoPoint> {
+                val out = mutableListOf<GeoPoint>()
+                var next = 0.0
+                var along = 0.0
+                points.zipWithNext { a, b ->
+                    val d = a.distanceTo(b)
+                    while (d > 0 && next <= along + d) {
+                        out += a.lerp(b, (next - along) / d)
+                        next += SAMPLE_M
+                    }
+                    along += d
+                }
+                return out
+            }
+
+            private fun distanceToLine(p: GeoPoint, line: List<GeoPoint>): Double =
+                line
+                    .zipWithNext { a, b ->
+                        val k = cos(Math.toRadians(a.lat))
+                        val bx = (b.lon - a.lon) * k
+                        val by = b.lat - a.lat
+                        val px = (p.lon - a.lon) * k
+                        val py = p.lat - a.lat
+                        val len2 = bx * bx + by * by
+                        val t = if (len2 == 0.0) 0.0 else ((px * bx + py * by) / len2).coerceIn(0.0, 1.0)
+                        p.distanceTo(a.lerp(b, t))
+                    }.minOrNull() ?: Double.MAX_VALUE
+
+            /**
+             * Snelste, Kortste, Eco and Toeristisch (falling back to the fastest); standard routes that are the same become one
              * choice under the first name ("Snelste"). Then the extras that differ from all of them.
              */
             fun combine(
@@ -80,7 +147,6 @@ class RoutePlanner
                 shortest: Route? = null,
                 eco: Route? = null,
                 tourist: Route? = null,
-                curvy: Route? = null,
             ): List<RouteChoice> {
                 val fastest = routes.first()
                 val result = mutableListOf<RouteChoice>()
@@ -93,8 +159,6 @@ class RoutePlanner
                     RoutePreference.SHORTEST to (shortest ?: fastest),
                     RoutePreference.ECO to (eco ?: fastest),
                     RoutePreference.TOURIST to (tourist ?: fastest),
-                    // Only when GraphHopper gave one: no stand-in under this name.
-                    curvy?.let { RoutePreference.CURVY to it },
                 ).forEach { (preference, route) ->
                     val i = result.indexOfFirst { same(it.route, route) }
                     if (i < 0) {

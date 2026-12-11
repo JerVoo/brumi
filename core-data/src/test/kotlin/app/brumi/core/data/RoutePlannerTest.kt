@@ -6,6 +6,8 @@ import app.brumi.core.model.GeoPoint
 import app.brumi.core.model.Place
 import app.brumi.core.model.Route
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RoutePlannerTest {
@@ -53,11 +55,20 @@ class RoutePlannerTest {
         assertEquals(listOf("Snelste", "Kortste", "Toeristisch"), choices.map { it.label })
     }
 
+    private fun line(vararg points: GeoPoint): Route {
+        val length = points.toList().zipWithNext { a, b -> a.distanceTo(b) }.sum()
+        return Route(points.toList(), emptyList(), length, length / 20, place)
+    }
+
     @Test
-    fun `a curvy route only when GraphHopper gave one`() {
-        val curvy = RoutePlanner.combine(listOf(route(21.0, 18.0)), noMotorway = null, curvy = route(34.0, 41.0))
-        assertEquals(listOf("Snelste", "Bochtig"), curvy.map { it.label })
-        val none = RoutePlanner.combine(listOf(route(21.0, 18.0)), noMotorway = null)
-        assertEquals(listOf("Snelste"), none.map { it.label })
+    fun `a curvy route is only offered when it really goes another way`() {
+        val a = GeoPoint(52.0, 5.0)
+        val b = GeoPoint(52.0, 5.1)
+        val fastest = line(a, b)
+        // The same road, a few metres beside it (another lane of the GPS line).
+        assertFalse(RoutePlanner.differs(fastest, line(GeoPoint(52.0002, 5.0), GeoPoint(52.0002, 5.1))))
+        // Out over a road 2 km to the north for most of the way.
+        val north = line(a, GeoPoint(52.018, 5.01), GeoPoint(52.018, 5.09), b)
+        assertTrue(RoutePlanner.differs(fastest, north))
     }
 }

@@ -197,7 +197,7 @@ private fun CommandMenu(p: NavigationHudParams, modifier: Modifier) {
     val items =
         listOf(
             t.spec.word("report", "Melden") to p.actions.onReport,
-            (if (p.spokenInstructions) "Geluid uit" else "Geluid aan") to p.actions.onToggleSound,
+            p.sound.next().label to p.actions.onToggleSound,
             "Menu" to p.actions.onMenu,
             t.spec.word("stop", "Stop") to p.actions.onStop,
         )

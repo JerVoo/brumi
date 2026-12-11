@@ -27,6 +27,7 @@ import app.brumi.core.model.MapPlace
 import app.brumi.core.model.Place
 import app.brumi.core.model.ReportType
 import app.brumi.core.model.Route
+import app.brumi.core.model.SoundMode
 import app.brumi.core.model.VehicleEnergy
 import app.brumi.core.theme.ThemeRegistry
 import app.brumi.core.theme.ThemeSpec
@@ -199,11 +200,11 @@ class PhoneCarBridge
             session.run.value?.dismissReroute()
         }
 
-        override val spoken: StateFlow<Boolean> =
-            current.map { it.spokenInstructions }.stateIn(scope, SharingStarted.Eagerly, true)
+        override val sound: StateFlow<SoundMode> =
+            current.map { it.soundMode }.stateIn(scope, SharingStarted.Eagerly, SoundMode.NORMAL)
 
         override fun toggleSound() {
-            scope.launch { settings.setSpokenInstructions(!current.value.spokenInstructions) }
+            scope.launch { settings.setSoundMode(current.value.soundMode.next()) }
         }
 
         override val canSimulate: Boolean = BuildConfig.DEBUG

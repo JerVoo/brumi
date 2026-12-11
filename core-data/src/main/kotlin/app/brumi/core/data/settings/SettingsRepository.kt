@@ -13,6 +13,7 @@ import app.brumi.core.model.DayNightMode
 import app.brumi.core.model.Drive
 import app.brumi.core.model.GeoPoint
 import app.brumi.core.model.Place
+import app.brumi.core.model.SoundMode
 import app.brumi.core.model.Vehicle
 import app.brumi.core.model.VehicleType
 import app.brumi.core.model.VoiceDetail
@@ -69,14 +70,21 @@ data class AppSettings(
     val activeVehicleId: String? = null,
     /** The standard kind of route: the one chosen first and the one used when rerouting. */
     val routePreference: RoutePreference = RoutePreference.FASTEST,
+    /** The last chosen level of curvy routes; also used when rerouting a curvy trip. */
+    val curvyLevel: app.brumi.core.data.routing.CurvyLevel = app.brumi.core.data.routing.CurvyLevel.CURVY,
     /** How much the spoken instructions say. */
     val voiceDetail: VoiceDetail = VoiceDetail.NORMAL,
+    /** Lane arrows before junctions (and the closer map that comes with them). */
+    val laneGuidance: Boolean = true,
     /** Per kind of warning: on the map or not, and what the driver hears. */
     val warnings: WarningPrefs = WarningPrefs(),
     /** Thuis, Werk and the driver's own places, in the driver's order. */
     val myPlaces: List<MyPlace> = myPlaces(home, work, emptyList(), emptyList(), emptyMap()),
 ) {
     val activeVehicle: Vehicle? get() = vehicles.firstOrNull { it.id == activeVehicleId }
+
+    /** Where the sound button on the map stands. */
+    val soundMode: SoundMode get() = SoundMode.of(spokenInstructions, voiceDetail)
 }
 
 /** Which saved place. */
@@ -119,6 +127,12 @@ class SettingsRepository
                         p[VOICE_DETAIL]?.let { v -> VoiceDetail.entries.firstOrNull { it.name == v } }
                             ?: VoiceDetail.NORMAL,
                     warnings = p[WARNINGS]?.let(WarningPrefs::decode) ?: WarningPrefs(),
+                    laneGuidance = p[LANE_GUIDANCE] ?: true,
+                    curvyLevel =
+                        p[CURVY_LEVEL]?.let { v ->
+                            app.brumi.core.data.routing.CurvyLevel.entries
+                                .firstOrNull { it.name == v }
+                        } ?: app.brumi.core.data.routing.CurvyLevel.CURVY,
                     myPlaces =
                         myPlaces(
                             p[HOME]?.let(::decodePlace),
@@ -151,6 +165,18 @@ class SettingsRepository
 
         suspend fun setSpokenInstructions(on: Boolean) {
             store.edit { it[SPOKEN] = on }
+        }
+
+        /** Off, or spoken with the mode's level of detail. */
+        suspend fun setSoundMode(mode: SoundMode) {
+            store.edit {
+                it[SPOKEN] = mode.detail != null
+                mode.detail?.let { d -> it[VOICE_DETAIL] = d.name }
+            }
+        }
+
+        suspend fun setLaneGuidance(on: Boolean) {
+            store.edit { it[LANE_GUIDANCE] = on }
         }
 
         suspend fun setAvoidMotorways(on: Boolean) {
@@ -283,6 +309,10 @@ class SettingsRepository
             store.edit { it[ROUTE_PREFERENCE] = preference.name }
         }
 
+        suspend fun setCurvyLevel(level: app.brumi.core.data.routing.CurvyLevel) {
+            store.edit { it[CURVY_LEVEL] = level.name }
+        }
+
         suspend fun setSpeedMargin(kmh: Int) {
             store.edit { it[SPEED_MARGIN] = kmh.coerceIn(0, 10) }
         }
@@ -329,6 +359,7 @@ class SettingsRepository
             val HOME = stringPreferencesKey("home")
             val MY_PLACES = stringPreferencesKey("my_places")
             val ROUTE_PREFERENCE = stringPreferencesKey("route_preference")
+            val CURVY_LEVEL = stringPreferencesKey("curvy_level")
             val VOICE_DETAIL = stringPreferencesKey("voice_detail")
             val WARNINGS = stringPreferencesKey("warnings")
             val PLACE_ORDER = stringPreferencesKey("my_places_order")
@@ -341,6 +372,7 @@ class SettingsRepository
             val THEME_ID = stringPreferencesKey("theme_id")
             val DAY_NIGHT = stringPreferencesKey("day_night_mode")
             val SPOKEN = booleanPreferencesKey("spoken_instructions")
+            val LANE_GUIDANCE = booleanPreferencesKey("lane_guidance")
             val AVOID_MOTORWAYS = booleanPreferencesKey("avoid_motorways")
             val AVOID_TOLLS = booleanPreferencesKey("avoid_tolls")
             val AVOID_FERRIES = booleanPreferencesKey("avoid_ferries")
@@ -357,7 +389,7 @@ class SettingsRepository
 val AppSettings.routeOptions: app.brumi.core.data.routing.RouteOptions
     get() =
         app.brumi.core.data.routing
-            .RouteOptions(avoidMotorways, avoidTolls, avoidFerries, routePreference)
+            .RouteOptions(avoidMotorways, avoidTolls, avoidFerries, routePreference, curvyLevel = curvyLevel)
 
 internal fun encodeVehicles(list: List<Vehicle>): String =
     buildJsonArray {

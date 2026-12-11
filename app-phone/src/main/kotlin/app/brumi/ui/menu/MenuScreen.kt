@@ -119,6 +119,7 @@ data class MenuUiState(
     val myPlaces: List<MyPlace> = emptyList(),
     val routePreference: RoutePreference = RoutePreference.FASTEST,
     val voiceDetail: VoiceDetail = VoiceDetail.NORMAL,
+    val laneGuidance: Boolean = true,
     val warnings: WarningPrefs = WarningPrefs(),
 )
 
@@ -148,6 +149,7 @@ data class MenuActions(
     val onRemoveVehicle: (String) -> Unit = {},
     val onRoutePreference: (RoutePreference) -> Unit = {},
     val onVoiceDetail: (VoiceDetail) -> Unit = {},
+    val onLaneGuidance: (Boolean) -> Unit = {},
     val onWarnings: (WarningPrefs) -> Unit = {},
     val onSaveMyPlace: (MyPlace) -> Unit = {},
     val onRemoveMyPlace: (String) -> Unit = {},
@@ -212,6 +214,7 @@ fun MenuRoute(
                 myPlaces = settings.myPlaces,
                 routePreference = settings.routePreference,
                 voiceDetail = settings.voiceDetail,
+                laneGuidance = settings.laneGuidance,
                 warnings = settings.warnings,
             ),
         actions =
@@ -239,6 +242,7 @@ fun MenuRoute(
                 onRemoveVehicle = appViewModel::removeVehicle,
                 onRoutePreference = appViewModel::setRoutePreference,
                 onVoiceDetail = appViewModel::setVoiceDetail,
+                onLaneGuidance = appViewModel::setLaneGuidance,
                 onWarnings = appViewModel::setWarnings,
                 onSaveMyPlace = appViewModel::saveMyPlace,
                 onRemoveMyPlace = appViewModel::removeMyPlace,
@@ -508,6 +512,7 @@ private fun MainPage(state: MenuUiState, actions: MenuActions, open: (MenuPage) 
         trailing = "Kiezen ›",
         onClick = { open(MenuPage.VOICE) },
     )
+    ToggleRow("Rijstrookbegeleiding", state.laneGuidance, actions.onLaneGuidance)
     ToggleRow("Geluid bij te hard rijden", state.speedWarningSound, actions.onSpeedWarningSound)
 
     GroupTitle("Mijn plaatsen")

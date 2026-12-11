@@ -639,6 +639,24 @@
         }
       ]
     },
+    "volume_alert": {
+      "parts": [
+        {
+          "d": "M4 9h4l5-4v14l-5-4H4z",
+          "mode": "stroke",
+          "width": 2,
+          "cap": "round",
+          "join": "round"
+        },
+        {
+          "d": "M18.5 7v5.5M18.5 16.5v.01",
+          "mode": "stroke",
+          "width": 2.4,
+          "cap": "round",
+          "join": "round"
+        }
+      ]
+    },
     "volume_off": {
       "parts": [
         {

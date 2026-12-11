@@ -99,11 +99,11 @@ class CarMenuScreen(
                         },
                     )
                 }
-                val spoken = bridge.spoken.value
+                val next = bridge.sound.value.next()
                 add(
                     CarListItem(
-                        if (spoken) "Geluid uit" else "Geluid aan",
-                        iconKey = if (spoken) "volume_off" else "volume",
+                        next.label,
+                        iconKey = next.iconKey,
                     ) {
                         bridge.toggleSound()
                         screenManager.pop()

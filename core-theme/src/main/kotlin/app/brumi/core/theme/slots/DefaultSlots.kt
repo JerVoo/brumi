@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -44,6 +45,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.brumi.core.model.Format
@@ -271,7 +273,7 @@ internal fun HudBottomItems(
 
 internal fun NavigationHudParams.controlsParams() =
     MapControlsParams(
-        spokenInstructions = spokenInstructions,
+        sound = sound,
         onReport = actions.onReport,
         onToggleSound = actions.onToggleSound,
         onLocate = actions.onLocate,
@@ -279,6 +281,7 @@ internal fun NavigationHudParams.controlsParams() =
         onAddStop = actions.onAddStop,
         onFindParking = actions.onFindParking,
         onFindCharging = actions.onFindCharging,
+        soundHint = soundHint,
     )
 
 internal fun NavigationHudParams.tripParams(docked: Boolean) =
@@ -681,15 +684,18 @@ private fun DefaultMapControls(p: MapControlsParams, modifier: Modifier) {
                 Modifier,
             )
         }
-        t.slots.actionButton(
-            ActionButtonParams(
-                null,
-                if (p.spokenInstructions) "volume" else "volume_off",
-                p.onToggleSound,
-                contentDescription = if (p.spokenInstructions) "Geluid uitzetten" else "Geluid aanzetten",
-            ),
-            Modifier,
-        )
+        Box {
+            t.slots.actionButton(
+                ActionButtonParams(
+                    null,
+                    p.sound.iconKey,
+                    p.onToggleSound,
+                    contentDescription = "${p.sound.label}. Tik voor ${p.sound.next().label.lowercase()}",
+                ),
+                Modifier,
+            )
+            p.soundHint?.let { SideHint(it, Modifier.align(Alignment.CenterStart)) }
+        }
         t.slots.actionButton(
             ActionButtonParams(
                 null,
@@ -702,6 +708,29 @@ private fun DefaultMapControls(p: MapControlsParams, modifier: Modifier) {
         )
         t.slots.actionButton(ActionButtonParams(null, "menu", p.onMenu, contentDescription = "Menu"), Modifier)
     }
+}
+
+/**
+ * A small label left of a map button. It takes no room in the column: the buttons stay where they are and the
+ * label floats beside them.
+ */
+@Composable
+private fun SideHint(text: String, modifier: Modifier) {
+    val t = BrumiTheme.current
+    val gap = with(LocalDensity.current) { 10.dp.roundToPx() }
+    Text(
+        t.typography.transform(text),
+        style = t.typography.label,
+        color = t.colors.onPanel,
+        maxLines = 1,
+        modifier =
+            modifier
+                .layout { measurable, _ ->
+                    val label = measurable.measure(Constraints())
+                    layout(0, 0) { label.place(-label.width - gap, -label.height / 2) }
+                }.themedSurface(shape = t.shapes.chipShape, withEffect = false)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+    )
 }
 
 // ---------------------------------------------------------------------------------------------------------

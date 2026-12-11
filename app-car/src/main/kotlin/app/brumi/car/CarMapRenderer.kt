@@ -389,7 +389,7 @@ class CarMapRenderer(
     ) {
         val t = BrumiTheme.current
         val d = LocalDensity.current
-        val spoken by bridge.spoken.collectAsState()
+        val sound by bridge.sound.collectAsState()
         val s = u.state
         // No speed cameras or police on the screen in Germany (StVO § 23 lid 1c).
         val hazard = s.hazardAhead?.takeUnless { it.type.isEnforcement && Germany.enforcementRestricted(u.snapped) }
@@ -405,7 +405,7 @@ class CarMapRenderer(
                 sectionCheck = s.sectionCheck,
                 reroute = null,
                 toast = null,
-                spokenInstructions = spoken,
+                sound = sound,
                 landscape = true,
                 actions = hudActions,
             ),

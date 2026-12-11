@@ -196,7 +196,7 @@ private fun ScoreStack(p: NavigationHudParams, modifier: Modifier) {
                     ).padding(horizontal = 10.dp, vertical = 4.dp),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            DeckButton(if (p.spokenInstructions) "volume" else "volume_off", "Geluid", p.actions.onToggleSound)
+            DeckButton(p.sound.iconKey, "Geluid", p.actions.onToggleSound)
             DeckButton(null, "Menu", p.actions.onMenu, label = "II")
         }
     }

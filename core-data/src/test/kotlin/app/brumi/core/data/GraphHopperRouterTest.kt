@@ -3,6 +3,7 @@ package app.brumi.core.data
 import app.brumi.core.data.network.JsonHttp
 import app.brumi.core.data.network.ServiceException
 import app.brumi.core.data.routing.CombinedRouter
+import app.brumi.core.data.routing.CurvyLevel
 import app.brumi.core.data.routing.GraphHopperRouter
 import app.brumi.core.data.routing.RouteOptions
 import app.brumi.core.data.routing.RoutePreference
@@ -68,7 +69,7 @@ class GraphHopperRouterTest {
                 .request(
                     GeoPoint(50.3, 6.9),
                     place,
-                    RouteOptions(avoidMotorways = true, avoidTolls = true),
+                    RouteOptions(avoidMotorways = true, avoidTolls = true, curvyLevel = CurvyLevel.LIGHT),
                     heading = 90.0,
                 )
         assertEquals("curvy", request["profile"]?.jsonPrimitive?.content)
@@ -85,6 +86,38 @@ class GraphHopperRouterTest {
             priority.map {
                 it.jsonObject["if"]?.jsonPrimitive?.content
             },
+        )
+    }
+
+    @Test
+    fun `a higher level gives straight and big roads less room and the detour more`() {
+        fun model(level: CurvyLevel) =
+            GraphHopperRouter("https://x", JsonHttp())
+                .request(GeoPoint(50.3, 6.9), place, RouteOptions(curvyLevel = level), heading = null)["custom_model"]
+                ?.jsonObject
+        val models = CurvyLevel.entries.map(::model)
+        val influence =
+            models.map {
+                it
+                    ?.get("distance_influence")
+                    ?.jsonPrimitive
+                    ?.content
+                    ?.toInt()
+            }
+        assertEquals(influence.sortedByDescending { it }, influence)
+        val rules = models.map { it?.get("priority")?.jsonArray?.size ?: 0 }
+        assertEquals(rules.sorted(), rules)
+        assertEquals(
+            "curvature > 0.85",
+            models
+                .last()
+                ?.get("priority")
+                ?.jsonArray
+                ?.last()
+                ?.jsonObject
+                ?.get("else_if")
+                ?.jsonPrimitive
+                ?.content,
         )
     }
 

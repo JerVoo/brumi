@@ -78,24 +78,32 @@ class GraphHopperRouter(
                 add(JsonPrimitive(((heading % 360) + 360) % 360))
             }
         }
-        // The driver's wishes only ever make roads less attractive, which the profile's landmarks allow.
+        // The level and the driver's wishes only ever make roads less attractive, which the profile's landmarks allow.
+        val level = options.curvyLevel
         val avoid =
             listOfNotNull(
                 "road_class == MOTORWAY".takeIf { options.avoidMotorways },
                 "toll != NO".takeIf { options.avoidTolls },
                 "road_environment == FERRY".takeIf { options.avoidFerries },
             )
-        if (avoid.isNotEmpty()) {
-            putJsonObject("custom_model") {
-                putJsonArray("priority") {
-                    avoid.forEach { condition ->
-                        add(
-                            buildJsonObject {
-                                put("if", condition)
-                                put("multiply_by", AVOID_PRIORITY)
-                            },
-                        )
-                    }
+        putJsonObject("custom_model") {
+            put("distance_influence", level.distanceInfluence)
+            putJsonArray("priority") {
+                level.rules.forEach { (kind, condition, factor) ->
+                    add(
+                        buildJsonObject {
+                            put(kind, condition)
+                            put("multiply_by", factor)
+                        },
+                    )
+                }
+                avoid.forEach { condition ->
+                    add(
+                        buildJsonObject {
+                            put("if", condition)
+                            put("multiply_by", AVOID_PRIORITY)
+                        },
+                    )
                 }
             }
         }

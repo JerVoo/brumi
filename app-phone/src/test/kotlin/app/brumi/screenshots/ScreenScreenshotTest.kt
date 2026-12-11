@@ -13,6 +13,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import app.brumi.core.data.history.RecentDestination
+import app.brumi.core.data.routing.CurvyLevel
 import app.brumi.core.data.routing.RouteChoice
 import app.brumi.core.data.search.PlaceCategory
 import app.brumi.core.data.settings.MyPlace
@@ -30,6 +31,7 @@ import app.brumi.core.model.Place
 import app.brumi.core.model.PlaceKind
 import app.brumi.core.model.ReportType
 import app.brumi.core.model.Route
+import app.brumi.core.model.SoundMode
 import app.brumi.core.model.ToastMessage
 import app.brumi.core.model.Vehicle
 import app.brumi.core.model.VehicleEnergy
@@ -296,6 +298,42 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
         }
 
     @Test
+    fun routeCurvy() =
+        shoot("route-bochtig") {
+            val to = Place("Hohe Acht", "Adenau", GeoPoint(50.38, 7.0))
+
+            fun route(km: Double, min: Double) =
+                Route(
+                    listOf(GeoPoint(50.30, 6.90), GeoPoint(50.34, 6.98), GeoPoint(50.38, 7.0)),
+                    emptyList(),
+                    km * 1_000,
+                    min * 60,
+                    to,
+                )
+            RoutePreviewScreen(
+                state =
+                    RoutePreviewState(
+                        destination = to,
+                        choices = listOf(RouteChoice("Snelste", route(21.0, 19.0))),
+                        loading = false,
+                        curvyOffered = true,
+                        curvyTab = true,
+                        curvyLevel = CurvyLevel.VERY,
+                        curvyRoutes =
+                            mapOf(
+                                CurvyLevel.CURVY to route(26.0, 27.0),
+                                CurvyLevel.VERY to route(31.0, 35.0),
+                            ),
+                    ),
+                showSimulate = false,
+                onBack = {},
+                onRetry = {},
+                onStart = {},
+                now = java.time.LocalTime.of(8, 30),
+            )
+        }
+
+    @Test
     fun placeDetails() =
         shoot("laadpunt-details") {
             val t = BrumiTheme.current
@@ -484,7 +522,7 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
         NavigationScreen(
             NavigationScreenState(
                 nav = DemoNavigation.steps[step],
-                spokenInstructions = true,
+                sound = SoundMode.NORMAL,
                 showTraffic = true,
                 reportOpen = reportOpen,
                 overview = overview,

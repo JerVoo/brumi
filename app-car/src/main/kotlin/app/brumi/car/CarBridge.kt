@@ -9,6 +9,7 @@ import app.brumi.core.model.Place
 import app.brumi.core.model.ReportType
 import app.brumi.core.model.RerouteOffer
 import app.brumi.core.model.Route
+import app.brumi.core.model.SoundMode
 import app.brumi.core.model.ToastMessage
 import app.brumi.core.model.VehicleEnergy
 import app.brumi.core.navigation.NavigationUpdate
@@ -71,8 +72,10 @@ interface CarBridge {
 
     fun dismissReroute()
 
-    val spoken: StateFlow<Boolean>
+    /** Where the sound button stands: off, or spoken with a level of detail. */
+    val sound: StateFlow<SoundMode>
 
+    /** Steps to the next [SoundMode]. */
     fun toggleSound()
 
     /** True in debug builds: the route preview offers a simulated drive. */

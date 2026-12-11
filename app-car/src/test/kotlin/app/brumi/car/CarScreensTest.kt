@@ -16,6 +16,7 @@ import app.brumi.core.model.Place
 import app.brumi.core.model.ReportType
 import app.brumi.core.model.Route
 import app.brumi.core.model.RouteManeuver
+import app.brumi.core.model.SoundMode
 import app.brumi.core.model.ToastMessage
 import app.brumi.core.navigation.DemoNavigation
 import app.brumi.core.navigation.NavigationUpdate
@@ -131,7 +132,10 @@ class CarScreensTest {
     fun `menu while driving offers report, stops, sound, theme and stop`() {
         val t = CarMenuScreen(car, bridge, renderer(), navigating = true).onGetTemplate() as ListTemplate
         val titles = t.singleList!!.items.map { (it as Row).title.toString() }
-        assertEquals(listOf("Melden", "Tussenstop toevoegen", "Geluid uit", "Thema", "Navigatie stoppen"), titles)
+        assertEquals(
+            listOf("Melden", "Tussenstop toevoegen", "Instructies uitgebreid", "Thema", "Navigatie stoppen"),
+            titles,
+        )
         val home = CarMenuScreen(car, bridge, renderer(), navigating = false).onGetTemplate() as ListTemplate
         assertEquals(listOf("Thema"), home.singleList!!.items.map { (it as Row).title.toString() })
     }
@@ -303,7 +307,7 @@ class CarScreensTest {
 
         override fun dismissReroute() = Unit
 
-        override val spoken = MutableStateFlow(true)
+        override val sound = MutableStateFlow(SoundMode.NORMAL)
 
         override fun toggleSound() = Unit
 

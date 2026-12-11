@@ -24,6 +24,7 @@ import app.brumi.core.model.MapArea
 import app.brumi.core.model.MapPlace
 import app.brumi.core.model.Place
 import app.brumi.core.model.RoadClosure
+import app.brumi.core.model.SoundMode
 import app.brumi.core.model.VoiceDetail
 import app.brumi.core.model.WarningPrefs
 import app.brumi.core.navigation.TrackReplay
@@ -274,6 +275,10 @@ class AppViewModel
         fun setDayNightMode(mode: DayNightMode) = launch { settingsRepository.setDayNightMode(mode) }
 
         fun setSpokenInstructions(on: Boolean) = launch { settingsRepository.setSpokenInstructions(on) }
+
+        fun setSoundMode(mode: SoundMode) = launch { settingsRepository.setSoundMode(mode) }
+
+        fun setLaneGuidance(on: Boolean) = launch { settingsRepository.setLaneGuidance(on) }
 
         fun setAvoidMotorways(on: Boolean) = launch { settingsRepository.setAvoidMotorways(on) }
 

@@ -72,6 +72,7 @@ class ThemePackageTest {
                 "pin",
                 "volume",
                 "volume_off",
+                "volume_alert",
                 "zoom_in",
                 "zoom_out",
                 "locate",

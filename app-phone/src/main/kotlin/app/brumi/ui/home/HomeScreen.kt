@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -486,27 +487,32 @@ private fun ResumeSheet(place: Place, actions: HomeActions) {
 @Composable
 private fun RecentSheet(recent: List<RecentDestination>, actions: HomeActions) {
     val t = BrumiTheme.current
-    Column(Modifier.fillMaxWidth().themedSurface().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            SectionTitle("Recent", Modifier.weight(1f))
-            t.slots.actionButton(ActionButtonParams("Alles", null, actions.onShowHistory), Modifier)
-        }
-        if (recent.isEmpty()) {
-            Text(
-                "Nog geen ritten. Je laatste bestemmingen verschijnen hier.",
-                style = t.typography.body,
-                color = t.colors.onPanel,
-            )
-        } else {
-            recent.take(2).forEach { r ->
-                ListRow(
-                    title = r.name,
-                    subtitle = "${r.address} · ${visitedLabel(r.visitedAtEpochMillis)}",
-                    trailing = Format.distance(r.distanceMeters),
-                    iconKey = "clock",
-                    onClick = { actions.onRecent(r) },
-                )
-            }
-        }
+    val last = recent.firstOrNull()
+    if (last == null) {
+        Text(
+            "Nog geen ritten. Je laatste bestemmingen verschijnen hier.",
+            style = t.typography.body,
+            color = t.colors.onPanel,
+            modifier = Modifier.fillMaxWidth().themedSurface().padding(14.dp),
+        )
+        return
+    }
+    // Compact: only the last destination, with a button to the rest. The map keeps as much room as possible.
+    Row(
+        Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        ListRow(
+            title = last.name,
+            subtitle = "${last.address} · ${visitedLabel(last.visitedAtEpochMillis)}",
+            trailing = Format.distance(last.distanceMeters),
+            iconKey = "clock",
+            onClick = { actions.onRecent(last) },
+            modifier = Modifier.weight(1f),
+        )
+        t.slots.actionButton(
+            ActionButtonParams("Meer", null, actions.onShowHistory, contentDescription = "Alle recente bestemmingen"),
+            Modifier.fillMaxHeight(),
+        )
     }
 }

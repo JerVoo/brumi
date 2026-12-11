@@ -214,9 +214,9 @@ fun BrumiAppRoot(themes: ThemeRegistry, appViewModel: AppViewModel = hiltViewMod
             composable<LiveNavigationDest> {
                 val places by appViewModel.places.collectAsStateWithLifecycle()
                 LiveNavigationRoute(
-                    spokenInstructions = settings.spokenInstructions,
+                    sound = settings.soundMode,
                     showTraffic = settings.showTraffic,
-                    onToggleSound = { appViewModel.setSpokenInstructions(!settings.spokenInstructions) },
+                    onToggleSound = { appViewModel.setSoundMode(settings.soundMode.next()) },
                     onOpenMenu = { nav.navigate(MenuDest(navigating = true)) },
                     onStop = { nav.popBackStack(HomeDest, inclusive = false) },
                     onArrived = { nav.navigate(ArrivalDest) { popUpTo(HomeDest) } },
@@ -240,10 +240,10 @@ fun BrumiAppRoot(themes: ThemeRegistry, appViewModel: AppViewModel = hiltViewMod
             composable<NavigationDest> { entry ->
                 NavigationRoute(
                     destination = entry.toRoute<NavigationDest>().destination,
-                    spokenInstructions = settings.spokenInstructions,
+                    sound = settings.soundMode,
                     showTraffic = settings.showTraffic,
                     showDemoControls = BuildConfig.DEBUG,
-                    onToggleSound = { appViewModel.setSpokenInstructions(!settings.spokenInstructions) },
+                    onToggleSound = { appViewModel.setSoundMode(settings.soundMode.next()) },
                     onOpenMenu = { nav.navigate(MenuDest(navigating = true)) },
                     onStop = { nav.popBackStack(HomeDest, inclusive = false) },
                 )

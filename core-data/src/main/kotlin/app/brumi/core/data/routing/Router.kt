@@ -31,6 +31,48 @@ enum class RoutePreference(val label: String, val description: String) {
     CURVY("Bochtig", "Zo veel mogelijk bochtige wegen, voor de motor of de mooie rit"),
 }
 
+/**
+ * How winding a curvy route may be (issue #4). Each level makes straight roads and big roads less attractive and
+ * lets the detour grow; the numbers are the request's custom model on top of the server's "curvy" profile, and
+ * may only make roads less attractive (the profile's landmarks require that).
+ */
+enum class CurvyLevel(
+    val label: String,
+    val description: String,
+    internal val distanceInfluence: Int,
+    /** GraphHopper priority rules: condition and factor, in order; "else" chains are written as `else_if`. */
+    internal val rules: List<Triple<String, String, String>>,
+) {
+    LIGHT("Licht bochtig", "Geen snelweg, verder vrij direct", 100, emptyList()),
+    CURVY(
+        "Bochtig",
+        "Liever provinciale en landelijke wegen",
+        40,
+        listOf(Triple("if", "road_class == PRIMARY", "0.7")),
+    ),
+    VERY(
+        "Zeer bochtig",
+        "Zo veel mogelijk bochten, een flinke omweg mag",
+        20,
+        listOf(
+            Triple("if", "road_class == PRIMARY", "0.4"),
+            Triple("else_if", "road_class == SECONDARY", "0.8"),
+            Triple("if", "curvature > 0.94", "0.6"),
+        ),
+    ),
+    EXTREME(
+        "Extreem bochtig",
+        "De bochtigste wegen; de reistijd is bijzaak",
+        15,
+        listOf(
+            Triple("if", "road_class == PRIMARY", "0.2"),
+            Triple("else_if", "road_class == SECONDARY", "0.5"),
+            Triple("if", "curvature > 0.94", "0.3"),
+            Triple("else_if", "curvature > 0.85", "0.6"),
+        ),
+    ),
+}
+
 /** What the driver wants to avoid; set in the menu. */
 data class RouteOptions(
     val avoidMotorways: Boolean = false,
@@ -41,6 +83,8 @@ data class RouteOptions(
     val via: List<Place> = emptyList(),
     /** Places to route around (jams): a small square around each is excluded. */
     val avoid: List<GeoPoint> = emptyList(),
+    /** For [RoutePreference.CURVY]. */
+    val curvyLevel: CurvyLevel = CurvyLevel.CURVY,
 )
 
 interface Router {

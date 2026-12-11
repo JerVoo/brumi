@@ -30,6 +30,9 @@ class TripRepository
         var destination: Place? = null
         var route: Route? = null
 
+        /** The kind of route the driver started with; rerouting keeps to it. Null: the standard preference. */
+        var preference: app.brumi.core.data.routing.RoutePreference? = null
+
         /** Stops on the way, in order. */
         private val stopList = MutableStateFlow<List<Place>>(emptyList())
         val stops: StateFlow<List<Place>> = stopList
