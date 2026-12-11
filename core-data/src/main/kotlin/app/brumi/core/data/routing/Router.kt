@@ -27,6 +27,8 @@ enum class RoutePreference(val label: String, val description: String) {
     FASTEST("Snelste", "Zo snel mogelijk"),
     SHORTEST("Kortste", "Zo min mogelijk kilometers"),
     ECO("Eco", "Brandstofbesparend: rustiger wegen, minder hard"),
+    TOURIST("Toeristisch", "Mooie wegen: zo min mogelijk snelweg, wel doorrijden"),
+    CURVY("Bochtig", "Zo veel mogelijk bochtige wegen, voor de motor of de mooie rit"),
 }
 
 /** What the driver wants to avoid; set in the menu. */
@@ -58,6 +60,9 @@ interface Router {
         heading: Double? = null,
         alternates: Int = 2,
     ): List<Route>
+
+    /** Whether curvy routes really are curvy here (GraphHopper), not the scenic route standing in for them. */
+    val hasCurvy: Boolean get() = false
 
     /** The driving distance in meters from [from] to each of [to]; null where it is not known. */
     suspend fun roadDistances(from: GeoPoint, to: List<GeoPoint>): List<Int?> = to.map { null }
@@ -127,7 +132,15 @@ class ValhallaRouter(
         putJsonObject("costing_options") {
             putJsonObject("auto") {
                 // Valhalla preferences run from 0 (avoid where possible) to 1 (prefer).
-                put("use_highways", if (options.avoidMotorways) 0.0 else 1.0)
+                put(
+                    "use_highways",
+                    when {
+                        options.avoidMotorways -> 0.0
+                        options.preference == RoutePreference.TOURIST ||
+                            options.preference == RoutePreference.CURVY -> TOURIST_USE_HIGHWAYS
+                        else -> 1.0
+                    },
+                )
                 put("use_tolls", if (options.avoidTolls) 0.0 else 0.5)
                 put("use_ferry", if (options.avoidFerries) 0.0 else 0.5)
                 when (options.preference) {
@@ -137,6 +150,12 @@ class ValhallaRouter(
                     RoutePreference.ECO -> {
                         put("top_speed", ECO_TOP_SPEED)
                         put("use_distance", ECO_USE_DISTANCE)
+                    }
+                    // Scenic: off the motorway onto through roads, but no tracks or residential detours.
+                    // Curvy routes come from GraphHopper; here (without it) they are the scenic route.
+                    RoutePreference.TOURIST, RoutePreference.CURVY -> {
+                        put("use_tracks", 0.0)
+                        put("use_living_streets", 0.0)
                     }
                 }
             }
@@ -438,6 +457,9 @@ object Polyline {
 
 private const val ECO_TOP_SPEED = 100
 private const val ECO_USE_DISTANCE = 0.4
+
+/** Just above "avoid": motorways only where there is no sensible way around them. */
+private const val TOURIST_USE_HIGHWAYS = 0.05
 
 /** Meters per target from a Valhalla matrix answer (kilometers there); null for a target it could not reach. */
 internal fun parseDistances(response: JsonObject, count: Int): List<Int?> {

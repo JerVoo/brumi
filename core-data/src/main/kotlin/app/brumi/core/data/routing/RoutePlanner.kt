@@ -18,7 +18,7 @@ data class RouteChoice(
 )
 
 /**
- * Plans the choices for the route preview: the fastest, the shortest and the economical route (one choice under
+ * Plans the choices for the route preview: the fastest, the shortest, the economical and the scenic route (one choice under
  * more names when they are the same route), a route without motorways when it differs and the driver does not
  * already avoid them, and one of the router's own alternatives.
  */
@@ -53,8 +53,17 @@ class RoutePlanner
                     }
                 val shortest = other(options.copy(preference = RoutePreference.SHORTEST))
                 val eco = other(options.copy(preference = RoutePreference.ECO))
+                val tourist = other(options.copy(preference = RoutePreference.TOURIST))
+                val curvy = if (router.hasCurvy) other(options.copy(preference = RoutePreference.CURVY)) else null
                 val noMotorway = if (options.avoidMotorways) null else other(options.copy(avoidMotorways = true))
-                combine(main.await(), noMotorway?.await(), shortest.await(), eco.await())
+                combine(
+                    main.await(),
+                    noMotorway?.await(),
+                    shortest.await(),
+                    eco.await(),
+                    tourist.await(),
+                    curvy?.await(),
+                )
             }
 
         companion object {
@@ -62,7 +71,7 @@ class RoutePlanner
             private const val SAME_ROUTE = 0.02
 
             /**
-             * Snelste, Kortste and Eco (falling back to the fastest); standard routes that are the same become one
+             * Snelste, Kortste, Eco and Toeristisch (falling back to the fastest) and Bochtig when there is one; standard routes that are the same become one
              * choice, "Snelste · kortste". Then the extras that differ from all of them.
              */
             fun combine(
@@ -70,6 +79,8 @@ class RoutePlanner
                 noMotorway: Route?,
                 shortest: Route? = null,
                 eco: Route? = null,
+                tourist: Route? = null,
+                curvy: Route? = null,
             ): List<RouteChoice> {
                 val fastest = routes.first()
                 val result = mutableListOf<RouteChoice>()
@@ -77,10 +88,13 @@ class RoutePlanner
                 fun same(a: Route, b: Route) = abs(a.lengthMeters - b.lengthMeters) <= a.lengthMeters * SAME_ROUTE
 
                 fun isNew(r: Route) = result.none { same(it.route, r) }
-                listOf(
+                listOfNotNull(
                     RoutePreference.FASTEST to fastest,
                     RoutePreference.SHORTEST to (shortest ?: fastest),
                     RoutePreference.ECO to (eco ?: fastest),
+                    RoutePreference.TOURIST to (tourist ?: fastest),
+                    // Only when GraphHopper gave one: no stand-in under this name.
+                    curvy?.let { RoutePreference.CURVY to it },
                 ).forEach { (preference, route) ->
                     val i = result.indexOfFirst { same(it.route, route) }
                     if (i < 0) {

@@ -73,6 +73,8 @@ data class ServerConfig(
     val glyphsUrl: String = "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
     val routingUrl: String = "https://valhalla1.openstreetmap.de",
     val searchUrl: String = "https://photon.komoot.io",
+    /** GraphHopper for curvy routes (issue #4); null while there is none. */
+    val curvyRoutingUrl: String? = null,
 ) {
     companion object {
         fun fromEnv(env: Map<String, String> = System.getenv()) =
@@ -91,6 +93,7 @@ data class ServerConfig(
                 glyphsUrl = env["GLYPHS_URL"] ?: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
                 routingUrl = env["ROUTING_URL"] ?: "https://valhalla1.openstreetmap.de",
                 searchUrl = env["SEARCH_URL"] ?: "https://photon.komoot.io",
+                curvyRoutingUrl = env["CURVY_ROUTING_URL"]?.takeIf { it.isNotBlank() },
             )
     }
 }
@@ -102,6 +105,7 @@ data class AppConfig(
     val glyphsUrl: String,
     val routingUrl: String,
     val searchUrl: String,
+    val curvyRoutingUrl: String? = null,
     val reportsEnabled: Boolean = true,
     val trafficEnabled: Boolean = true,
     val minAppVersion: Int = 1,
@@ -194,7 +198,7 @@ fun Application.brumi(
         }
 
         get("/v1/config") {
-            call.respond(AppConfig(config.tilesUrl, config.glyphsUrl, config.routingUrl, config.searchUrl))
+            call.respond(AppConfig(config.tilesUrl, config.glyphsUrl, config.routingUrl, config.searchUrl, config.curvyRoutingUrl))
         }
 
         route("/v1/reports") {

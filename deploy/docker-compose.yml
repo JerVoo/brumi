@@ -1,4 +1,5 @@
-# Brumi on one machine: reports/traffic server + database, Valhalla (routing), Photon (search) and a small
+# Brumi on one machine: reports/traffic server + database, Valhalla (routing), GraphHopper (curvy routes),
+# Photon (search) and a small
 # proxy that puts them under one host name. TLS is done in front of this (reverse proxy on the network).
 # Settings and secrets come from .env next to this file (never in git), see README.md.
 services:
@@ -31,6 +32,7 @@ services:
       # Override with ROUTING_URL / SEARCH_URL in .env while Valhalla or Photon is still being built.
       ROUTING_URL: ${ROUTING_URL:-https://${BRUMI_DOMAIN:?zet BRUMI_DOMAIN in .env}/valhalla}
       SEARCH_URL: ${SEARCH_URL:-https://${BRUMI_DOMAIN}/photon}
+      CURVY_ROUTING_URL: ${CURVY_ROUTING_URL:-https://${BRUMI_DOMAIN}/graphhopper}
 
   valhalla:
     image: ghcr.io/valhalla/valhalla-scripted:latest
@@ -46,6 +48,16 @@ services:
       server_threads: "6"
     volumes:
       - ./valhalla/custom_files:/custom_files
+
+  graphhopper:
+    build: ./graphhopper
+    restart: unless-stopped
+    environment:
+      JAVA_OPTS: "-Xmx6g"
+    volumes:
+      # The same country extracts as Valhalla, read-only; the graph lives in graphhopper/data.
+      - ./valhalla/custom_files:/pbf:ro
+      - ./graphhopper/data:/data
 
   photon:
     build: ./photon
@@ -63,7 +75,7 @@ services:
   proxy:
     image: caddy:2
     restart: unless-stopped
-    depends_on: [server, valhalla, photon]
+    depends_on: [server, valhalla, graphhopper, photon]
     ports:
       - "80:80"
     volumes:

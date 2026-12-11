@@ -21,13 +21,21 @@ class RemoteConfig(
             glyphsUrl = prefs.getString(GLYPHS, null) ?: base.glyphsUrl,
             valhallaUrl = prefs.getString(ROUTING, null) ?: base.valhallaUrl,
             photonUrl = prefs.getString(SEARCH, null) ?: base.photonUrl,
+            curvyUrl = prefs.getString(CURVY, null) ?: base.curvyUrl,
         )
 
     suspend fun refresh(brumiUrl: String) {
         if (brumiUrl.isBlank()) return
         val o = http.get("${brumiUrl.trimEnd('/')}/v1/config") as? JsonObject ?: return
         val edit = prefs.edit()
-        val fields = mapOf("tilesUrl" to TILES, "glyphsUrl" to GLYPHS, "routingUrl" to ROUTING, "searchUrl" to SEARCH)
+        val fields =
+            mapOf(
+                "tilesUrl" to TILES,
+                "glyphsUrl" to GLYPHS,
+                "routingUrl" to ROUTING,
+                "searchUrl" to SEARCH,
+                "curvyRoutingUrl" to CURVY,
+            )
         fields.forEach { (field, key) ->
             val value = o[field]?.jsonPrimitive?.contentOrNull
             if (value != null && isSafe(value)) edit.putString(key, value.trimEnd('/')) else edit.remove(key)
@@ -41,6 +49,7 @@ class RemoteConfig(
         private const val GLYPHS = "glyphs"
         private const val ROUTING = "routing"
         private const val SEARCH = "search"
+        private const val CURVY = "curvy"
 
         /** Only https, so a wrong config can never send traffic in plain text. */
         fun isSafe(url: String): Boolean = url.startsWith("https://") && url.length < 300

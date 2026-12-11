@@ -742,3 +742,12 @@ Nu leest de server ongeveer 17.000 meetpunten in plaats van 4.200, en zag hij om
 - Gesproken instructies: buiten de snelweg hangen de momenten af van de snelheid (in de stad geen "over 900 meter" meer) en afstanden worden afgerond op 100 meter. Keuze tussen kort, normaal en uitgebreid in het menu, met voorbeelden; uitgebreid noemt ook rijstroken, richting en wat erna komt.
 - Mijn plaatsen: knop "Plaats toevoegen" onder de suggesties in de zoekbalk.
 - Brumi-thema in de stijl van de website: Unbounded en Figtree, donkere randen met een harde schaduw, panelen met één scherpe hoek en limoengroen voor de hoofdknop. Nieuwe themavelden: `highlight`, `onHighlight`, `highlightBorder`, `accentBorder` en vorm `tab`.
+
+### 2026-12-11 — Waarschuwingen per soort, routekeuzes en bochtige wegen
+
+- Gesproken instructies ook als "Alleen meldingen". Liggend scherm zonder zijpaneel: alleen de aankomsttijd linksonder, de grote instructie als die uitgeklapt is, matrixborden midden boven de weg (alle thema's).
+- Waarschuwingen per soort: op de kaart of niet, en geen geluid, alleen geluid of geluid met gesproken tekst. De standaard is hetzelfde als eerst.
+- Routekeuze: gelijke routes worden één keuze ("Snelste · kortste · eco"). Nieuw: Toeristisch (Valhalla, zo min mogelijk snelweg) en Bochtig (issue #4): GraphHopper met profiel `curvy` op de server, achter `/graphhopper`, adres via `/v1/config` (`curvyRoutingUrl`). Zonder GraphHopper wordt een bochtige route de toeristische.
+- Zoeken toont de afstand over de weg (Valhalla `sources_to_targets`, één verzoek voor alle resultaten).
+- Startscherm liggend zonder overlappende panelen; laad- en tankstations als paneel onderin; voertuigsoort en stekkers als tegels; Mijn plaatsen sorteren door te slepen; paginatitels krimpen in plaats van af te breken.
+- Aankomst: bij een elektrisch voertuig ook laadpunten in de buurt met een passende stekker.

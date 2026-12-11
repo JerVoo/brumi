@@ -22,6 +22,8 @@ data class ServiceEndpoints(
     val valhallaUrl: String,
     /** The Brumi server (reports, traffic); empty when there is none, which turns those features off. */
     val brumiUrl: String = "",
+    /** GraphHopper for curvy routes; empty when the server has none, and curvy routes are then scenic ones. */
+    val curvyUrl: String = "",
 )
 
 /** Thrown when a server cannot be reached or answers with an error. The message is shown to the user. */
