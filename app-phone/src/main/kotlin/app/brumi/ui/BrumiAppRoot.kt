@@ -50,7 +50,8 @@ import kotlinx.serialization.Serializable
 
 @Serializable data class NavigationDest(val destination: String)
 
-@Serializable data class MenuDest(val navigating: Boolean)
+/** [addPlace] opens the editor for a new place in My places straight away. */
+@Serializable data class MenuDest(val navigating: Boolean, val addPlace: Boolean = false)
 
 /**
  * [category] and [saveAs] hold enum names: a category search, or choosing Thuis or Werk. [place]: the id of one of
@@ -174,6 +175,7 @@ fun BrumiAppRoot(themes: ThemeRegistry, appViewModel: AppViewModel = hiltViewMod
             composable<SearchDest> {
                 SearchRoute(
                     onBack = { nav.popBackStack() },
+                    onAddPlace = { nav.navigate(MenuDest(navigating = false, addPlace = true)) },
                     onChosen = { outcome ->
                         when (outcome) {
                             SearchOutcome.DESTINATION -> nav.navigate(RoutePreviewDest) { popUpTo(HomeDest) }
@@ -246,6 +248,7 @@ fun BrumiAppRoot(themes: ThemeRegistry, appViewModel: AppViewModel = hiltViewMod
                     themes = themes.themes,
                     settings = settings,
                     navigating = entry.toRoute<MenuDest>().navigating,
+                    addPlace = entry.toRoute<MenuDest>().addPlace,
                     appViewModel = appViewModel,
                     onClose = { nav.popBackStack() },
                     onStopNavigation = {

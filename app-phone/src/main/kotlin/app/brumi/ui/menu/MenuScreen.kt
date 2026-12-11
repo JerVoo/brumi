@@ -134,6 +134,7 @@ fun MenuRoute(
     settings: AppSettings,
     navigating: Boolean,
     appViewModel: AppViewModel,
+    addPlace: Boolean = false,
     onClose: () -> Unit,
     onStopNavigation: () -> Unit,
     onEditSaved: (SavedPlace) -> Unit,
@@ -154,6 +155,7 @@ fun MenuRoute(
                 ?.let(appViewModel::loadTrack)
         }
     MenuScreen(
+        addPlace = addPlace,
         state =
             MenuUiState(
                 themes = themes,
@@ -253,15 +255,22 @@ enum class MenuPage(val title: String) {
 }
 
 @Composable
-fun MenuScreen(state: MenuUiState, actions: MenuActions, initialPage: MenuPage = MenuPage.MAIN) {
+fun MenuScreen(
+    state: MenuUiState,
+    actions: MenuActions,
+    initialPage: MenuPage = MenuPage.MAIN,
+    /** Open the editor for a new place in My places; back leads to the list of places. */
+    addPlace: Boolean = false,
+) {
     val t = BrumiTheme.current
-    var page by rememberSaveable { mutableStateOf(initialPage) }
+    var page by rememberSaveable { mutableStateOf(if (addPlace) MenuPage.PLACE else initialPage) }
     // The vehicle being edited; a new one has an id that is not in the list yet.
     var editing by remember { mutableStateOf(state.vehicles.firstOrNull()) }
     // The place being edited, by id so it survives choosing its address in the search; a new one is a draft until
     // it is saved.
-    var placeId by rememberSaveable { mutableStateOf<String?>(null) }
-    var draft by remember { mutableStateOf<MyPlace?>(null) }
+    val newPlace = remember { if (addPlace) newMyPlace() else null }
+    var placeId by rememberSaveable { mutableStateOf(newPlace?.id) }
+    var draft by remember { mutableStateOf(newPlace) }
     BackHandler(enabled = page != MenuPage.MAIN) { page = page.parent }
     ThemedBackground(Modifier.fillMaxSize()) {
         Column(
@@ -705,7 +714,7 @@ private fun PlacesPage(state: MenuUiState, actions: MenuActions, onEdit: (MyPlac
             ActionButtonParams(
                 "Plaats toevoegen",
                 "pin_add",
-                { onEdit(MyPlace(id = UUID.randomUUID().toString(), name = "", icon = "star")) },
+                { onEdit(newMyPlace()) },
             ),
             Modifier.fillMaxWidth(),
         )
@@ -912,3 +921,6 @@ private fun ThemeTile(spec: ThemeSpec, selected: Boolean, isNight: Boolean, onCl
         Text(spec.name, style = outer.typography.caption, color = outer.colors.onPanel, maxLines = 2)
     }
 }
+
+/** An empty place for My places, with a fresh id. */
+private fun newMyPlace() = MyPlace(id = UUID.randomUUID().toString(), name = "", icon = "star")

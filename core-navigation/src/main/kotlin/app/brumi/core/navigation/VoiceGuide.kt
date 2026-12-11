@@ -6,9 +6,11 @@ import app.brumi.core.model.RouteManeuver
 import kotlin.math.max
 
 /**
- * Decides when to speak and what to say, in Dutch. In town a maneuver gets up to three prompts: at 1 km, at
- * 200 m and "now" (a few seconds before the turn). On the motorway: at 5 km (only after a long stretch without
- * any), 2 km, 1 km and 300 m, which is the last. Prompts that were overtaken are skipped; a maneuver that
+ * Decides when to speak and what to say, in Dutch. Off the motorway the moments follow the speed, so a prompt
+ * comes when it helps: "now" a few seconds before the turn, a prompt about 12 seconds before it (170 m at 50 km/h,
+ * 270 m at 80 km/h) and, only at 65 km/h or more, an early one about 30 seconds before (670 m at 80 km/h). In town
+ * there is no "over 900 meter" for a turn that is a minute away. On the motorway: at 5 km (only after a long
+ * stretch without any), 2 km, 1 km and 300 m, which is the last. Prompts that were overtaken are skipped; a maneuver that
  * follows soon after the previous one is first announced at its real distance.
  * Pure Kotlin: the app hands the text to the platform text-to-speech.
  */
@@ -43,11 +45,12 @@ class VoiceGuide(
         if (!started) {
             // First prompt: always say what comes next, with the distance unless it is right here.
             started = true
-            // The opening prompt replaces the next early one in town; on the motorway the 5 km one still follows.
+            // The opening prompt replaces an early one that would follow right after it; on the motorway the
+            // 5 km one still follows.
             stage =
                 if (wanted != Stage.NONE) {
                     wanted
-                } else if (motorway(m, index)) {
+                } else if (motorway(m, index) || d > earlyMeters(update.speedMps) * OPENING_SHARE) {
                     Stage.NONE
                 } else {
                     Stage.EARLY
@@ -75,12 +78,22 @@ class VoiceGuide(
             }
         }
         val now = max(NOW_MIN_METERS, speedMps * NOW_SECONDS)
+        // Standing at a light or just setting off still counts as town speed.
+        val v = max(speedMps, TOWN_MPS)
+        val near = (v * NEAR_SECONDS).coerceIn(NEAR_MIN_METERS, NEAR_MAX_METERS)
+        val early = earlyMeters(speedMps)
         return when {
             d <= now -> Stage.NOW
-            d <= NEAR_TOWN -> Stage.NEAR
-            d <= EARLY_TOWN && d > NEAR_TOWN * 2 -> Stage.EARLY
+            d <= near -> Stage.NEAR
+            d <= early && d > near * 2 -> Stage.EARLY
             else -> Stage.NONE
         }
+    }
+
+    /** Distance of the early prompt off the motorway; 0 in town, where there is none. */
+    private fun earlyMeters(speedMps: Double): Double {
+        val v = max(speedMps, TOWN_MPS)
+        return if (v >= EARLY_FROM_MPS) (v * EARLY_SECONDS).coerceIn(EARLY_MIN_METERS, EARLY_MAX_METERS) else 0.0
     }
 
     /** Driving on the motorway towards [m], or taking an exit: the motorway distances apply. */
@@ -142,7 +155,23 @@ class VoiceGuide(
     companion object {
         const val NOW_SECONDS = 6.0
         const val NOW_MIN_METERS = 40.0
-        const val NEAR_TOWN = 200.0
+
+        /** Off the motorway: the prompt before the turn, in seconds of driving, within these distances. */
+        const val NEAR_SECONDS = 12.0
+        const val NEAR_MIN_METERS = 120.0
+        const val NEAR_MAX_METERS = 300.0
+
+        /** The early prompt only from this speed (65 km/h): outside town, where a turn comes up fast. */
+        const val EARLY_FROM_MPS = 65 / 3.6
+        const val EARLY_SECONDS = 30.0
+        const val EARLY_MIN_METERS = 500.0
+        const val EARLY_MAX_METERS = 1_000.0
+
+        /** An opening prompt this much further away than the early mark leaves the early prompt to follow. */
+        const val OPENING_SHARE = 1.5
+
+        /** The lowest speed the moments are worked out for (50 km/h). */
+        const val TOWN_MPS = 50 / 3.6
         const val NEAR_MOTORWAY = 300.0
         const val MID_MOTORWAY = 1_000.0
         const val EARLY_MOTORWAY = 2_000.0
@@ -153,7 +182,6 @@ class VoiceGuide(
 
         /** Within this share of a motorway mark, the prompt says the mark itself. */
         const val MARK_SHARE = 0.9
-        const val EARLY_TOWN = 1_000.0
         const val CHAIN_METERS = 150.0
 
         /** The action in words; [withNames] false leaves out road and direction (for short list titles). */

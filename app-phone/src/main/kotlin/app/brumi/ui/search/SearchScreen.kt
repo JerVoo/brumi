@@ -54,6 +54,7 @@ import app.brumi.core.data.places.chargingFor
 import app.brumi.core.data.search.PlaceCategory
 import app.brumi.core.data.search.PlaceSearch
 import app.brumi.core.data.search.alongRoute
+import app.brumi.core.data.settings.MAX_MY_PLACES
 import app.brumi.core.data.settings.MyPlace
 import app.brumi.core.data.settings.SavedPlace
 import app.brumi.core.data.settings.SettingsRepository
@@ -131,6 +132,8 @@ data class SearchUiState(
     val charging: Map<Place, MapPlace> = emptyMap(),
     /** My places with an address, most used first: suggested before anything is typed. */
     val myPlaces: List<MyPlace> = emptyList(),
+    /** My places still has room for another place. */
+    val canAddPlace: Boolean = false,
 )
 
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
@@ -216,6 +219,7 @@ class SearchViewModel
                                 .sortedWith(
                                     compareByDescending<IndexedValue<MyPlace>> { it.value.uses }.thenBy { it.index },
                                 ).map { it.value },
+                        canAddPlace = app.myPlaces.size < MAX_MY_PLACES,
                     )
                 }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchUiState())
 
@@ -249,7 +253,12 @@ class SearchViewModel
 
 /** [onChosen] gets true when a destination was chosen, false when Thuis or Werk was stored. */
 @Composable
-fun SearchRoute(onBack: () -> Unit, onChosen: (SearchOutcome) -> Unit, viewModel: SearchViewModel = hiltViewModel()) {
+fun SearchRoute(
+    onBack: () -> Unit,
+    onChosen: (SearchOutcome) -> Unit,
+    onAddPlace: () -> Unit = {},
+    viewModel: SearchViewModel = hiltViewModel(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val query by viewModel.query.collectAsStateWithLifecycle()
     val category by viewModel.category.collectAsStateWithLifecycle()
@@ -286,6 +295,7 @@ fun SearchRoute(onBack: () -> Unit, onChosen: (SearchOutcome) -> Unit, viewModel
                 null
             },
         onPick = { onChosen(viewModel.choose(it)) },
+        onAddPlace = onAddPlace,
     )
 }
 
@@ -300,6 +310,7 @@ fun SearchScreen(
     spoken: String? = null,
     onVoice: (() -> Unit)? = null,
     onCategory: (PlaceCategory?) -> Unit = {},
+    onAddPlace: (() -> Unit)? = null,
 ) {
     val t = BrumiTheme.current
     val focus = remember { FocusRequester() }
@@ -402,6 +413,14 @@ fun SearchScreen(
                             iconKey = mine.icon,
                             onClick = { onPick(place) },
                         )
+                    }
+                    if (state.canAddPlace && onAddPlace != null) {
+                        item(key = "add-place") {
+                            t.slots.actionButton(
+                                ActionButtonParams("Plaats toevoegen", "pin_add", onAddPlace),
+                                Modifier.fillMaxWidth(),
+                            )
+                        }
                     }
                 }
                 items(state.results, key = { it.name + it.detail + it.point }) { place ->

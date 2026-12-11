@@ -8,6 +8,7 @@ import app.brumi.core.model.RouteManeuver
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class VoiceGuideTest {
@@ -41,15 +42,49 @@ class VoiceGuideTest {
         assertEquals(
             listOf(
                 "Volg de route. Over 1,5 kilometer, sla rechtsaf naar Domstraat.",
-                "Over 190 meter, sla rechtsaf naar Domstraat, en daarna sla linksaf naar Oudegracht.",
+                "Over 170 meter, sla rechtsaf naar Domstraat, en daarna sla linksaf naar Oudegracht.",
                 "Sla nu rechtsaf naar Domstraat, en daarna sla linksaf naar Oudegracht.",
                 "Sla nu linksaf naar Oudegracht.",
-                "Over 200 meter, bereik je je bestemming.",
+                "Over 160 meter, bereik je je bestemming.",
                 "Je bestemming ligt voor je.",
                 "Je hebt je bestemming bereikt.",
             ),
             prompts,
         )
+    }
+
+    @Test
+    fun `in town no early prompt, outside town one about half a minute before the turn`() {
+        fun prompts(r: Route): List<String> {
+            val engine = NavigationEngine(r)
+            val guide = VoiceGuide(r)
+            val fixes = runBlocking { RouteSimulator(r, speedUp = 1.0, tickMillis = 0).fixes().toList() }
+            return fixes.mapNotNull { guide.next(engine.update(it)) }
+        }
+        // At 50 km/h (the route above): after the opening prompt, the turn is next mentioned at 170 m.
+        assertEquals(
+            0,
+            prompts(route).count {
+                it.startsWith("Over") &&
+                    it.contains("Domstraat") &&
+                    !it.contains("1,5") &&
+                    it.contains("kilometer")
+            },
+        )
+        // At 80 km/h on the same roads: an early prompt between 500 m and 1 km, then one at about 270 m.
+        val fast =
+            route.copy(
+                maneuvers = route.maneuvers.map { it.copy(durationSeconds = it.lengthMeters / (80 / 3.6)) },
+                durationSeconds = route.lengthMeters / (80 / 3.6),
+            )
+        val early =
+            prompts(fast)
+                .drop(1)
+                .filter { it.contains("Domstraat") && it.startsWith("Over") }
+                .map { Regex("""Over (\d+) meter""").find(it)!!.groupValues[1].toInt() }
+        assertEquals(2, early.size)
+        assertTrue("early ${early[0]}", early[0] in 500..1_000)
+        assertTrue("near ${early[1]}", early[1] in 200..300)
     }
 
     @Test

@@ -181,8 +181,14 @@ private fun LandscapeHud(p: NavigationHudParams, modifier: Modifier) {
             Modifier.width(320.dp).fillMaxHeight().themedSurface(),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            ChangeFromTop(p.instruction, { it.maneuverKey }) { instruction ->
-                t.slots.instructionBanner(InstructionParams(instruction), Modifier.fillMaxWidth())
+            // As in portrait: far from the next turn the instruction folds into the speed row; a tap unfolds it.
+            SlideIn(!p.instructionCollapsed, Edge.TOP) {
+                ChangeFromTop(p.instruction, { it.maneuverKey }) { instruction ->
+                    t.slots.instructionBanner(
+                        InstructionParams(instruction, onClick = p.actions.onToggleInstruction),
+                        Modifier.fillMaxWidth(),
+                    )
+                }
             }
             Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 HudWarnings(p)
@@ -192,7 +198,11 @@ private fun LandscapeHud(p: NavigationHudParams, modifier: Modifier) {
         }
         Box(Modifier.weight(1f).fillMaxHeight()) {
             t.slots.mapControls(p.controlsParams(), Modifier.align(Alignment.TopEnd))
-            HudBottomItems(p, Modifier.align(Alignment.BottomStart).padding(end = 76.dp))
+            HudBottomItems(
+                p,
+                Modifier.align(Alignment.BottomStart).padding(end = 76.dp),
+                compact = p.instructionCollapsed,
+            )
         }
     }
 }
