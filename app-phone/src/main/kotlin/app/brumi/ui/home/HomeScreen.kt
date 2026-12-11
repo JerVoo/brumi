@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -268,12 +270,11 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions) {
         )
 
         Box(Modifier.fillMaxSize().safeDrawingPadding().padding(12.dp)) {
-            // Search, menu and quick picks.
+            // One column for search, quick picks and the bottom sheet, so they never overlap on a low screen.
             Column(
                 Modifier
-                    .align(
-                        Alignment.TopStart,
-                    ).then(if (landscape) Modifier.width(360.dp) else Modifier.fillMaxWidth()),
+                    .fillMaxHeight()
+                    .then(if (landscape) Modifier.width(360.dp) else Modifier.fillMaxWidth()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Row(
@@ -296,6 +297,38 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions) {
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     QUICK_PICKS.forEach { (label, icon) -> QuickPickChip(label, icon) { actions.onQuickPick(label) } }
+                }
+                // Recent destinations, below the quick picks; the sheet scrolls when the screen is too low for it.
+                Column(
+                    Modifier.weight(1f).fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Bottom),
+                ) {
+                    state.toast?.let { t.slots.toast(ToastParams(it), Modifier.fillMaxWidth()) }
+                    val chosen = state.chosen
+                    val resume = state.resume
+                    // One sheet at a time, sliding up from the bottom; none while the driver looks around the map.
+                    val sheet =
+                        when {
+                            chosen != null -> chosen
+                            resume != null -> resume
+                            state.selectedPlace != null -> null
+                            !state.mapMoved -> state.recent
+                            else -> null
+                        }
+                    SlideIn(sheet, Edge.BOTTOM, Modifier.weight(1f, fill = false)) { s ->
+                        Box(Modifier.verticalScroll(rememberScrollState())) {
+                            when (s) {
+                                is ChosenLocation -> ChosenSheet(s, actions)
+                                is Place -> ResumeSheet(s, actions)
+                                else -> RecentSheet(state.recent, actions)
+                            }
+                        }
+                    }
+                    Text(
+                        "© OpenStreetMap-bijdragers · OpenFreeMap" + if (t.map.imagery) " · $IMAGERY_CREDITS" else "",
+                        style = t.typography.caption,
+                        color = t.map.label,
+                    )
                 }
             }
             // Map buttons on the right.
@@ -337,37 +370,6 @@ fun HomeScreen(state: HomeUiState, actions: HomeActions) {
                 t.slots.actionButton(
                     ActionButtonParams(null, "locate", actions.onLocate, contentDescription = "Naar mijn locatie"),
                     Modifier,
-                )
-            }
-            // Recent destinations.
-            Column(
-                Modifier
-                    .align(if (landscape) Alignment.BottomStart else Alignment.BottomCenter)
-                    .then(if (landscape) Modifier.width(360.dp) else Modifier.fillMaxWidth().padding(end = 0.dp)),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                state.toast?.let { t.slots.toast(ToastParams(it), Modifier.fillMaxWidth()) }
-                val chosen = state.chosen
-                val resume = state.resume
-                // One sheet at a time, sliding up from the bottom; none while the driver looks around the map.
-                val sheet =
-                    when {
-                        chosen != null -> chosen
-                        resume != null -> resume
-                        !state.mapMoved -> state.recent
-                        else -> null
-                    }
-                SlideIn(sheet, Edge.BOTTOM) { s ->
-                    when (s) {
-                        is ChosenLocation -> ChosenSheet(s, actions)
-                        is Place -> ResumeSheet(s, actions)
-                        else -> RecentSheet(state.recent, actions)
-                    }
-                }
-                Text(
-                    "© OpenStreetMap-bijdragers · OpenFreeMap" + if (t.map.imagery) " · $IMAGERY_CREDITS" else "",
-                    style = t.typography.caption,
-                    color = t.map.label,
                 )
             }
             SlideIn(state.selectedPlace, Edge.BOTTOM) { selected ->

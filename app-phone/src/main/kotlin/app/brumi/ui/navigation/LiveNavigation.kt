@@ -40,6 +40,7 @@ import app.brumi.core.model.Route
 import app.brumi.core.model.ToastMessage
 import app.brumi.core.model.TrafficAlong
 import app.brumi.core.model.VehicleEnergy
+import app.brumi.core.model.WarningSound
 import app.brumi.core.model.toMark
 import app.brumi.core.navigation.AheadState
 import app.brumi.core.navigation.EnergyPlanner
@@ -379,7 +380,8 @@ class NavigationRun(
                                 limitKmh = road.signedLimitKmh ?: raw.state.speed.limitKmh,
                                 marginKmh = s.speedMarginKmh,
                             ),
-                        hazardAhead = road.hazard,
+                        // A kind the driver chose no sound for is not important to them: no warning in view either.
+                        hazardAhead = road.hazard?.takeIf { s.warnings[it.type].sound != WarningSound.NONE },
                         matrixBoard = road.matrixBoard,
                         sectionCheck = road.sectionCheck,
                     ),
@@ -398,6 +400,7 @@ class NavigationRun(
                 marginKmh = s.speedMarginKmh,
                 speakAll = s.spokenInstructions,
                 sectionTone = s.speedWarningSound,
+                warnings = s.warnings,
             ).forEach(speaker::alert)
         // Like the other warning tones: always, also with spoken instructions off.
         matrixAlerts.next(road.nextSign, u.state.speed.limitKmh)?.let(speaker::alert)
@@ -407,7 +410,8 @@ class NavigationRun(
                 update = u,
                 ahead = e.upcoming(u.distanceAlongMeters),
                 mapMarks =
-                    road.marks + listOfNotNull(limitMark(e.upcomingLimit(u.distanceAlongMeters), road.marks)),
+                    road.marks.filter { m -> m !is MapMark.Report || s.warnings[m.hazard.type].onMap } +
+                        listOfNotNull(limitMark(e.upcomingLimit(u.distanceAlongMeters), road.marks)),
             )
         }
         voice?.detail = s.voiceDetail

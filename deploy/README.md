@@ -7,7 +7,7 @@ alles onder één hostnaam:
 | Pad | Dienst |
 |---|---|
 | `/v1/…`, `/admin` | Brumi-server |
-| `/valhalla/…` | Valhalla (`/route`, `/trace_attributes`) |
+| `/valhalla/…` | Valhalla (`/route`, `/trace_attributes`, `/sources_to_targets`) |
 | `/photon/…` | Photon (`/api`, `/reverse`) |
 
 HTTPS regelt een reverse proxy ervoor (bijvoorbeeld Nginx Proxy Manager). De server geeft via `/v1/config` de

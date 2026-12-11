@@ -51,6 +51,7 @@ import androidx.navigation.toRoute
 import app.brumi.core.data.network.ServiceException
 import app.brumi.core.data.places.PlacesFeed
 import app.brumi.core.data.places.chargingFor
+import app.brumi.core.data.routing.Router
 import app.brumi.core.data.search.PlaceCategory
 import app.brumi.core.data.search.PlaceSearch
 import app.brumi.core.data.search.alongRoute
@@ -134,7 +135,13 @@ data class SearchUiState(
     val myPlaces: List<MyPlace> = emptyList(),
     /** My places still has room for another place. */
     val canAddPlace: Boolean = false,
-)
+    /** Driving distance in meters to the places shown, once the router has answered. */
+    val roadMeters: Map<GeoPoint, Int> = emptyMap(),
+) {
+    /** Over the road when known, otherwise as the crow flies. */
+    fun distanceTo(point: GeoPoint): String? =
+        roadMeters[point]?.let(Format::distance) ?: origin?.let { Format.distance(it.distanceTo(point).roundToInt()) }
+}
 
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 @HiltViewModel
@@ -147,7 +154,11 @@ class SearchViewModel
         private val trip: TripRepository,
         private val settings: SettingsRepository,
         private val places: PlacesFeed,
+        private val router: Router,
     ) : ViewModel() {
+        /** Driving distances already asked for, per start and place, so typing on does not ask again. */
+        private val roadCache = mutableMapOf<Pair<GeoPoint, GeoPoint>, Int>()
+
         val mode: SearchMode =
             savedState.toRoute<SearchDest>().let { d ->
                 SearchMode(
@@ -221,7 +232,26 @@ class SearchViewModel
                                 ).map { it.value },
                         canAddPlace = app.myPlaces.size < MAX_MY_PLACES,
                     )
+                }.transformLatest { s ->
+                    emit(s.copy(roadMeters = known(s)))
+                    val origin = s.origin ?: return@transformLatest
+                    val missing =
+                        (s.results.map { it.point } + s.myPlaces.mapNotNull { it.place?.point })
+                            .distinct()
+                            .filter { (origin to it) !in roadCache }
+                            .take(MAX_ROAD_DISTANCES)
+                    if (s.loading || missing.isEmpty()) return@transformLatest
+                    // A failed answer keeps the distances as the crow flies.
+                    runCatching { router.roadDistances(origin, missing) }.getOrNull()?.let { meters ->
+                        missing.zip(meters).forEach { (p, m) -> if (m != null) roadCache[origin to p] = m }
+                        emit(s.copy(roadMeters = known(s)))
+                    }
                 }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchUiState())
+
+        private fun known(s: SearchUiState): Map<GeoPoint, Int> {
+            val origin = s.origin ?: return emptyMap()
+            return roadCache.filterKeys { it.first == origin }.mapKeys { it.key.second }
+        }
 
         /** The name of the place whose address is chosen, for the placeholder. */
         val placeName: StateFlow<String?> =
@@ -409,7 +439,7 @@ fun SearchScreen(
                         ListRow(
                             title = mine.name,
                             subtitle = listOf(place.name, place.detail).filter { it.isNotBlank() }.joinToString(", "),
-                            trailing = state.origin?.let { Format.distance(it.distanceTo(place.point).roundToInt()) },
+                            trailing = state.distanceTo(place.point),
                             iconKey = mine.icon,
                             onClick = { onPick(place) },
                         )
@@ -432,7 +462,7 @@ fun SearchScreen(
                             listOfNotNull(live?.summary, place.detail.ifBlank { null })
                                 .joinToString(" · ")
                                 .ifEmpty { null },
-                        trailing = state.origin?.let { Format.distance(it.distanceTo(place.point).roundToInt()) },
+                        trailing = state.distanceTo(place.point),
                         iconKey = mode.category?.iconKey ?: "pin",
                         onClick = { onPick(place) },
                     )
@@ -443,3 +473,6 @@ fun SearchScreen(
 }
 
 private const val NOTHING_FOUND = "Niets gevonden in Nederland, België, Luxemburg of Duitsland."
+
+/** One matrix request is enough for a page of results and My places. */
+private const val MAX_ROAD_DISTANCES = 25

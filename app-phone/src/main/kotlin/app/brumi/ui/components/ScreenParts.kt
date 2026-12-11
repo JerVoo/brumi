@@ -12,8 +12,14 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -34,8 +40,25 @@ val BoxWithConstraintsScope.isLandscape: Boolean get() = maxWidth > maxHeight
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     val t = BrumiTheme.current
-    Text(t.typography.transform(text), style = t.typography.headline, color = t.colors.onPanel, modifier = modifier)
+    // One line: a long word in a wide display font shrinks rather than breaking in the middle.
+    var scale by remember(text, t) { mutableFloatStateOf(1f) }
+    var fits by remember(text, t) { mutableStateOf(false) }
+    val style = t.typography.headline
+    Text(
+        t.typography.transform(text),
+        style = style.copy(fontSize = style.fontSize * scale),
+        color = t.colors.onPanel,
+        maxLines = 1,
+        softWrap = false,
+        onTextLayout = {
+            if (it.hasVisualOverflow && scale > MIN_TITLE_SCALE) scale *= TITLE_SHRINK else fits = true
+        },
+        modifier = modifier.drawWithContent { if (fits) drawContent() },
+    )
 }
+
+private const val MIN_TITLE_SCALE = 0.6f
+private const val TITLE_SHRINK = 0.92f
 
 /** A row in a list: optional icon, title, subtitle and a value on the right. */
 @Composable

@@ -25,6 +25,7 @@ import app.brumi.core.model.MapPlace
 import app.brumi.core.model.Place
 import app.brumi.core.model.RoadClosure
 import app.brumi.core.model.VoiceDetail
+import app.brumi.core.model.WarningPrefs
 import app.brumi.core.navigation.TrackReplay
 import app.brumi.trip.IncomingLinks
 import app.brumi.trip.LocationSource
@@ -287,6 +288,8 @@ class AppViewModel
         fun setSatellite(on: Boolean) = launch { settingsRepository.setSatellite(on) }
 
         fun setVoiceDetail(detail: VoiceDetail) = launch { settingsRepository.setVoiceDetail(detail) }
+
+        fun setWarnings(warnings: WarningPrefs) = launch { settingsRepository.setWarnings(warnings) }
 
         fun setRoutePreference(preference: RoutePreference) =
             launch {

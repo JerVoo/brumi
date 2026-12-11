@@ -929,6 +929,25 @@ private fun DefaultActionButton(p: ActionButtonParams, modifier: Modifier) {
         ) {
             p.iconKey?.let { ThemedIcon(it, p.iconTint ?: ink, size = 24.dp) }
         }
+    } else if (p.stacked) {
+        Column(
+            modifier
+                .heightIn(min = 88.dp)
+                .themedSurface(role, shape = t.shapes.controlShape, withEffect = false)
+                .clickable(role = Role.Button, onClick = p.onClick)
+                .padding(horizontal = 8.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+        ) {
+            p.iconKey?.let { ThemedIcon(it, p.iconTint ?: ink, size = 32.dp) }
+            Text(
+                t.typography.transform(p.label),
+                style = t.typography.label.copy(fontSize = 15.sp),
+                color = ink,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+            )
+        }
     } else {
         Row(
             modifier

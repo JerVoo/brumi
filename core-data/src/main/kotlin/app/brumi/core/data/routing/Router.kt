@@ -20,6 +20,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
+import kotlin.math.roundToInt
 
 /** What a route is best at; the driver's standard is set in the menu, the others are offered beside it. */
 enum class RoutePreference(val label: String, val description: String) {
@@ -57,6 +58,9 @@ interface Router {
         heading: Double? = null,
         alternates: Int = 2,
     ): List<Route>
+
+    /** The driving distance in meters from [from] to each of [to]; null where it is not known. */
+    suspend fun roadDistances(from: GeoPoint, to: List<GeoPoint>): List<Int?> = to.map { null }
 }
 
 /** Car routes from a Valhalla server, with Dutch instructions. */
@@ -77,6 +81,19 @@ class ValhallaRouter(
         val others =
             response["alternates"]?.jsonArray.orEmpty().mapNotNull { it.jsonObject["trip"]?.jsonObject }
         return (listOf(trip) + others).map { parse(it, to, options.via) }
+    }
+
+    /** One matrix request for all of [to], so a list of search results costs a single call. */
+    override suspend fun roadDistances(from: GeoPoint, to: List<GeoPoint>): List<Int?> {
+        if (to.isEmpty()) return emptyList()
+        val request =
+            buildJsonObject {
+                put("sources", buildJsonArray { add(location(from)) })
+                put("targets", buildJsonArray { to.forEach { add(location(it)) } })
+                put("costing", "auto")
+            }
+        val response = http.post("${baseUrl.trimEnd('/')}/sources_to_targets", request.toString()).jsonObject
+        return parseDistances(response, to.size)
     }
 
     private fun location(
@@ -421,3 +438,22 @@ object Polyline {
 
 private const val ECO_TOP_SPEED = 100
 private const val ECO_USE_DISTANCE = 0.4
+
+/** Meters per target from a Valhalla matrix answer (kilometers there); null for a target it could not reach. */
+internal fun parseDistances(response: JsonObject, count: Int): List<Int?> {
+    val row =
+        response["sources_to_targets"]
+            ?.jsonArray
+            ?.firstOrNull()
+            ?.jsonArray
+            .orEmpty()
+    val byIndex =
+        row
+            .mapNotNull { cell ->
+                val o = cell.jsonObject
+                val index = o["to_index"]?.jsonPrimitive?.intOrNull ?: return@mapNotNull null
+                val km = o["distance"]?.jsonPrimitive?.doubleOrNull ?: return@mapNotNull null
+                index to (km * 1000).roundToInt()
+            }.toMap()
+    return List(count) { byIndex[it] }
+}

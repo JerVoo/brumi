@@ -89,6 +89,8 @@ data class ActionButtonParams(
     val iconTint: Color? = null,
     /** Larger, chip-shaped button for the main action of a panel (Stop). */
     val prominent: Boolean = false,
+    /** A tile with the icon above the label, for a grid of choices (vehicle type, plug). */
+    val stacked: Boolean = false,
 )
 
 data class ReportTileParams(val type: ReportType, val onClick: () -> Unit)

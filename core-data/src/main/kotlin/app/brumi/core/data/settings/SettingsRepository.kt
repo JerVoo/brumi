@@ -16,6 +16,7 @@ import app.brumi.core.model.Place
 import app.brumi.core.model.Vehicle
 import app.brumi.core.model.VehicleType
 import app.brumi.core.model.VoiceDetail
+import app.brumi.core.model.WarningPrefs
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -70,6 +71,8 @@ data class AppSettings(
     val routePreference: RoutePreference = RoutePreference.FASTEST,
     /** How much the spoken instructions say. */
     val voiceDetail: VoiceDetail = VoiceDetail.NORMAL,
+    /** Per kind of warning: on the map or not, and what the driver hears. */
+    val warnings: WarningPrefs = WarningPrefs(),
     /** Thuis, Werk and the driver's own places, in the driver's order. */
     val myPlaces: List<MyPlace> = myPlaces(home, work, emptyList(), emptyList(), emptyMap()),
 ) {
@@ -115,6 +118,7 @@ class SettingsRepository
                     voiceDetail =
                         p[VOICE_DETAIL]?.let { v -> VoiceDetail.entries.firstOrNull { it.name == v } }
                             ?: VoiceDetail.NORMAL,
+                    warnings = p[WARNINGS]?.let(WarningPrefs::decode) ?: WarningPrefs(),
                     myPlaces =
                         myPlaces(
                             p[HOME]?.let(::decodePlace),
@@ -271,6 +275,10 @@ class SettingsRepository
             store.edit { it[VOICE_DETAIL] = detail.name }
         }
 
+        suspend fun setWarnings(warnings: WarningPrefs) {
+            store.edit { it[WARNINGS] = warnings.encode() }
+        }
+
         suspend fun setRoutePreference(preference: RoutePreference) {
             store.edit { it[ROUTE_PREFERENCE] = preference.name }
         }
@@ -322,6 +330,7 @@ class SettingsRepository
             val MY_PLACES = stringPreferencesKey("my_places")
             val ROUTE_PREFERENCE = stringPreferencesKey("route_preference")
             val VOICE_DETAIL = stringPreferencesKey("voice_detail")
+            val WARNINGS = stringPreferencesKey("warnings")
             val PLACE_ORDER = stringPreferencesKey("my_places_order")
             val PLACE_USES = stringPreferencesKey("my_places_uses")
             val WORK = stringPreferencesKey("work")

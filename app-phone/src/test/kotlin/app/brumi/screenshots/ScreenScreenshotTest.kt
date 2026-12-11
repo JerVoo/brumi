@@ -422,6 +422,9 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
     fun menuVoice() = shoot("menu-instructies") { Menu(MenuPage.VOICE) }
 
     @Test
+    fun menuWarnings() = shoot("menu-waarschuwingen") { Menu(MenuPage.WARNINGS) }
+
+    @Test
     fun searchMyPlaces() =
         shoot("zoeken") {
             SearchScreen(
