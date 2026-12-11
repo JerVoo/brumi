@@ -77,6 +77,7 @@ import app.brumi.core.model.VoiceDetail
 import app.brumi.core.model.WarningPref
 import app.brumi.core.model.WarningPrefs
 import app.brumi.core.model.WarningSound
+import app.brumi.core.navigation.RoadAhead
 import app.brumi.core.navigation.VoiceGuide
 import app.brumi.core.theme.BrumiTheme
 import app.brumi.core.theme.ThemeSpec
@@ -131,6 +132,10 @@ data class MenuUiState(
 )
 
 data class MenuActions(
+    /** Plays the sample prompts of a level of spoken instructions. */
+    val onPreviewVoice: (VoiceDetail) -> Unit = { _ -> },
+    /** Plays what a kind of warning sounds like with the chosen sound. */
+    val onPreviewWarning: (ReportType, WarningSound) -> Unit = { _, _ -> },
     val onTheme: (String) -> Unit = {},
     val onDayNight: (DayNightMode) -> Unit = {},
     val onSpoken: (Boolean) -> Unit = {},
@@ -249,6 +254,8 @@ fun MenuRoute(
                 onRemoveVehicle = appViewModel::removeVehicle,
                 onRoutePreference = appViewModel::setRoutePreference,
                 onVoiceDetail = appViewModel::setVoiceDetail,
+                onPreviewVoice = appViewModel::previewVoice,
+                onPreviewWarning = appViewModel::previewWarning,
                 onLaneGuidance = appViewModel::setLaneGuidance,
                 onWarnings = appViewModel::setWarnings,
                 onSaveMyPlace = appViewModel::saveMyPlace,
@@ -307,6 +314,8 @@ fun MenuScreen(
     state: MenuUiState,
     actions: MenuActions,
     initialPage: MenuPage = MenuPage.MAIN,
+    /** The kind of warning on the warning page, when it opens there. */
+    initialWarning: ReportType = ReportType.SPEED_CAMERA,
     /** Open the editor for a new place in My places; back leads to the list of places. */
     addPlace: Boolean = false,
 ) {
@@ -319,7 +328,7 @@ fun MenuScreen(
     val newPlace = remember { if (addPlace) newMyPlace() else null }
     var placeId by rememberSaveable { mutableStateOf(newPlace?.id) }
     var draft by remember { mutableStateOf(newPlace) }
-    var warningType by rememberSaveable { mutableStateOf(ReportType.SPEED_CAMERA) }
+    var warningType by rememberSaveable { mutableStateOf(initialWarning) }
     BackHandler(enabled = page != MenuPage.MAIN) { page = page.parent }
     ThemedBackground(Modifier.fillMaxSize()) {
         Column(
@@ -1089,7 +1098,7 @@ private fun WarningKinds(state: MenuUiState, onOpen: (ReportType) -> Unit) {
     WARNING_ORDER.forEach { type ->
         val pref = state.warnings[type]
         ListRow(
-            title = type.label,
+            title = type.fullName,
             subtitle = warningSummary(pref),
             trailing = "›",
             onClick = { onOpen(type) },
@@ -1102,15 +1111,16 @@ private fun WarningKinds(state: MenuUiState, onOpen: (ReportType) -> Unit) {
 private fun WarningPage(type: ReportType, state: MenuUiState, actions: MenuActions) {
     val t = BrumiTheme.current
     val pref = state.warnings[type]
-    GroupTitle(type.label)
+    GroupTitle(type.fullName)
     ToggleRow(
         "Op de kaart tonen",
         pref.onMap,
         { on -> actions.onWarnings(state.warnings.with(type, pref.copy(onMap = on))) },
     )
     MapPreview(
-        if (pref.onMap) "Zo staat een ${type.label.lowercase()} op de kaart." else "Niet op de kaart.",
+        if (pref.onMap) "Zo staat het op de kaart." else "Niet op de kaart.",
         hazard = if (pref.onMap) sampleHazard(type) else null,
+        stretch = pref.onMap && type in RoadAhead.STRETCH_TYPES,
     )
     GroupTitle("Wat je hoort")
     WarningSound.entries.forEach { sound ->
@@ -1121,6 +1131,11 @@ private fun WarningPage(type: ReportType, state: MenuUiState, actions: MenuActio
             onClick = { actions.onWarnings(state.warnings.with(type, pref.copy(sound = sound))) },
         )
     }
+    if (pref.sound != WarningSound.NONE) {
+        ListenButton(
+            if (pref.sound == WarningSound.SPOKEN) "Beluister toon en zin" else "Beluister de toon",
+        ) { actions.onPreviewWarning(type, pref.sound) }
+    }
     if (type.isEnforcement) {
         Text(
             "In Duitsland toont Brumi geen flitsers en controles, wat je hier ook kiest.",
@@ -1128,6 +1143,18 @@ private fun WarningPage(type: ReportType, state: MenuUiState, actions: MenuActio
             color = t.colors.onPanel,
         )
     }
+}
+
+/** Plays a sample of a setting: a voice level, or a warning's tone and line. */
+@Composable
+private fun ListenButton(
+    label: String,
+    onClick: () -> Unit,
+) {
+    BrumiTheme.current.slots.actionButton(
+        ActionButtonParams(label, "volume", onClick),
+        Modifier.fillMaxWidth().padding(bottom = 8.dp),
+    )
 }
 
 /** The charging locations and fuel stations the switches put on the map, as the map draws them zoomed in. */
@@ -1154,6 +1181,7 @@ private fun MapPreview(
     caption: String,
     hazard: Hazard? = null,
     places: List<MapPlaceParams> = emptyList(),
+    stretch: Boolean = false,
 ) {
     val t = BrumiTheme.current
     GroupTitle("Voorbeeld")
@@ -1164,6 +1192,7 @@ private fun MapPreview(
             .clip(t.shapes.controlShape),
         hazard = hazard,
         places = places,
+        stretch = stretch,
     )
     Text(
         caption,
@@ -1173,14 +1202,19 @@ private fun MapPreview(
     )
 }
 
-/** A warning of [type] as the map shows it; cameras with their limit. */
+/**
+ * A warning of [type] with the text the map gives it: a jam its delay (as RoadAhead), roadworks and closures the
+ * description from NDW with how long they last, a driver's report its kind.
+ */
 private fun sampleHazard(type: ReportType) =
-    Hazard(
-        type = type,
-        label = type.label,
-        distanceMeters = 0,
-        limitKmh = 100.takeIf { type == ReportType.SPEED_CAMERA || type == ReportType.AVERAGE_SPEED_CHECK },
-    )
+    when (type) {
+        ReportType.TRAFFIC_JAM -> Hazard(type, "Vertraging +8 min", 0)
+        ReportType.ROADWORK ->
+            Hazard(type, RoadAhead.eventLabel(type, "Werkzaamheden", 1_200.0), 0, until = "tot vr 18:00")
+        ReportType.ROAD_CLOSED ->
+            Hazard(type, RoadAhead.eventLabel(type, "Weg dicht", 800.0), 0, until = "tot morgen 06:00")
+        else -> Hazard(type, type.label, 0)
+    }
 
 private val SAMPLE_CHARGER =
     MapPlace(
@@ -1232,5 +1266,6 @@ private fun VoicePage(state: MenuUiState, actions: MenuActions) {
             color = t.colors.onPanelMuted,
             modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 8.dp),
         )
+        ListenButton("Beluister ${d.label.lowercase()}") { actions.onPreviewVoice(d) }
     }
 }

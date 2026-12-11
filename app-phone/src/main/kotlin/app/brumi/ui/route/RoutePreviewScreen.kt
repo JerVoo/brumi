@@ -45,7 +45,9 @@ import app.brumi.core.model.Place
 import app.brumi.core.model.ReportType
 import app.brumi.core.model.Route
 import app.brumi.core.model.TrafficAlong
+import app.brumi.core.model.stretchAlong
 import app.brumi.core.model.untilLabel
+import app.brumi.core.navigation.RoadAhead
 import app.brumi.core.theme.BrumiTheme
 import app.brumi.core.theme.components.themedSurface
 import app.brumi.core.theme.slots.ActionButtonParams
@@ -559,8 +561,21 @@ fun RoutePreviewScreen(
 /** Jams (with the minutes they cost), closures, roadworks and accidents along [route], as callouts. */
 internal fun delayMarks(route: Route, along: TrafficAlong): List<MapMark> {
     val events =
-        along.events.filter { it.type in DELAY_TYPES }.map { e ->
-            MapMark.Report(e.point, Hazard(e.type, e.description, 0, until = untilLabel(e.until)))
+        along.events.filter { it.type in DELAY_TYPES }.flatMap { e ->
+            listOfNotNull(
+                MapMark.Report(
+                    e.point,
+                    Hazard(
+                        e.type,
+                        RoadAhead.eventLabel(e.type, e.description, e.lengthMeters),
+                        0,
+                        until = untilLabel(e.until),
+                    ),
+                ),
+                e.takeIf { it.type in RoadAhead.STRETCH_TYPES }?.let {
+                    stretchAlong(route.points, it.alongMeters, it.lengthMeters, it.type)
+                },
+            )
         }
     val jams =
         along.jams.filter { it.jam || it.delaySeconds >= MIN_SHOWN_DELAY_S }.map { j ->

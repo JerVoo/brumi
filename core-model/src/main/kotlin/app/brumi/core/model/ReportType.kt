@@ -18,6 +18,9 @@ enum class ReportType(val key: String, val label: String, val subtypes: List<Str
     BREAKDOWN("pech", "Pech", listOf("Vluchtstrook", "Rijstrook")),
     ;
 
+    /** The whole name, where there is room for it (settings): "Werkzaamheden" instead of the tile's "Werk". */
+    val fullName: String get() = if (this == ROADWORK) "Werkzaamheden" else label
+
     /** Enforcement reports are hidden and cannot be placed in Germany (StVO § 23 lid 1c). */
     val isEnforcement: Boolean get() = this == SPEED_CAMERA || this == POLICE || this == AVERAGE_SPEED_CHECK
 

@@ -55,10 +55,27 @@ class RoadAheadTest {
     }
 
     @Test
+    fun `roadworks are drawn along the route from start to end`() {
+        // A straight route east along the 52nd parallel, about 6.9 km per 0.1 degree.
+        ahead.line = listOf(GeoPoint(52.0, 5.0), GeoPoint(52.0, 5.1))
+        val stretch =
+            ahead
+                .at(0.0, true, true)
+                .marks
+                .filterIsInstance<MapMark.Stretch>()
+                .single()
+        assertEquals(ReportType.ROADWORK, stretch.type)
+        val length = stretch.points.zipWithNext { a, b -> a.distanceTo(b) }.sum()
+        assertEquals(400.0, length, 1.0)
+        assertEquals(2_600.0, GeoPoint(52.0, 5.0).distanceTo(stretch.points.first()), 1.0)
+        ahead.line = emptyList()
+    }
+
+    @Test
     fun `map marks ahead without enforcement in germany`() {
         val marks = ahead.at(0.0, true, true).marks
         assertEquals(
-            setOf("Flitser", "Werk in uitvoering", "File"),
+            setOf("Flitser", "Werk in uitvoering · 400 m", "File"),
             marks.filterIsInstance<MapMark.Report>().mapTo(mutableSetOf()) {
                 it.hazard.label
             },

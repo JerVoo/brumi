@@ -1,8 +1,10 @@
 package app.brumi.core.navigation
 
+import app.brumi.core.model.Format
 import app.brumi.core.model.GeoPoint
 import app.brumi.core.model.Hazard
 import app.brumi.core.model.JamStretch
+import app.brumi.core.model.MIN_STRETCH_METERS
 import app.brumi.core.model.MapMark
 import app.brumi.core.model.MatrixAspect
 import app.brumi.core.model.MatrixBoardInfo
@@ -11,6 +13,7 @@ import app.brumi.core.model.RoadReport
 import app.brumi.core.model.RouteReport
 import app.brumi.core.model.SectionCheck
 import app.brumi.core.model.TrafficAlong
+import app.brumi.core.model.stretchAlong
 import app.brumi.core.model.untilLabel
 import kotlin.math.roundToInt
 
@@ -51,6 +54,9 @@ class RoadAhead(
 
     /** Where a distance along the route is on the map (set with the route); jams are drawn there. */
     var pointAt: (Double) -> GeoPoint? = { null }
+
+    /** The route's line (set with the route): roadworks and closures are drawn along it from start to end. */
+    var line: List<GeoPoint> = emptyList()
 
     /** Reports placed by this device (no question about those) and reports already answered. */
     val own = mutableSetOf<String>()
@@ -172,16 +178,21 @@ class RoadAhead(
                 } +
                 traffic.events
                     .filter { ahead(it.alongMeters, MARK_REACH) }
-                    .map { e ->
-                        MapMark.Report(
-                            e.point,
-                            Hazard(
-                                e.type,
-                                e.description,
-                                (e.alongMeters - alongMeters).coerceAtLeast(0.0).toInt(),
-                                until = untilLabel(e.until),
+                    .flatMap { e ->
+                        listOfNotNull(
+                            MapMark.Report(
+                                e.point,
+                                Hazard(
+                                    e.type,
+                                    eventLabel(e.type, e.description, e.lengthMeters),
+                                    (e.alongMeters - alongMeters).coerceAtLeast(0.0).toInt(),
+                                    until = untilLabel(e.until),
+                                ),
+                                focus = e.id == nearest?.second,
                             ),
-                            focus = e.id == nearest?.second,
+                            e.takeIf { it.type in STRETCH_TYPES }?.let {
+                                stretchAlong(line, it.alongMeters, it.lengthMeters, it.type)
+                            },
                         )
                     } +
                 jamsAhead
@@ -253,7 +264,22 @@ class RoadAhead(
         fun signedLimit(aspects: List<MatrixAspect>): Int? =
             aspects.filterIsInstance<MatrixAspect.SpeedLimit>().filter { it.redRing }.minOfOrNull { it.kmh }
 
-        fun label(r: RoadReport): String = r.subtype?.let { "${r.type.label} · $it" } ?: r.type.label
+        /** Roadworks and closures are drawn over their whole length on the map. */
+        val STRETCH_TYPES = setOf(ReportType.ROADWORK, ReportType.ROAD_CLOSED)
+
+        /** An incident's line on the map, with its length for roadworks and closures: "Werkzaamheden · 2,3 km". */
+        fun eventLabel(
+            type: ReportType,
+            description: String,
+            lengthMeters: Double,
+        ): String =
+            if (type in STRETCH_TYPES && lengthMeters >= MIN_STRETCH_METERS) {
+                "$description · ${Format.distance(lengthMeters.roundToInt())}"
+            } else {
+                description
+            }
+
+        fun label(r: RoadReport): String = r.subtype?.let { "${r.type.fullName} · $it" } ?: r.type.fullName
 
         /** A short line under the matrix board: what the driver should do. */
         fun advice(aspects: List<MatrixAspect>): String? {

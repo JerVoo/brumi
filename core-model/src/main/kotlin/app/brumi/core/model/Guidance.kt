@@ -144,6 +144,29 @@ sealed interface MapMark {
 
     /** A charging location or fuel station; shown from a city zoom level on. */
     data class Place(override val point: GeoPoint, val place: MapPlace) : MapMark
+
+    /** Where roadworks or a closure of [type] run along the road, from start to end; drawn as a line, not a marker. */
+    data class Stretch(val points: List<GeoPoint>, val type: ReportType) : MapMark {
+        override val point: GeoPoint get() = points.first()
+    }
+}
+
+/** Shorter than this, a stretch is only its marker: a line of a few metres says nothing. */
+const val MIN_STRETCH_METERS = 50.0
+
+/**
+ * The stretch of a [type] event from [fromMeters] along [line] for [lengthMeters], or null when it is too short to
+ * draw.
+ */
+fun stretchAlong(
+    line: List<GeoPoint>,
+    fromMeters: Double,
+    lengthMeters: Double,
+    type: ReportType,
+): MapMark.Stretch? {
+    if (lengthMeters < MIN_STRETCH_METERS) return null
+    val points = line.between(fromMeters, fromMeters + lengthMeters)
+    return if (points.size >= 2) MapMark.Stretch(points, type) else null
 }
 
 /**

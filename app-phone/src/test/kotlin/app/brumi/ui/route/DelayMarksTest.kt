@@ -30,8 +30,12 @@ class DelayMarksTest {
                         JamStretch(1_000.0, 1_200.0, 60, jam = false, delaySeconds = 10),
                     ),
             )
-        val marks = delayMarks(route, along).filterIsInstance<MapMark.Report>()
-        assertEquals(listOf("File +4 min", "Werk in uitvoering"), marks.map { it.hazard.label })
+        val all = delayMarks(route, along)
+        val marks = all.filterIsInstance<MapMark.Report>()
+        assertEquals(listOf("File +4 min", "Werk in uitvoering · 500 m"), marks.map { it.hazard.label })
         assertEquals(5.1, marks.first().point.lon, 0.001)
+        // The roadworks also as a line over their 500 m on the route.
+        val stretch = all.filterIsInstance<MapMark.Stretch>().single()
+        assertEquals(500.0, stretch.points.zipWithNext { x, y -> x.distanceTo(y) }.sum(), 1.0)
     }
 }

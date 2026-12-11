@@ -467,6 +467,10 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
     fun menuWarning() = shoot("menu-waarschuwing") { Menu(MenuPage.WARNING) }
 
     @Test
+    fun menuWarningRoadwork() =
+        shoot("menu-waarschuwing-werk") { Menu(MenuPage.WARNING, warning = ReportType.ROADWORK) }
+
+    @Test
     fun menuMap() = shoot("menu-kaart") { Menu(MenuPage.MAP) }
 
     @Test
@@ -492,7 +496,10 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
         }
 
     @Composable
-    private fun Menu(page: MenuPage) {
+    private fun Menu(
+        page: MenuPage,
+        warning: ReportType = ReportType.SPEED_CAMERA,
+    ) {
         MenuScreen(
             MenuUiState(
                 themes = registry.themes,
@@ -513,6 +520,7 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
             ),
             MenuActions(),
             initialPage = page,
+            initialWarning = warning,
         )
     }
 

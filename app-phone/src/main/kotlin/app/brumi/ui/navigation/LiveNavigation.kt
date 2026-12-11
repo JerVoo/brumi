@@ -211,6 +211,7 @@ class NavigationRun(
         }
         e.delayAhead = { along -> ahead.traffic.delayAhead(along) }
         ahead.pointAt = e::pointAlong
+        ahead.line = route.points
         refreshRoad(route)
         _state.update { it.copy(route = route, reroute = null) }
         alternative = null
@@ -413,7 +414,13 @@ class NavigationRun(
                 update = u,
                 ahead = e.upcoming(u.distanceAlongMeters),
                 mapMarks =
-                    road.marks.filter { m -> m !is MapMark.Report || s.warnings[m.hazard.type].onMap } +
+                    road.marks.filter { m ->
+                        when (m) {
+                            is MapMark.Report -> s.warnings[m.hazard.type].onMap
+                            is MapMark.Stretch -> s.warnings[m.type].onMap
+                            else -> true
+                        }
+                    } +
                         listOfNotNull(limitMark(e.upcomingLimit(u.distanceAlongMeters), road.marks)),
             )
         }

@@ -12,6 +12,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.layout.layout
@@ -60,15 +61,18 @@ fun PlaceholderMap(
 ) = MapScene(modifier, scene, showRoute, showTraffic, hazard, showVehicle, anchor, zoom)
 
 /**
- * A small piece of the city, centred on the hazard's place, with what the theme draws there: the [hazard]'s
- * callout and charging locations or fuel stations ([places], on fixed spots). For settings, to show what a
- * choice puts on the map.
+ * A small piece of the city with what the theme draws on the map: the [hazard]'s callout on a road and
+ * charging locations or fuel stations ([places]). For settings, to show what a choice puts on the map. Everything
+ * stands on fixed spots in the sample's own box, left of the middle with its label to the right, so a long label
+ * stays inside on a narrow phone too.
  */
 @Composable
 fun MapSample(
     modifier: Modifier = Modifier,
     hazard: Hazard? = null,
     places: List<MapPlaceParams> = emptyList(),
+    /** Draw the hazard's stretch along the road from its place, as roadworks and closures are drawn. */
+    stretch: Boolean = false,
 ) = MapScene(
     modifier,
     PlaceholderScene.City,
@@ -78,9 +82,17 @@ fun MapSample(
     showVehicle = false,
     anchor = MapAnchor(),
     zoom = 1f,
-    focus = CityWorld.hazard + Offset(0f, 18f),
-    places = places.zip(CityWorld.placeSpots),
+    focus = CityWorld.hazard to Offset(HAZARD_AT, 0.5f),
+    places = places.zip(PLACE_SPOTS),
+    stretch = stretch,
 )
+
+/** How far a sample stretch runs down the road, in world units. */
+private const val STRETCH_LENGTH = 58f
+
+/** Where [MapSample] puts things, as fractions of its width and height. */
+private const val HAZARD_AT = 0.3f
+private val PLACE_SPOTS = listOf(Offset(0.1f, 0.3f), Offset(0.1f, 0.72f))
 
 @Composable
 private fun MapScene(
@@ -92,9 +104,11 @@ private fun MapScene(
     showVehicle: Boolean,
     anchor: MapAnchor,
     zoom: Float,
-    /** The world point in the middle, instead of the vehicle at [anchor]. */
-    focus: Offset? = null,
+    /** A world point and where it stands in the box (fractions), instead of the vehicle at [anchor]. */
+    focus: Pair<Offset, Offset>? = null,
+    /** Places with where they stand in the box (fractions). */
     places: List<Pair<MapPlaceParams, Offset>> = emptyList(),
+    stretch: Boolean = false,
 ) {
     val theme = BrumiTheme.current
     val measurer = rememberTextMeasurer()
@@ -110,7 +124,8 @@ private fun MapScene(
         val scale = (if (w <= h) w / WORLD_WIDTH else unit * 1.05f) * zoom
         val origin =
             if (focus != null) {
-                Offset(w / 2 - focus.x * scale, h / 2 - focus.y * scale)
+                val (point, at) = focus
+                Offset(at.x * w - point.x * scale, at.y * h - point.y * scale)
             } else {
                 Offset(anchor.x * w - world.vehicle.x * scale, anchor.y * h - world.vehicle.y * scale)
             }
@@ -123,6 +138,23 @@ private fun MapScene(
             }) {
                 world.draw(painter, showRoute, showTraffic)
                 painter.finish()
+            }
+            if (stretch && hazard != null) {
+                // As the map style draws a stretch: the hazard colour dashed on a casing, a dot at both ends.
+                val from = painter.toScreen(world.hazard)
+                val to = painter.toScreen(world.hazard + Offset(0f, STRETCH_LENGTH))
+                drawLine(theme.map.land, from, to, 9.dp.toPx())
+                drawLine(
+                    theme.map.hazard,
+                    from,
+                    to,
+                    6.dp.toPx(),
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(9.dp.toPx(), 4.5.dp.toPx())),
+                )
+                listOf(from, to).forEach { end ->
+                    drawCircle(theme.map.land, 6.dp.toPx(), end)
+                    drawCircle(theme.map.hazard, 4.dp.toPx(), end)
+                }
             }
             painter.texts.forEach { shield ->
                 val layout = measurer.measure(shield.text, shieldStyle.copy(color = shield.color))
@@ -152,7 +184,8 @@ private fun MapScene(
                 Placed(at, scale, origin) { ornament(MapDecorationParams(i), Modifier) }
             }
         }
-        places.forEach { (params, at) ->
+        places.forEach { (params, spot) ->
+            val at = Offset((spot.x * w - origin.x) / scale, (spot.y * h - origin.y) / scale)
             Placed(at, scale, origin) { theme.slots.mapPlace(params, Modifier) }
         }
         if (hazard != null) {
@@ -218,9 +251,6 @@ internal interface MapWorld {
 internal object CityWorld : MapWorld {
     override val vehicle = Offset(195f, 628f)
     override val hazard = Offset(195f, 452f)
-
-    /** Where [MapSample] puts charging locations and fuel stations: on the streets around the hazard. */
-    val placeSpots = listOf(Offset(70f, 430f), Offset(320f, 470f), Offset(70f, 520f))
     override val decorations =
         listOf(
             Offset(28f, 640f),
