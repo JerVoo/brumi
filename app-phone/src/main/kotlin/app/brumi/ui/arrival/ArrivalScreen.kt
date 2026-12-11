@@ -23,6 +23,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -137,6 +138,8 @@ fun ArrivalRoute(
 @Composable
 fun ArrivalScreen(state: ArrivalState, actions: ArrivalActions) {
     val t = BrumiTheme.current
+    // Section headings in the title font, a step smaller than the title.
+    val heading = t.typography.headline.copy(fontSize = 17.sp, lineHeight = 22.sp)
     val summary = state.summary
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val landscape = isLandscape
@@ -162,7 +165,7 @@ fun ArrivalScreen(state: ArrivalState, actions: ArrivalActions) {
             if (summary == null) {
                 Text("Je bent aangekomen.", style = t.typography.body, color = t.colors.onPanel)
             } else {
-                Text(summary.destination.name, style = t.typography.title, color = t.colors.onPanel)
+                Text(summary.destination.name, style = t.typography.display, color = t.colors.onPanel)
                 summary.destination.detail.takeIf { it.isNotBlank() }?.let {
                     Text(it, style = t.typography.caption, color = t.colors.onPanelMuted)
                 }
@@ -184,7 +187,7 @@ fun ArrivalScreen(state: ArrivalState, actions: ArrivalActions) {
             if (state.parking.isNotEmpty()) {
                 Text(
                     t.typography.transform("Parkeren in de buurt"),
-                    style = t.typography.title,
+                    style = heading,
                     color = t.colors.onPanel,
                 )
                 state.parking.forEach { p ->
@@ -207,7 +210,7 @@ fun ArrivalScreen(state: ArrivalState, actions: ArrivalActions) {
             if (state.charging.isNotEmpty()) {
                 Text(
                     t.typography.transform("Laden in de buurt"),
-                    style = t.typography.title,
+                    style = heading,
                     color = t.colors.onPanel,
                 )
                 state.charging.forEach { p ->
@@ -231,7 +234,7 @@ fun ArrivalScreen(state: ArrivalState, actions: ArrivalActions) {
                     )
                 }
             }
-            Text(t.typography.transform("Hoe ging de rit?"), style = t.typography.title, color = t.colors.onPanel)
+            Text(t.typography.transform("Hoe ging de rit?"), style = heading, color = t.colors.onPanel)
             Stars(state.rating, actions.onRate)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 t.slots.actionButton(ActionButtonParams("Klaar", "check", actions.onDone), Modifier.weight(1f))

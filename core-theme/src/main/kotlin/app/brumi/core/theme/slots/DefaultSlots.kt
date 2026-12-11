@@ -730,7 +730,7 @@ private fun DefaultSpeedSign(p: SpeedSignParams, modifier: Modifier) {
         }
         Text(
             "${p.limitKmh}",
-            style = t.typography.number.copy(fontSize = fontSize, lineHeight = fontSize),
+            style = t.typography.sign.copy(fontSize = fontSize, lineHeight = fontSize),
             color = style.text,
         )
     }
@@ -810,7 +810,7 @@ private fun DefaultMatrixBoard(p: MatrixBoardParams, modifier: Modifier) {
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             p.board.aspects.forEach { aspect ->
-                MatrixCell(aspect, style.cell, style.red, style.white, t.typography.number)
+                MatrixCell(aspect, style.cell, style.red, style.white, t.typography.sign)
             }
         }
         p.board.advice?.let { Text(t.typography.transform(it), style = t.typography.label, color = t.colors.onPanel) }

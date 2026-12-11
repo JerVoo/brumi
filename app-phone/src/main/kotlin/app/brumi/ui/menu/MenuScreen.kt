@@ -81,6 +81,7 @@ import app.brumi.core.theme.slots.ActionButtonParams
 import app.brumi.core.theme.slots.ButtonEmphasis
 import app.brumi.core.theme.slots.VehicleParams
 import app.brumi.ui.AppViewModel
+import app.brumi.ui.components.GroupTitle
 import app.brumi.ui.components.ListRow
 import app.brumi.ui.components.SectionTitle
 import app.brumi.ui.components.StepperRow
@@ -974,13 +975,6 @@ private val Connector.longLabel: String
             Connector.TYPE1 -> "Type 1"
             Connector.CCS1 -> "CCS1"
         }
-
-/** A heading for a group of rows. */
-@Composable
-private fun GroupTitle(text: String) {
-    val t = BrumiTheme.current
-    Text(t.typography.transform(text), style = t.typography.title, color = t.colors.onPanel)
-}
 
 /** A row that opens a page, with its current settings below the name. */
 @Composable

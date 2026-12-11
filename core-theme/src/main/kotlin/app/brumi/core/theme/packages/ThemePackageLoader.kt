@@ -57,7 +57,8 @@ class ThemePackageLoader(private val source: ThemeFileSource) {
             } catch (e: IllegalArgumentException) {
                 throw ThemePackageException("Theme '$id': ${e.message}", e)
             }
-        listOfNotNull(dto.fonts.display, dto.fonts.body, dto.fonts.number, dto.fonts.accent).forEach { key ->
+        val fontKeys = with(dto.fonts) { listOfNotNull(display, body, number, accent, sign) }
+        fontKeys.forEach { key ->
             if (key !in FontLibrary.keys) throw ThemePackageException("Theme '$id': unknown font '$key'")
         }
         val decor =
@@ -76,6 +77,7 @@ class ThemePackageLoader(private val source: ThemeFileSource) {
                     bodyKey = dto.fonts.body,
                     numberKey = dto.fonts.number ?: dto.fonts.display,
                     accentKey = dto.fonts.accent ?: dto.fonts.body,
+                    signKey = dto.fonts.sign ?: dto.fonts.number ?: dto.fonts.display,
                     displayWeight = dto.fonts.displayWeight,
                     uppercaseLabels = dto.fonts.uppercaseLabels,
                     letterSpacingEm = dto.fonts.letterSpacingEm,

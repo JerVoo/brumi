@@ -7,7 +7,8 @@
   "fonts": {
     "display": "unbounded",
     "body": "figtree",
-    "number": "figtree",
+    "number": "unbounded",
+    "sign": "figtree",
     "displayWeight": 700
   },
   "shapes": {

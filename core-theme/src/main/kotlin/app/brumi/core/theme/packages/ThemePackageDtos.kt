@@ -37,6 +37,7 @@ internal data class FontsDto(
     val body: String = "sans",
     val number: String? = null,
     val accent: String? = null,
+    val sign: String? = null,
     val displayWeight: Int = 800,
     val uppercaseLabels: Boolean = false,
     val letterSpacingEm: Float = 0f,

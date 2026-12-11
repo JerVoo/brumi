@@ -497,7 +497,7 @@
     "lane_left": {
       "parts": [
         {
-          "d": "M14 21v-8a4 4 0 0 0-4-4H5",
+          "d": "M12 21v-8a4 4 0 0 0-4-4H5",
           "mode": "stroke",
           "width": 2.4,
           "cap": "round",
@@ -515,7 +515,7 @@
     "lane_right": {
       "parts": [
         {
-          "d": "M10 21v-8a4 4 0 0 1 4-4h5",
+          "d": "M12 21v-8a4 4 0 0 1 4-4h3",
           "mode": "stroke",
           "width": 2.4,
           "cap": "round",
@@ -533,14 +533,14 @@
     "lane_slight_left": {
       "parts": [
         {
-          "d": "M14 21v-7L8 7",
+          "d": "M12 21v-7L7 7",
           "mode": "stroke",
           "width": 2.4,
           "cap": "round",
           "join": "round"
         },
         {
-          "d": "M8 13V7h6",
+          "d": "M7 13V7h6",
           "mode": "stroke",
           "width": 2.4,
           "cap": "round",
@@ -551,14 +551,14 @@
     "lane_slight_right": {
       "parts": [
         {
-          "d": "M10 21v-7l6-7",
+          "d": "M12 21v-7l5-7",
           "mode": "stroke",
           "width": 2.4,
           "cap": "round",
           "join": "round"
         },
         {
-          "d": "M10 7h6v6",
+          "d": "M11 7h6v6",
           "mode": "stroke",
           "width": 2.4,
           "cap": "round",

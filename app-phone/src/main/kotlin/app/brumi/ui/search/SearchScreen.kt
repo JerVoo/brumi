@@ -70,6 +70,7 @@ import app.brumi.core.theme.slots.ActionButtonParams
 import app.brumi.trip.LocationSource
 import app.brumi.trip.TripRepository
 import app.brumi.ui.SearchDest
+import app.brumi.ui.components.GroupTitle
 import app.brumi.ui.components.ListRow
 import app.brumi.ui.components.ThemedBackground
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -456,6 +457,10 @@ fun SearchScreen(
                                 )
                             }
                         }
+                    // While typing, My places and the search results are two lists: each gets a heading.
+                    if (query.isNotBlank() && matches.isNotEmpty()) {
+                        item(key = "mine-title") { GroupTitle("Mijn plaatsen", Modifier.padding(top = 4.dp)) }
+                    }
                     items(matches, key = { "mine-" + it.id }) { mine ->
                         val place = mine.place ?: return@items
                         ListRow(
@@ -473,6 +478,9 @@ fun SearchScreen(
                                 Modifier.fillMaxWidth(),
                             )
                         }
+                    }
+                    if (query.isNotBlank() && matches.isNotEmpty() && state.results.isNotEmpty()) {
+                        item(key = "results-title") { GroupTitle("Zoekresultaten", Modifier.padding(top = 12.dp)) }
                     }
                 }
                 items(state.results, key = { it.name + it.detail + it.point }) { place ->

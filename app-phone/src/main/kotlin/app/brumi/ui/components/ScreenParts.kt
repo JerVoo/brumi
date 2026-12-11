@@ -60,6 +60,13 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
 private const val MIN_TITLE_SCALE = 0.6f
 private const val TITLE_SHRINK = 0.92f
 
+/** A heading for a group of rows. */
+@Composable
+fun GroupTitle(text: String, modifier: Modifier = Modifier) {
+    val t = BrumiTheme.current
+    Text(t.typography.transform(text), style = t.typography.title, color = t.colors.onPanel, modifier = modifier)
+}
+
 /** A row in a list: optional icon, title, subtitle and a value on the right. */
 @Composable
 fun ListRow(
