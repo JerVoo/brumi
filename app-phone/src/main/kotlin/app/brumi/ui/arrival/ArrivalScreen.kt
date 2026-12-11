@@ -28,12 +28,17 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.brumi.core.data.network.ServiceException
+import app.brumi.core.data.places.PlacesFeed
+import app.brumi.core.data.places.chargingFor
 import app.brumi.core.data.search.PlaceCategory
 import app.brumi.core.data.search.PlaceSearch
+import app.brumi.core.data.settings.SettingsRepository
 import app.brumi.core.map.MapAnchor
 import app.brumi.core.map.MapCamera
 import app.brumi.core.map.ThemedMap
 import app.brumi.core.model.Format
+import app.brumi.core.model.GeoPoint
+import app.brumi.core.model.MapPlace
 import app.brumi.core.model.Place
 import app.brumi.core.theme.BrumiTheme
 import app.brumi.core.theme.components.ThemedIcon
@@ -48,6 +53,7 @@ import app.brumi.ui.components.isLandscape
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -56,6 +62,9 @@ import kotlin.math.roundToInt
 data class ArrivalState(
     val summary: TripSummary? = null,
     val parking: List<Place> = emptyList(),
+    /** For an electric vehicle: chargers nearby with a fitting plug, and their live details where known. */
+    val charging: List<Place> = emptyList(),
+    val chargingDetails: Map<Place, MapPlace> = emptyMap(),
     /** 0 = not rated yet. Stays on this device; v1 has no server for ratings. */
     val rating: Int = 0,
 )
@@ -66,6 +75,8 @@ class ArrivalViewModel
     constructor(
         trip: TripRepository,
         private val search: PlaceSearch,
+        private val settings: SettingsRepository,
+        private val places: PlacesFeed,
     ) : ViewModel() {
         private val _state = MutableStateFlow(ArrivalState(summary = trip.lastSummary))
         val state: StateFlow<ArrivalState> = _state
@@ -81,7 +92,23 @@ class ArrivalViewModel
                         }
                     _state.update { it.copy(parking = parking) }
                 }
+                viewModelScope.launch { findChargers(at) }
             }
+        }
+
+        /** Only when the vehicle driven charges; chargers without a fitting plug are left out. */
+        private suspend fun findChargers(at: GeoPoint) {
+            val vehicle = settings.settings.first().activeVehicle ?: return
+            if (vehicle.drive?.charges != true) return
+            val found =
+                try {
+                    search.nearby(PlaceCategory.CHARGING, at, limit = CHARGER_CANDIDATES)
+                } catch (_: ServiceException) {
+                    return
+                }
+            val details = runCatching { places.chargingFor(found) }.getOrDefault(emptyMap())
+            val fitting = found.filter { p -> details[p]?.let(vehicle::canUse) ?: true }.take(NEARBY_SHOWN)
+            _state.update { it.copy(charging = fitting, chargingDetails = details) }
         }
 
         fun rate(stars: Int) = _state.update { it.copy(rating = stars) }
@@ -90,6 +117,7 @@ class ArrivalViewModel
 data class ArrivalActions(
     val onDone: () -> Unit = {},
     val onWhereNext: () -> Unit = {},
+    /** A parking place or charger nearby: drive there. */
     val onParking: (Place) -> Unit = {},
     val onRate: (Int) -> Unit = {},
 )
@@ -105,7 +133,7 @@ fun ArrivalRoute(
     ArrivalScreen(state, ArrivalActions(onDone, onWhereNext, onParking, viewModel::rate))
 }
 
-/** "Je bent er": address, times, distance, reports on the way, parking nearby and a rating. */
+/** "Je bent er": address, times, distance, reports on the way, parking (and chargers) nearby and a rating. */
 @Composable
 fun ArrivalScreen(state: ArrivalState, actions: ArrivalActions) {
     val t = BrumiTheme.current
@@ -176,6 +204,33 @@ fun ArrivalScreen(state: ArrivalState, actions: ArrivalActions) {
                     )
                 }
             }
+            if (state.charging.isNotEmpty()) {
+                Text(
+                    t.typography.transform("Laden in de buurt"),
+                    style = t.typography.title,
+                    color = t.colors.onPanel,
+                )
+                state.charging.forEach { p ->
+                    ListRow(
+                        title = p.name,
+                        // Power and free points first: what the driver chooses a charger by.
+                        subtitle =
+                            listOfNotNull(state.chargingDetails[p]?.summary, p.detail.ifBlank { null })
+                                .joinToString(" · ")
+                                .ifEmpty { null },
+                        trailing =
+                            summary?.let {
+                                Format.distance(
+                                    it.destination.point
+                                        .distanceTo(p.point)
+                                        .roundToInt(),
+                                )
+                            },
+                        iconKey = "charge",
+                        onClick = { actions.onParking(p) },
+                    )
+                }
+            }
             Text(t.typography.transform("Hoe ging de rit?"), style = t.typography.title, color = t.colors.onPanel)
             Stars(state.rating, actions.onRate)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -218,3 +273,7 @@ private fun Stars(rating: Int, onRate: (Int) -> Unit) {
         }
     }
 }
+
+/** More chargers are asked for than shown, since some will not fit the plugs. */
+private const val CHARGER_CANDIDATES = 8
+private const val NEARBY_SHOWN = 3

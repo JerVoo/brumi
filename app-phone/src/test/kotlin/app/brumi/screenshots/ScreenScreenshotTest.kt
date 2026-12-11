@@ -227,6 +227,7 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
                             Place("P+R Houten", "Stationsplein, Houten", GeoPoint(52.032, 5.168)),
                             Place("Parkeergarage Het Rond", "Het Rond, Houten", GeoPoint(52.028, 5.17)),
                         ),
+                    charging = listOf(Place("Laadplein Houten", "Stationsweg, Houten", GeoPoint(52.031, 5.171))),
                     rating = 4,
                 ),
                 ArrivalActions(),
