@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -58,12 +59,17 @@ import app.brumi.core.data.settings.MyPlace
 import app.brumi.core.data.settings.PLACE_ICONS
 import app.brumi.core.data.settings.SavedPlace
 import app.brumi.core.map.IMAGERY_CREDITS
+import app.brumi.core.map.MapSample
 import app.brumi.core.map.PlaceholderMap
 import app.brumi.core.map.PlaceholderScene
 import app.brumi.core.model.Connector
 import app.brumi.core.model.DayNightMode
 import app.brumi.core.model.Drive
+import app.brumi.core.model.GeoPoint
+import app.brumi.core.model.Hazard
+import app.brumi.core.model.MapPlace
 import app.brumi.core.model.Place
+import app.brumi.core.model.PlaceKind
 import app.brumi.core.model.ReportType
 import app.brumi.core.model.Vehicle
 import app.brumi.core.model.VehicleType
@@ -79,6 +85,7 @@ import app.brumi.core.theme.components.ThemedIcon
 import app.brumi.core.theme.components.themedSurface
 import app.brumi.core.theme.slots.ActionButtonParams
 import app.brumi.core.theme.slots.ButtonEmphasis
+import app.brumi.core.theme.slots.MapPlaceParams
 import app.brumi.core.theme.slots.VehicleParams
 import app.brumi.ui.AppViewModel
 import app.brumi.ui.components.GroupTitle
@@ -354,7 +361,7 @@ fun MenuScreen(
                         MenuPage.DISPLAY -> DisplayPage(state, actions)
                         MenuPage.ROUTE -> {
                             GroupTitle("Standaard route")
-                            RoutePreference.entries.forEach { p ->
+                            RoutePreference.standard.forEach { p ->
                                 ListRow(
                                     title = p.label,
                                     subtitle = p.description,
@@ -371,6 +378,7 @@ fun MenuScreen(
                         MenuPage.MAP -> {
                             ToggleRow("Laadpalen tonen", state.showCharging, actions.onShowCharging)
                             ToggleRow("Tankstations tonen", state.showFuel, actions.onShowFuel)
+                            PlacesSample(state)
                         }
                         MenuPage.WARNINGS -> {
                             StepperRow(
@@ -1100,6 +1108,10 @@ private fun WarningPage(type: ReportType, state: MenuUiState, actions: MenuActio
         pref.onMap,
         { on -> actions.onWarnings(state.warnings.with(type, pref.copy(onMap = on))) },
     )
+    MapPreview(
+        if (pref.onMap) "Zo staat een ${type.label.lowercase()} op de kaart." else "Niet op de kaart.",
+        hazard = if (pref.onMap) sampleHazard(type) else null,
+    )
     GroupTitle("Wat je hoort")
     WarningSound.entries.forEach { sound ->
         ListRow(
@@ -1117,6 +1129,73 @@ private fun WarningPage(type: ReportType, state: MenuUiState, actions: MenuActio
         )
     }
 }
+
+/** The charging locations and fuel stations the switches put on the map, as the map draws them zoomed in. */
+@Composable
+private fun PlacesSample(state: MenuUiState) {
+    val places =
+        listOfNotNull(
+            SAMPLE_CHARGER.takeIf { state.showCharging },
+            SAMPLE_FUEL.takeIf { state.showFuel },
+        )
+    MapPreview(
+        if (places.isEmpty()) {
+            "Geen laadpalen of tankstations op de kaart."
+        } else {
+            "Zo staan ze op de kaart als je inzoomt: vrije plekken, vermogen en prijs, en dichtbij de beheerder of het merk."
+        },
+        places = places.map { MapPlaceParams(it, expanded = true, count = true) },
+    )
+}
+
+/** A small piece of map in the theme with [hazard] or [places] on it, and what it shows in words. */
+@Composable
+private fun MapPreview(
+    caption: String,
+    hazard: Hazard? = null,
+    places: List<MapPlaceParams> = emptyList(),
+) {
+    val t = BrumiTheme.current
+    GroupTitle("Voorbeeld")
+    MapSample(
+        Modifier
+            .fillMaxWidth()
+            .height(150.dp)
+            .clip(t.shapes.controlShape),
+        hazard = hazard,
+        places = places,
+    )
+    Text(
+        caption,
+        style = t.typography.caption,
+        color = t.colors.onPanelMuted,
+        modifier = Modifier.padding(top = 6.dp, bottom = 4.dp),
+    )
+}
+
+/** A warning of [type] as the map shows it; cameras with their limit. */
+private fun sampleHazard(type: ReportType) =
+    Hazard(
+        type = type,
+        label = type.label,
+        distanceMeters = 0,
+        limitKmh = 100.takeIf { type == ReportType.SPEED_CAMERA || type == ReportType.AVERAGE_SPEED_CHECK },
+    )
+
+private val SAMPLE_CHARGER =
+    MapPlace(
+        id = "sample-charger",
+        kind = PlaceKind.CHARGING,
+        point = GeoPoint(0.0, 0.0),
+        name = "Fastned",
+        available = 3,
+        total = 8,
+        maxKw = 300,
+        pricePerKwh = 0.59,
+    )
+
+private val SAMPLE_FUEL =
+    MapPlace(id = "sample-fuel", kind = PlaceKind.FUEL, point = GeoPoint(0.0, 0.0), name = "Shell")
 
 private fun warningSummary(pref: WarningPref): String =
     listOf(if (pref.onMap) "Op de kaart" else "Niet op de kaart", pref.sound.label.lowercase()).joinToString(" · ")

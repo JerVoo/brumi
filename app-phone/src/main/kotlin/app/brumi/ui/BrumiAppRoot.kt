@@ -133,6 +133,10 @@ fun BrumiAppRoot(themes: ThemeRegistry, appViewModel: AppViewModel = hiltViewMod
             exitTransition = { Motion.pageExit(forward = true) },
             popEnterTransition = { Motion.pageEnter(forward = false) },
             popExitTransition = { Motion.pageExit(forward = false) },
+            // The back gesture or button slides like back does, instead of the library's default of shrinking the
+            // screen away.
+            predictivePopEnterTransition = { Motion.pageEnter(forward = false) },
+            predictivePopExitTransition = { Motion.pageExit(forward = false) },
         ) {
             composable<OnboardingDest> {
                 OnboardingRoute(onDone = {

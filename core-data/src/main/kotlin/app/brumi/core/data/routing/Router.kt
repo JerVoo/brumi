@@ -29,6 +29,15 @@ enum class RoutePreference(val label: String, val description: String) {
     ECO("Eco", "Brandstofbesparend: rustiger wegen, minder hard"),
     TOURIST("Toeristisch", "Mooie wegen: zo min mogelijk snelweg, wel doorrijden"),
     CURVY("Bochtig", "Zo veel mogelijk bochtige wegen, voor de motor of de mooie rit"),
+    ;
+
+    companion object {
+        /**
+         * What can be the standard route. Curvy is not: it has its own tab, chosen per trip, and the route
+         * preview always opens on an ordinary route (a curvy standard saved earlier counts as the fastest).
+         */
+        val standard: List<RoutePreference> get() = entries - CURVY
+    }
 }
 
 /**

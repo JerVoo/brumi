@@ -761,3 +761,9 @@ Nu leest de server ongeveer 17.000 meetpunten in plaats van 4.200, en zag hij om
 - Geluidsknop wisselt tussen uit, alleen meldingen, kort, normaal en uitgebreid, met een tooltip naast de knop. Rijstrookbegeleiding aan/uit in het menu; met rijstroken in beeld zoomt de kaart verder in.
 - Snapping: op een heen-en-terugweg springt het voertuig niet meer naar de andere rijrichting.
 - Kleiner: zoeken op naam van een eigen plaats met kopjes "Mijn plaatsen" en "Zoekresultaten", rijstrookpijlen met één stam, cijfers in het titellettertype van Brumi, groter aankomstscherm en een compact recent-blok met "Meer".
+
+### 2026-12-11 — Terug-animatie, voorbeelden op de kaart, routekeuze zonder bochtig vooraf
+
+- Terug (knop of gebaar) schuift het scherm weg zoals de andere overgangen, in plaats van het te laten krimpen (de standaard voorspellende-terug-animatie van de navigatiebibliotheek).
+- Menu Kaart en elke soort waarschuwing tonen een voorbeeld: een stukje kaart in het thema met de laadpaal, het tankstation of de melding zoals de kaart ze tekent (dezelfde themaslots). Uitgezet blijft de kaart leeg.
+- Routekeuze opent altijd op een gewone route; Bochtig opent alleen via de tab. Bochtig is geen standaardroute meer in het menu; een eerder opgeslagen bochtige standaard telt als snelste.

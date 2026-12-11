@@ -464,6 +464,12 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
     fun menuWarnings() = shoot("menu-waarschuwingen") { Menu(MenuPage.WARNINGS) }
 
     @Test
+    fun menuWarning() = shoot("menu-waarschuwing") { Menu(MenuPage.WARNING) }
+
+    @Test
+    fun menuMap() = shoot("menu-kaart") { Menu(MenuPage.MAP) }
+
+    @Test
     fun searchMyPlaces() =
         shoot("zoeken") {
             SearchScreen(
@@ -498,6 +504,7 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
                 navigating = true,
                 avoidTolls = true,
                 showCharging = true,
+                showFuel = true,
                 home = Place("Thuis", "Biltstraat 120, Utrecht", GeoPoint(52.093, 5.135)),
                 appVersion = "0.1.11",
                 vehicles = SAMPLE_VEHICLES,

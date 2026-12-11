@@ -145,7 +145,7 @@ class RoutePreviewViewModel
                                 .routeOptions
                                 .copy(via = trip.stops.value)
                         val choices = planner.choices(start.point, destination, options)
-                        // The driver's standard kind of route is chosen first.
+                        // The driver's standard kind of route is chosen first; never a curvy one (its own tab).
                         val first = choices.indexOfFirst { options.preference in it.preferences }.coerceAtLeast(0)
                         trip.route = choices[first].route
                         countOnRoute(choices)
@@ -186,9 +186,8 @@ class RoutePreviewViewModel
                     differs = found[CurvyLevel.EXTREME]?.let { RoutePlanner.differs(fastest, it) } == true
                 }
                 if (!differs) return@launch
+                // Only offered: the preview stays on the ordinary choices until the driver opens the tab.
                 _state.update { it.copy(curvyOffered = true, curvyLevel = level, curvyRoutes = it.curvyRoutes + found) }
-                // The driver's standard kind of route is curvy: open on it.
-                if (options.preference == RoutePreference.CURVY) showCurvy(true)
             }
         }
 

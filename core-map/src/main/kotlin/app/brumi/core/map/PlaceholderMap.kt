@@ -29,6 +29,7 @@ import app.brumi.core.theme.BrumiTheme
 import app.brumi.core.theme.slots.CALLOUT_DOT
 import app.brumi.core.theme.slots.MapCalloutParams
 import app.brumi.core.theme.slots.MapDecorationParams
+import app.brumi.core.theme.slots.MapPlaceParams
 import app.brumi.core.theme.slots.VehicleParams
 import kotlin.math.roundToInt
 
@@ -56,6 +57,44 @@ fun PlaceholderMap(
     showVehicle: Boolean = true,
     anchor: MapAnchor = MapAnchor(),
     zoom: Float = 1f,
+) = MapScene(modifier, scene, showRoute, showTraffic, hazard, showVehicle, anchor, zoom)
+
+/**
+ * A small piece of the city, centred on the hazard's place, with what the theme draws there: the [hazard]'s
+ * callout and charging locations or fuel stations ([places], on fixed spots). For settings, to show what a
+ * choice puts on the map.
+ */
+@Composable
+fun MapSample(
+    modifier: Modifier = Modifier,
+    hazard: Hazard? = null,
+    places: List<MapPlaceParams> = emptyList(),
+) = MapScene(
+    modifier,
+    PlaceholderScene.City,
+    showRoute = false,
+    showTraffic = false,
+    hazard = hazard,
+    showVehicle = false,
+    anchor = MapAnchor(),
+    zoom = 1f,
+    focus = CityWorld.hazard + Offset(0f, 18f),
+    places = places.zip(CityWorld.placeSpots),
+)
+
+@Composable
+private fun MapScene(
+    modifier: Modifier,
+    scene: PlaceholderScene,
+    showRoute: Boolean,
+    showTraffic: Boolean,
+    hazard: Hazard?,
+    showVehicle: Boolean,
+    anchor: MapAnchor,
+    zoom: Float,
+    /** The world point in the middle, instead of the vehicle at [anchor]. */
+    focus: Offset? = null,
+    places: List<Pair<MapPlaceParams, Offset>> = emptyList(),
 ) {
     val theme = BrumiTheme.current
     val measurer = rememberTextMeasurer()
@@ -69,7 +108,12 @@ fun PlaceholderMap(
         // Portrait: the design width fills the screen. Landscape: zoom in like ontwerpen/LiggendKlassiek.
         val unit = with(density) { 1.dp.toPx() }
         val scale = (if (w <= h) w / WORLD_WIDTH else unit * 1.05f) * zoom
-        val origin = Offset(anchor.x * w - world.vehicle.x * scale, anchor.y * h - world.vehicle.y * scale)
+        val origin =
+            if (focus != null) {
+                Offset(w / 2 - focus.x * scale, h / 2 - focus.y * scale)
+            } else {
+                Offset(anchor.x * w - world.vehicle.x * scale, anchor.y * h - world.vehicle.y * scale)
+            }
         Canvas(Modifier.fillMaxSize()) {
             drawRect(theme.map.land)
             val painter = MapPainter(this, theme.map, theme.spec.mapDecor, theme.variant.extras, scale, origin, size)
@@ -107,6 +151,9 @@ fun PlaceholderMap(
             world.decorations.forEachIndexed { i, at ->
                 Placed(at, scale, origin) { ornament(MapDecorationParams(i), Modifier) }
             }
+        }
+        places.forEach { (params, at) ->
+            Placed(at, scale, origin) { theme.slots.mapPlace(params, Modifier) }
         }
         if (hazard != null) {
             // As on the real map: a callout beside the road, its dot on the place.
@@ -171,6 +218,9 @@ internal interface MapWorld {
 internal object CityWorld : MapWorld {
     override val vehicle = Offset(195f, 628f)
     override val hazard = Offset(195f, 452f)
+
+    /** Where [MapSample] puts charging locations and fuel stations: on the streets around the hazard. */
+    val placeSpots = listOf(Offset(70f, 430f), Offset(320f, 470f), Offset(70f, 520f))
     override val decorations =
         listOf(
             Offset(28f, 640f),

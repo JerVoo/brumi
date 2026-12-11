@@ -121,7 +121,7 @@ class SettingsRepository
                     vehicles = p[VEHICLES]?.let(::decodeVehicles).orEmpty(),
                     activeVehicleId = p[ACTIVE_VEHICLE],
                     routePreference =
-                        p[ROUTE_PREFERENCE]?.let { v -> RoutePreference.entries.firstOrNull { it.name == v } }
+                        p[ROUTE_PREFERENCE]?.let { v -> RoutePreference.standard.firstOrNull { it.name == v } }
                             ?: RoutePreference.FASTEST,
                     voiceDetail =
                         p[VOICE_DETAIL]?.let { v -> VoiceDetail.entries.firstOrNull { it.name == v } }
