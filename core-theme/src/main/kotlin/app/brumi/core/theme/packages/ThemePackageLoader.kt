@@ -144,6 +144,11 @@ class ThemePackageLoader(private val source: ThemeFileSource) {
                         reportIcon = c.reportIcon?.let { color(it) } ?: color(c.danger),
                         locateIcon = c.locateIcon?.let { color(it) } ?: accent,
                         speedNumber = c.speedNumber?.let { color(it) } ?: onPanel,
+                        highlight = c.highlight?.let { color(it) } ?: accent,
+                        onHighlight = c.onHighlight?.let { color(it) } ?: onAccent,
+                        highlightBorder =
+                            (c.highlightBorder ?: c.highlight)?.let { color(it) } ?: accent,
+                        accentBorder = c.accentBorder?.let { color(it) } ?: accent,
                     ),
                 map =
                     MapPalette(
@@ -279,6 +284,7 @@ class ThemePackageLoader(private val source: ThemeFileSource) {
             "pill" -> ShapeSpec.Pill
             "cut" -> ShapeSpec.Cut(dto.size.dp, dto.onlyBottomEnd)
             "stepped" -> ShapeSpec.Stepped(dto.size.dp, dto.steps)
+            "tab" -> ShapeSpec.Tab(dto.size.dp)
             else -> throw ThemePackageException("Unknown shape type '${dto.type}'")
         }
 

@@ -419,6 +419,9 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
     fun menuPlaces() = shoot("menu-plaatsen") { Menu(MenuPage.PLACES) }
 
     @Test
+    fun menuVoice() = shoot("menu-instructies") { Menu(MenuPage.VOICE) }
+
+    @Test
     fun searchMyPlaces() =
         shoot("zoeken") {
             SearchScreen(
@@ -431,10 +434,12 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
                                 it.place !=
                                     null
                             },
+                        canAddPlace = true,
                     ),
                 onQuery = {},
                 onBack = {},
                 onPick = {},
+                onAddPlace = {},
             )
         }
 

@@ -37,6 +37,9 @@ object FontLibrary {
     private val families: Map<String, FontFamily> by lazy {
         mapOf(
             "inter" to variable(R.font.inter),
+            // Brumi's own type, as on the website: Unbounded for headings and distances, Figtree for the rest.
+            "figtree" to variable(R.font.figtree, min = 300),
+            "unbounded" to variable(R.font.unbounded, min = 200),
             "pixelify" to variable(R.font.pixelify_sans, max = 700),
             "silkscreen" to
                 FontFamily(

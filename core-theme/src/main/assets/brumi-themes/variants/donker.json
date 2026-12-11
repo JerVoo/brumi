@@ -6,7 +6,7 @@
     "panel": "#1E1B2E",
     "panelAlt": "#28243C",
     "onPanel": "#F2F0FA",
-    "border": "#3A3554",
+    "border": "#4A4466",
     "accent": "#5B3DF5",
     "onAccent": "#FFFFFF",
     "danger": "#C9302C",
@@ -20,10 +20,13 @@
     "accentDeep": "#4527D9",
     "onAccentMuted": "#E1DBFF",
     "control": "#221F33",
-    "controlBorder": "#3A3554",
+    "controlBorder": "#4A4466",
     "warningBorder": "#7A4A1E",
     "reportIcon": "#FF8A3D",
-    "locateIcon": "#9C8BFF"
+    "locateIcon": "#9C8BFF",
+    "highlight": "#C6F432",
+    "onHighlight": "#17142B",
+    "highlightBorder": "#C6F432"
   },
   "map": {
     "land": "#16131F",

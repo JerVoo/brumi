@@ -111,6 +111,7 @@ class HazardAlerts {
                 ReportType.STOPPED_VEHICLE,
                 ReportType.TRAFFIC_JAM,
                 ReportType.ROAD_CLOSED,
+                ReportType.ROADWORK,
             )
 
         /**
@@ -151,6 +152,7 @@ class HazardAlerts {
                 ReportType.STOPPED_VEHICLE -> "stilstaand voertuig"
                 ReportType.TRAFFIC_JAM -> "file"
                 ReportType.ROAD_CLOSED -> "weg afgesloten"
+                ReportType.ROADWORK -> "werkzaamheden"
                 ReportType.HAZARD -> "gevaar"
                 ReportType.ACCIDENT -> "ongeluk"
                 else -> type.label.lowercase()

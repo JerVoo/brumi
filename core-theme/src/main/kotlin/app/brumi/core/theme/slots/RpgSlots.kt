@@ -64,12 +64,13 @@ private fun RpgHud(p: NavigationHudParams, modifier: Modifier) {
                 t.slots.instructionBanner(InstructionParams(p.instruction), Modifier.fillMaxWidth())
                 QuestCard(p, Modifier.fillMaxWidth())
                 p.sectionCheck?.let { t.slots.sectionCheck(SectionCheckParams(it), Modifier.fillMaxWidth()) }
-                p.matrixBoard?.let { t.slots.matrixBoard(MatrixBoardParams(it), Modifier) }
                 p.debugContent?.invoke()
                 Spacer(Modifier.weight(1f))
                 DialogBox(p, Modifier.fillMaxWidth())
             }
             Box(Modifier.weight(1f).fillMaxHeight()) {
+                // Above the road, as in every theme.
+                p.matrixBoard?.let { t.slots.matrixBoard(MatrixBoardParams(it), Modifier.align(Alignment.TopCenter)) }
                 RpgBottomLeft(p, Modifier.align(Alignment.BottomStart))
                 CommandMenu(p, Modifier.align(Alignment.BottomEnd))
             }

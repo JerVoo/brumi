@@ -26,8 +26,8 @@ import app.brumi.core.theme.BrumiTheme
 import app.brumi.core.theme.tokens.SurfaceEffect
 import app.brumi.core.theme.tokens.Texture
 
-/** Which surface colour a themed container uses. */
-enum class SurfaceRole { Panel, PanelAlt, Control, Accent, Danger, Warning }
+/** Which surface colour a themed container uses. [Highlight] is the second colour, for the main action. */
+enum class SurfaceRole { Panel, PanelAlt, Control, Accent, Highlight, Danger, Warning }
 
 /**
  * Applies the theme's surface treatment: effect (shadow, glow, hard offset, inset), background, border and
@@ -50,12 +50,14 @@ fun Modifier.themedSurface(
             SurfaceRole.PanelAlt -> colors.panelAlt
             SurfaceRole.Control -> colors.control
             SurfaceRole.Accent -> colors.accent
+            SurfaceRole.Highlight -> colors.highlight
             SurfaceRole.Danger -> colors.danger
             SurfaceRole.Warning -> colors.warning
         }
     val borderColor =
         when (role) {
-            SurfaceRole.Accent -> colors.accent
+            SurfaceRole.Accent -> colors.accentBorder
+            SurfaceRole.Highlight -> colors.highlightBorder
             SurfaceRole.Danger -> colors.danger
             SurfaceRole.Control -> colors.controlBorder
             SurfaceRole.Warning -> colors.warningBorder

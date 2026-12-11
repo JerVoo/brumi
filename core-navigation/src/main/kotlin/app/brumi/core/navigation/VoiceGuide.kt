@@ -1,8 +1,13 @@
 package app.brumi.core.navigation
 
+import app.brumi.core.model.GeoPoint
+import app.brumi.core.model.Lane
+import app.brumi.core.model.LaneDirection
 import app.brumi.core.model.Maneuver
+import app.brumi.core.model.Place
 import app.brumi.core.model.Route
 import app.brumi.core.model.RouteManeuver
+import app.brumi.core.model.VoiceDetail
 import kotlin.math.max
 
 /**
@@ -16,6 +21,8 @@ import kotlin.math.max
  */
 class VoiceGuide(
     private val route: Route,
+    /** How much each prompt says; may change during the trip. */
+    var detail: VoiceDetail = VoiceDetail.NORMAL,
 ) {
     private var maneuver = -1
     private var stage = Stage.NONE
@@ -29,6 +36,12 @@ class VoiceGuide(
 
     /** Returns the sentence to speak for this update, or null when nothing new has to be said. */
     fun next(update: NavigationUpdate): String? {
+        // Also with "alleen meldingen" the guide keeps track, so switching back mid-trip picks up where it is.
+        val sentence = prompt(update)
+        return sentence.takeIf { detail != VoiceDetail.ALERTS || update.arrived }
+    }
+
+    private fun prompt(update: NavigationUpdate): String? {
         if (update.arrived) {
             if (arrived) return null
             arrived = true
@@ -55,11 +68,11 @@ class VoiceGuide(
                 } else {
                     Stage.EARLY
                 }
-            return "Volg de route. " + say(m, index, d, stage)
+            return "Volg de route. " + say(m, index, d, stage, update.state.lanes)
         }
         if (wanted <= stage) return null
         stage = wanted
-        return say(m, index, d, wanted)
+        return say(m, index, d, wanted, update.state.lanes)
     }
 
     private fun stageFor(
@@ -110,6 +123,7 @@ class VoiceGuide(
         index: Int,
         d: Double,
         stage: Stage,
+        lanes: List<Lane> = emptyList(),
     ): String {
         // A motorway prompt at its own mark says the round distance ("over 1 kilometer", not "990 meter").
         val mark =
@@ -120,7 +134,11 @@ class VoiceGuide(
                 Stage.NEAR -> NEAR_MOTORWAY
                 else -> null
             }?.takeIf { motorway(m, index) && d >= it * MARK_SHARE }
-        val main = phrase(m, mark ?: d, withDistance = stage != Stage.NOW)
+        val town = !motorway(m, index)
+        // Off the motorway a distance is said in hundreds of metres: "over 200 meter", not "over 170 meter".
+        val spoken = mark ?: if (town && d < 1_000) max(100.0, Math.round(d / 100) * 100.0) else d
+        val withDistance = stage != Stage.NOW
+        val main = phrase(m, spoken, withDistance)
         val after = route.maneuvers.getOrNull(index + 1)
         val chain =
             stage >= Stage.NEAR &&
@@ -128,7 +146,25 @@ class VoiceGuide(
                 m.maneuver != Maneuver.ARRIVE &&
                 m.lengthMeters <= CHAIN_METERS
         if (chain) chained = index + 1
-        return if (chain) "$main, en daarna ${action(after)}." else "$main."
+        if (chain) {
+            return if (detail ==
+                VoiceDetail.SHORT
+            ) {
+                "$main, daarna ${shortAction(after)}."
+            } else {
+                "$main, en daarna ${action(after)}."
+            }
+        }
+        if (detail != VoiceDetail.FULL || !withDistance || m.maneuver == Maneuver.ARRIVE) return "$main."
+        // Uitgebreid: the lanes to take and what follows after the turn.
+        val lane = lanePhrase(lanes)?.let { ", $it" } ?: ""
+        val then =
+            when {
+                after == null -> ""
+                after.maneuver == Maneuver.ARRIVE -> " Daarna nog ${distance(m.lengthMeters)} tot je bestemming."
+                else -> " Daarna na ${distance(m.lengthMeters)} ${shortAction(after)}."
+            }
+        return "$main$lane.$then"
     }
 
     private fun phrase(
@@ -136,12 +172,24 @@ class VoiceGuide(
         d: Double,
         withDistance: Boolean,
     ): String {
+        val stop = m.maneuver == Maneuver.ARRIVE || m.maneuver == Maneuver.WAYPOINT
+        if (detail == VoiceDetail.SHORT && !stop) {
+            val short = shortAction(m)
+            val text =
+                when {
+                    withDistance -> "Over ${distance(d)} $short"
+                    m.maneuver == Maneuver.ROUNDABOUT -> short
+                    else -> "Nu $short"
+                }
+            return text.replaceFirstChar { it.uppercase() }
+        }
         val prefix = if (withDistance) "Over ${distance(d)}, " else ""
+        val action = if (detail == VoiceDetail.FULL) fullAction(m) else action(m)
         val text =
             when {
                 m.maneuver == Maneuver.ARRIVE && !withDistance -> "je bestemming ligt voor je"
-                withDistance -> action(m)
-                else -> nowPhrase(action(m))
+                withDistance -> action
+                else -> nowPhrase(action)
             }
         return (prefix + text).replaceFirstChar { it.uppercase() }
     }
@@ -153,6 +201,45 @@ class VoiceGuide(
     }
 
     companion object {
+        /**
+         * Sample prompts for the settings screen, made by the guide itself: a right turn with lanes, then a
+         * roundabout, so the driver hears the difference between the levels before choosing one.
+         */
+        fun examples(detail: VoiceDetail): List<String> {
+            if (detail == VoiceDetail.ALERTS) {
+                // Said by the hazard alerts, which speak with every level.
+                return listOf(
+                    "Let op: werkzaamheden over 500 meter.",
+                    "Let op: file over 1,2 kilometer.",
+                    "Flitser, maximum snelheid 80 kilometer per uur.",
+                )
+            }
+            val turn =
+                RouteManeuver(Maneuver.RIGHT, 0, "Domstraat", towards = "Centrum", lengthMeters = 1_200.0)
+            val roundabout =
+                RouteManeuver(Maneuver.ROUNDABOUT, 1, "Stationsweg", roundaboutExit = 2, lengthMeters = 400.0)
+            val arrive = RouteManeuver(Maneuver.ARRIVE, 2, "")
+            val sample =
+                Route(
+                    points = emptyList(),
+                    maneuvers = listOf(turn, roundabout, arrive),
+                    lengthMeters = 1_600.0,
+                    durationSeconds = 0.0,
+                    destination = Place("", "", GeoPoint(0.0, 0.0)),
+                )
+            val guide = VoiceGuide(sample, detail)
+            val lanes =
+                listOf(
+                    Lane(listOf(LaneDirection.THROUGH), recommended = false),
+                    Lane(listOf(LaneDirection.RIGHT), recommended = true),
+                )
+            return listOf(
+                guide.say(turn, 0, 190.0, Stage.NEAR, lanes),
+                guide.say(turn, 0, 30.0, Stage.NOW),
+                guide.say(roundabout, 1, 200.0, Stage.NEAR),
+            )
+        }
+
         const val NOW_SECONDS = 6.0
         const val NOW_MIN_METERS = 40.0
 
@@ -210,6 +297,50 @@ class VoiceGuide(
                 Maneuver.ARRIVE -> "bereik je je bestemming"
                 Maneuver.WAYPOINT -> "bereik je je tussenstop"
             }
+        }
+
+        /** The bare action, for "kort" and for what follows: "rechtsaf", "rotonde, tweede afslag", "afrit 12". */
+        fun shortAction(m: RouteManeuver): String {
+            if (m.entersMotorway) {
+                return m.road.takeIf { it.isNotBlank() && !it.startsWith("Afrit") }?.let { "de $it op" }
+                    ?: "de oprit op"
+            }
+            return when (m.maneuver) {
+                Maneuver.STRAIGHT -> "rechtdoor"
+                Maneuver.SLIGHT_LEFT -> "links aanhouden"
+                Maneuver.SLIGHT_RIGHT -> "rechts aanhouden"
+                Maneuver.LEFT -> "linksaf"
+                Maneuver.RIGHT -> "rechtsaf"
+                Maneuver.SHARP_LEFT -> "scherp linksaf"
+                Maneuver.SHARP_RIGHT -> "scherp rechtsaf"
+                Maneuver.U_TURN -> "omkeren"
+                Maneuver.EXIT_LEFT -> m.exitNumber?.let { "afrit $it" } ?: "afrit links"
+                Maneuver.EXIT_RIGHT -> m.exitNumber?.let { "afrit $it" } ?: "afrit rechts"
+                Maneuver.ROUNDABOUT -> m.roundaboutExit?.let { "rotonde, ${ordinal(it)} afslag" } ?: "de rotonde op"
+                Maneuver.ARRIVE -> "je bestemming"
+                Maneuver.WAYPOINT -> "je tussenstop"
+            }
+        }
+
+        /** The action with the signposted direction also for turns and roundabouts ("uitgebreid"). */
+        private fun fullAction(m: RouteManeuver): String {
+            val base = action(m)
+            val towards = m.towards?.takeIf { it.isNotBlank() } ?: return base
+            return if (base.contains("richting")) base else "$base, richting $towards"
+        }
+
+        /** "houd de rechterrijstrook aan", "houd de linker twee rijstroken aan"; null when it is not one side. */
+        internal fun lanePhrase(lanes: List<Lane>): String? {
+            val picked = lanes.indices.filter { lanes[it].recommended }
+            if (picked.isEmpty() || picked.size == lanes.size) return null
+            val count = listOf("", "", "twee", "drie", "vier").getOrNull(picked.size) ?: return null
+            val side =
+                when {
+                    picked.first() == 0 && picked.last() == picked.size - 1 -> "linker"
+                    picked.last() == lanes.lastIndex && picked.first() == lanes.size - picked.size -> "rechter"
+                    else -> return null
+                }
+            return if (picked.size == 1) "houd de ${side}rijstrook aan" else "houd de $side $count rijstroken aan"
         }
 
         /** "sla rechtsaf de A28 richting Assen / Groningen op", or "neem de oprit rechts" without a road. */

@@ -15,6 +15,7 @@ import app.brumi.core.model.GeoPoint
 import app.brumi.core.model.Place
 import app.brumi.core.model.Vehicle
 import app.brumi.core.model.VehicleType
+import app.brumi.core.model.VoiceDetail
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -67,6 +68,8 @@ data class AppSettings(
     val activeVehicleId: String? = null,
     /** The standard kind of route: the one chosen first and the one used when rerouting. */
     val routePreference: RoutePreference = RoutePreference.FASTEST,
+    /** How much the spoken instructions say. */
+    val voiceDetail: VoiceDetail = VoiceDetail.NORMAL,
     /** Thuis, Werk and the driver's own places, in the driver's order. */
     val myPlaces: List<MyPlace> = myPlaces(home, work, emptyList(), emptyList(), emptyMap()),
 ) {
@@ -109,6 +112,9 @@ class SettingsRepository
                     routePreference =
                         p[ROUTE_PREFERENCE]?.let { v -> RoutePreference.entries.firstOrNull { it.name == v } }
                             ?: RoutePreference.FASTEST,
+                    voiceDetail =
+                        p[VOICE_DETAIL]?.let { v -> VoiceDetail.entries.firstOrNull { it.name == v } }
+                            ?: VoiceDetail.NORMAL,
                     myPlaces =
                         myPlaces(
                             p[HOME]?.let(::decodePlace),
@@ -261,6 +267,10 @@ class SettingsRepository
             }
         }
 
+        suspend fun setVoiceDetail(detail: VoiceDetail) {
+            store.edit { it[VOICE_DETAIL] = detail.name }
+        }
+
         suspend fun setRoutePreference(preference: RoutePreference) {
             store.edit { it[ROUTE_PREFERENCE] = preference.name }
         }
@@ -311,6 +321,7 @@ class SettingsRepository
             val HOME = stringPreferencesKey("home")
             val MY_PLACES = stringPreferencesKey("my_places")
             val ROUTE_PREFERENCE = stringPreferencesKey("route_preference")
+            val VOICE_DETAIL = stringPreferencesKey("voice_detail")
             val PLACE_ORDER = stringPreferencesKey("my_places_order")
             val PLACE_USES = stringPreferencesKey("my_places_uses")
             val WORK = stringPreferencesKey("work")

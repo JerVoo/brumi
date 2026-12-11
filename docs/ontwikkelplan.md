@@ -734,3 +734,11 @@ Nu leest de server ongeveer 17.000 meetpunten in plaats van 4.200, en zag hij om
 - Afsluitingen en werkzaamheden van NDW staan altijd op de kaart, met "tot …" als NDW het einde weet. Verkeer: alleen hoofdrijbanen, echte snelwegnamen, minimaal 3 voertuigen en twee minuten traag.
 - Thema's: Brumi (licht overdag, donker 's nachts) en Brumi nacht in de huisstijlkleuren; satelliet is een knop op de kaart in plaats van een thema.
 - Kaart: noordknop, satellietknop, vrije plekken bij half inzoomen, schuivende overgangen zonder fades.
+
+### 2026-12-11 — Release 0.2.0, gesproken instructies en eigen Brumi-stijl
+
+- Release v0.2.0 gepubliceerd (PR #40 t/m #47). Android Auto werkt in de emulator; in de auto weigert Android Auto een app die niet via Google Play is geïnstalleerd, dus daarvoor is een interne test in de Play Console nodig.
+- Liggend scherm: ver van de afslag vouwt de instructie in tot het kleine blokje naast de snelheid, net als staand.
+- Gesproken instructies: buiten de snelweg hangen de momenten af van de snelheid (in de stad geen "over 900 meter" meer) en afstanden worden afgerond op 100 meter. Keuze tussen kort, normaal en uitgebreid in het menu, met voorbeelden; uitgebreid noemt ook rijstroken, richting en wat erna komt.
+- Mijn plaatsen: knop "Plaats toevoegen" onder de suggesties in de zoekbalk.
+- Brumi-thema in de stijl van de website: Unbounded en Figtree, donkere randen met een harde schaduw, panelen met één scherpe hoek en limoengroen voor de hoofdknop. Nieuwe themavelden: `highlight`, `onHighlight`, `highlightBorder`, `accentBorder` en vorm `tab`.

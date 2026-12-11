@@ -24,6 +24,7 @@ import app.brumi.core.model.MapArea
 import app.brumi.core.model.MapPlace
 import app.brumi.core.model.Place
 import app.brumi.core.model.RoadClosure
+import app.brumi.core.model.VoiceDetail
 import app.brumi.core.navigation.TrackReplay
 import app.brumi.trip.IncomingLinks
 import app.brumi.trip.LocationSource
@@ -284,6 +285,8 @@ class AppViewModel
         fun setShowFuel(on: Boolean) = launch { settingsRepository.setShowFuel(on) }
 
         fun setSatellite(on: Boolean) = launch { settingsRepository.setSatellite(on) }
+
+        fun setVoiceDetail(detail: VoiceDetail) = launch { settingsRepository.setVoiceDetail(detail) }
 
         fun setRoutePreference(preference: RoutePreference) =
             launch {

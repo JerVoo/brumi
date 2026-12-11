@@ -68,7 +68,7 @@ class HazardAlertsTest {
         assertEquals("Let op: ongeluk over 500 m", accident.speech)
         val work = alertFor(Hazard(ReportType.ROADWORK, "Werk", 500))
         assertEquals(AlertSound.ROADWORK, work.sound)
-        assertNull(work.speech)
+        assertEquals("Let op: werkzaamheden over 500 m", work.speech)
         assertNull(alertFor(Hazard(ReportType.ACCIDENT, "Ongeluk", 500), speakAll = false).speech)
     }
 

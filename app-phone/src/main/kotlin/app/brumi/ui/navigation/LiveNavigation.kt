@@ -189,7 +189,7 @@ class NavigationRun(
         passedStops = 0
         val e = NavigationEngine(route)
         engine = e
-        voice = VoiceGuide(route)
+        voice = VoiceGuide(route, current.value.voiceDetail)
         scope.launch {
             // Without limits or lanes the trip simply shows no sign or lane arrows.
             e.speedProfile =
@@ -410,6 +410,7 @@ class NavigationRun(
                     road.marks + listOfNotNull(limitMark(e.upcomingLimit(u.distanceAlongMeters), road.marks)),
             )
         }
+        voice?.detail = s.voiceDetail
         voice?.next(u)?.let { if (s.spokenInstructions) speaker.speak(it) }
         val over = u.state.speed.isOverLimit
         if (over && !wasOverLimit && s.speedWarningSound) speaker.beep()

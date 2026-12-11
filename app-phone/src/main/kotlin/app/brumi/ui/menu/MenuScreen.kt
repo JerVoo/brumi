@@ -52,6 +52,8 @@ import app.brumi.core.model.Drive
 import app.brumi.core.model.Place
 import app.brumi.core.model.Vehicle
 import app.brumi.core.model.VehicleType
+import app.brumi.core.model.VoiceDetail
+import app.brumi.core.navigation.VoiceGuide
 import app.brumi.core.theme.BrumiTheme
 import app.brumi.core.theme.ThemeSpec
 import app.brumi.core.theme.components.Motion
@@ -95,6 +97,7 @@ data class MenuUiState(
     /** Thuis, Werk and the driver's own places, in the driver's order. */
     val myPlaces: List<MyPlace> = emptyList(),
     val routePreference: RoutePreference = RoutePreference.FASTEST,
+    val voiceDetail: VoiceDetail = VoiceDetail.NORMAL,
 )
 
 data class MenuActions(
@@ -121,6 +124,7 @@ data class MenuActions(
     val onSaveVehicle: (Vehicle) -> Unit = {},
     val onRemoveVehicle: (String) -> Unit = {},
     val onRoutePreference: (RoutePreference) -> Unit = {},
+    val onVoiceDetail: (VoiceDetail) -> Unit = {},
     val onSaveMyPlace: (MyPlace) -> Unit = {},
     val onRemoveMyPlace: (String) -> Unit = {},
     val onMoveMyPlace: (String, Int) -> Unit = { _, _ -> },
@@ -182,6 +186,7 @@ fun MenuRoute(
                 activeVehicleId = settings.activeVehicleId,
                 myPlaces = settings.myPlaces,
                 routePreference = settings.routePreference,
+                voiceDetail = settings.voiceDetail,
             ),
         actions =
             MenuActions(
@@ -206,6 +211,7 @@ fun MenuRoute(
                 onSaveVehicle = appViewModel::saveVehicle,
                 onRemoveVehicle = appViewModel::removeVehicle,
                 onRoutePreference = appViewModel::setRoutePreference,
+                onVoiceDetail = appViewModel::setVoiceDetail,
                 onSaveMyPlace = appViewModel::saveMyPlace,
                 onRemoveMyPlace = appViewModel::removeMyPlace,
                 onMoveMyPlace = appViewModel::moveMyPlace,
@@ -239,6 +245,7 @@ enum class MenuPage(val title: String) {
     VEHICLE("Voertuig"),
     PLACES("Mijn plaatsen"),
     PLACE("Plaats"),
+    VOICE("Gesproken instructies"),
     ;
 
     /** Where back goes. */
@@ -325,6 +332,7 @@ fun MenuScreen(
                             ToggleRow("Tol vermijden", state.avoidTolls, actions.onAvoidTolls)
                             ToggleRow("Veerboten vermijden", state.avoidFerries, actions.onAvoidFerries)
                         }
+                        MenuPage.VOICE -> VoicePage(state, actions)
                         MenuPage.MAP -> {
                             ToggleRow("Laadpalen tonen", state.showCharging, actions.onShowCharging)
                             ToggleRow("Tankstations tonen", state.showFuel, actions.onShowFuel)
@@ -439,6 +447,13 @@ private fun MainPage(state: MenuUiState, actions: MenuActions, open: (MenuPage) 
 
     GroupTitle("Snel")
     ToggleRow("Gesproken instructies", state.spokenInstructions, actions.onSpoken)
+    ListRow(
+        title = "Instructies: ${state.voiceDetail.label.lowercase()}",
+        subtitle = state.voiceDetail.description,
+        iconKey = "volume",
+        trailing = "Kiezen ›",
+        onClick = { open(MenuPage.VOICE) },
+    )
     ToggleRow("Geluid bij te hard rijden", state.speedWarningSound, actions.onSpeedWarningSound)
 
     GroupTitle("Mijn plaatsen")
@@ -924,3 +939,23 @@ private fun ThemeTile(spec: ThemeSpec, selected: Boolean, isNight: Boolean, onCl
 
 /** An empty place for My places, with a fresh id. */
 private fun newMyPlace() = MyPlace(id = UUID.randomUUID().toString(), name = "", icon = "star")
+
+/** Kort, normaal or uitgebreid, each with sample prompts made by the voice guide itself. */
+@Composable
+private fun VoicePage(state: MenuUiState, actions: MenuActions) {
+    val t = BrumiTheme.current
+    VoiceDetail.entries.forEach { d ->
+        ListRow(
+            title = d.label,
+            subtitle = d.description,
+            selected = d == state.voiceDetail,
+            onClick = { actions.onVoiceDetail(d) },
+        )
+        Text(
+            VoiceGuide.examples(d).joinToString("\n") { "“$it”" },
+            style = t.typography.caption,
+            color = t.colors.onPanelMuted,
+            modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 8.dp),
+        )
+    }
+}

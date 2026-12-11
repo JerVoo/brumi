@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -170,15 +168,16 @@ private fun PortraitHud(p: NavigationHudParams, modifier: Modifier) {
     }
 }
 
+/**
+ * Landscape: no side panel. Top left the instruction (when unfolded) and warnings, bottom left a small card with
+ * the arrival time next to speed and lanes, the matrix board centred above the road and the map buttons right.
+ */
 @Composable
 private fun LandscapeHud(p: NavigationHudParams, modifier: Modifier) {
     val t = BrumiTheme.current
-    Row(
-        modifier.fillMaxSize().safeDrawingPadding().padding(12.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+    Box(modifier.fillMaxSize().safeDrawingPadding().padding(12.dp)) {
         Column(
-            Modifier.width(320.dp).fillMaxHeight().themedSurface(),
+            Modifier.align(Alignment.TopStart).width(LANDSCAPE_SIDE),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             // As in portrait: far from the next turn the instruction folds into the speed row; a tap unfolds it.
@@ -190,30 +189,43 @@ private fun LandscapeHud(p: NavigationHudParams, modifier: Modifier) {
                     )
                 }
             }
-            Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                HudWarnings(p)
-            }
-            Spacer(Modifier.weight(1f))
-            t.slots.tripPanel(p.tripParams(docked = false), Modifier.fillMaxWidth())
+            HudWarnings(p, matrix = false)
         }
-        Box(Modifier.weight(1f).fillMaxHeight()) {
-            t.slots.mapControls(p.controlsParams(), Modifier.align(Alignment.TopEnd))
-            HudBottomItems(
-                p,
-                Modifier.align(Alignment.BottomStart).padding(end = 76.dp),
-                compact = p.instructionCollapsed,
-            )
+        // The board hangs above the road: centred over the map area between the left column and the buttons.
+        Box(
+            Modifier
+                .align(Alignment.TopStart)
+                .fillMaxWidth()
+                .padding(start = LANDSCAPE_SIDE + 12.dp, end = 76.dp),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            SlideIn(p.matrixBoard, Edge.TOP) { t.slots.matrixBoard(MatrixBoardParams(it), Modifier) }
+        }
+        t.slots.mapControls(p.controlsParams(), Modifier.align(Alignment.TopEnd))
+        Row(
+            Modifier.align(Alignment.BottomStart).padding(end = 76.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            t.slots.tripPanel(p.tripParams(docked = false), Modifier.width(LANDSCAPE_SIDE).themedSurface())
+            HudBottomItems(p, Modifier, compact = p.instructionCollapsed)
         }
     }
 }
 
+private val LANDSCAPE_SIDE = 320.dp
+
 /** Hazard warning, matrix board and debug content, in this order. */
 @Composable
-internal fun ColumnScope.HudWarnings(p: NavigationHudParams) {
+internal fun ColumnScope.HudWarnings(
+    p: NavigationHudParams,
+    /** False where the layout shows the matrix board on its own (landscape, above the road). */
+    matrix: Boolean = true,
+) {
     val t = BrumiTheme.current
     SlideIn(p.sectionCheck, Edge.NONE) { t.slots.sectionCheck(SectionCheckParams(it), Modifier.fillMaxWidth()) }
     SlideIn(p.hazard, Edge.NONE) { t.slots.hazardNotice(HazardNoticeParams(it, p.speed), Modifier) }
-    SlideIn(p.matrixBoard, Edge.NONE, Modifier.align(Alignment.CenterHorizontally)) {
+    SlideIn(p.matrixBoard?.takeIf { matrix }, Edge.NONE, Modifier.align(Alignment.CenterHorizontally)) {
         t.slots.matrixBoard(MatrixBoardParams(it), Modifier)
     }
     p.debugContent?.invoke()
@@ -894,13 +906,14 @@ private fun DefaultActionButton(p: ActionButtonParams, modifier: Modifier) {
     val role =
         when {
             p.selected -> SurfaceRole.Accent
-            p.emphasis == ButtonEmphasis.Primary -> SurfaceRole.Accent
+            p.emphasis == ButtonEmphasis.Primary -> SurfaceRole.Highlight
             p.emphasis == ButtonEmphasis.Danger -> SurfaceRole.Danger
             else -> SurfaceRole.Control
         }
     val ink =
         when (role) {
             SurfaceRole.Accent -> t.colors.onAccent
+            SurfaceRole.Highlight -> t.colors.onHighlight
             SurfaceRole.Danger -> t.colors.onDanger
             else -> t.colors.onPanel
         }

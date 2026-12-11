@@ -5,22 +5,23 @@
   "day": "nacht",
   "night": "nacht",
   "fonts": {
-    "display": "inter",
-    "body": "inter",
-    "displayWeight": 800
+    "display": "unbounded",
+    "body": "figtree",
+    "number": "figtree",
+    "displayWeight": 700
   },
   "shapes": {
     "panel": {
-      "type": "rounded",
-      "size": 22
+      "type": "tab",
+      "size": 16
     },
     "control": {
       "type": "rounded",
-      "size": 16
+      "size": 12
     },
     "badge": {
       "type": "rounded",
-      "size": 8
+      "size": 6
     },
     "chip": {
       "type": "pill"
