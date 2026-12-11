@@ -34,6 +34,7 @@ import app.brumi.core.model.Format
 import app.brumi.core.theme.BrumiTheme
 import app.brumi.core.theme.components.SurfaceRole
 import app.brumi.core.theme.components.ThemedIcon
+import app.brumi.core.theme.components.speedTint
 import app.brumi.core.theme.components.themedSurface
 
 /**
@@ -290,13 +291,15 @@ private fun TripWithButtons(p: TripPanelParams, modifier: Modifier) {
 @Composable
 private fun InlineSpeed(p: CurrentSpeedParams, modifier: Modifier) {
     val t = BrumiTheme.current
-    val over = p.speed.isOverLimit
+    val tint = speedTint(p.speed, t.colors.control, t.colors.controlBorder, t.colors.speedNumber, t.colors.onPanelMuted)
     Row(
         modifier
             .themedSurface(
-                if (over) SurfaceRole.Danger else SurfaceRole.Control,
+                SurfaceRole.Control,
                 shape = t.shapes.controlShape,
                 withEffect = false,
+                color = tint.background,
+                borderColorOverride = tint.border,
             ).padding(horizontal = 14.dp, vertical = 6.dp)
             .semantics { contentDescription = "Huidige snelheid ${p.speed.currentKmh} kilometer per uur" },
         verticalAlignment = Alignment.Bottom,
@@ -305,12 +308,12 @@ private fun InlineSpeed(p: CurrentSpeedParams, modifier: Modifier) {
         Text(
             "${p.speed.currentKmh}",
             style = t.typography.number.copy(fontSize = 28.sp, lineHeight = 32.sp),
-            color = if (over) t.colors.onDanger else t.colors.speedNumber,
+            color = tint.ink,
         )
         Text(
             t.typography.transform("km/u"),
             style = t.typography.caption,
-            color = if (over) t.colors.onDanger else t.colors.onPanelMuted,
+            color = tint.muted,
             modifier = Modifier.padding(bottom = 4.dp),
         )
     }
@@ -320,14 +323,16 @@ private fun InlineSpeed(p: CurrentSpeedParams, modifier: Modifier) {
 @Composable
 private fun GaugeSpeed(p: CurrentSpeedParams, modifier: Modifier) {
     val t = BrumiTheme.current
-    val over = p.speed.isOverLimit
+    val tint = speedTint(p.speed, t.colors.panel, t.colors.border, t.colors.speedNumber, t.colors.onPanel)
     Column(
         modifier
             .size(76.dp)
             .themedSurface(
-                if (over) SurfaceRole.Danger else SurfaceRole.Panel,
+                SurfaceRole.Panel,
                 shape = t.shapes.chipShape,
                 withEffect = false,
+                color = tint.background,
+                borderColorOverride = tint.border,
             ).semantics { contentDescription = "Huidige snelheid ${p.speed.currentKmh} kilometer per uur" },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -335,12 +340,12 @@ private fun GaugeSpeed(p: CurrentSpeedParams, modifier: Modifier) {
         Text(
             "${p.speed.currentKmh}",
             style = t.typography.number.copy(fontSize = 24.sp, lineHeight = 24.sp),
-            color = if (over) t.colors.onDanger else t.colors.speedNumber,
+            color = tint.ink,
         )
         Text(
             "km/u",
             style = t.typography.caption.copy(fontSize = 11.sp),
-            color = if (over) t.colors.onDanger else t.colors.onPanel,
+            color = tint.muted,
         )
     }
 }

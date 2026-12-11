@@ -18,6 +18,8 @@ import app.brumi.core.data.road.BrumiTraffic
 import app.brumi.core.data.road.RoadReports
 import app.brumi.core.data.road.TrafficFeed
 import app.brumi.core.data.routing.BrumiConditionalLimits
+import app.brumi.core.data.routing.CombinedRouter
+import app.brumi.core.data.routing.GraphHopperRouter
 import app.brumi.core.data.routing.LaneSource
 import app.brumi.core.data.routing.Router
 import app.brumi.core.data.routing.SpeedLimits
@@ -65,7 +67,11 @@ object DataModule {
 
     @Provides
     @Singleton
-    fun router(endpoints: ServiceEndpoints, http: JsonHttp): Router = ValhallaRouter(endpoints.valhallaUrl, http)
+    fun router(endpoints: ServiceEndpoints, http: JsonHttp): Router =
+        CombinedRouter(
+            ValhallaRouter(endpoints.valhallaUrl, http),
+            endpoints.curvyUrl.takeIf { it.isNotBlank() }?.let { GraphHopperRouter(it, http) },
+        )
 
     @Provides
     @Singleton

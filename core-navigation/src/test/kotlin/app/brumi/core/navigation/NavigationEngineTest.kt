@@ -186,4 +186,41 @@ class NavigationEngineTest {
         assertEquals(340, NavigationEngine.roundDistance(338.0))
         assertEquals(4_800, NavigationEngine.roundDistance(4_769.0))
     }
+
+    @Test
+    fun `out to a roundabout and back on the same road, the car stays on the way out`() {
+        val m = 1 / 111_195.0
+        val east = 6 * m / Math.cos(Math.toRadians(52.0))
+        val a = GeoPoint(52.0, 5.0)
+        val turn = GeoPoint(52.0 + 400 * m, 5.0)
+        val back = GeoPoint(52.0 + 400 * m, 5.0 + east)
+        val end = GeoPoint(52.0 - 100 * m, 5.0 + east)
+        val outAndBack =
+            Route(
+                points =
+                    listOf(
+                        a,
+                        GeoPoint(52.0 + 200 * m, 5.0),
+                        turn,
+                        back,
+                        GeoPoint(52.0 + 200 * m, 5.0 + east),
+                        end,
+                    ),
+                maneuvers =
+                    listOf(
+                        RouteManeuver(Maneuver.STRAIGHT, 0, "Het Haagje", lengthMeters = 400.0),
+                        RouteManeuver(Maneuver.ROUNDABOUT, 2, "Het Haagje", lengthMeters = 506.0),
+                        RouteManeuver(Maneuver.ARRIVE, 5, ""),
+                    ),
+                lengthMeters = 906.0,
+                durationSeconds = 120.0,
+                destination = Place("Thuis", "", end),
+            )
+        val e = NavigationEngine(outAndBack, now = { LocalTime.of(8, 30) })
+        e.update(LocationFix(a, 8.0, bearing = 0.0))
+        // Driving north, but the fix lies a little nearer the way back.
+        val u = e.update(LocationFix(GeoPoint(52.0 + 100 * m, 5.0 + east * 0.6), 8.0, bearing = 0.0))
+        assertEquals(100.0, u.distanceAlongMeters, 10.0)
+        assertEquals(Maneuver.ROUNDABOUT, u.state.instruction.maneuver)
+    }
 }

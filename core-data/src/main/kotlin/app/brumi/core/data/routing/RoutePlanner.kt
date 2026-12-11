@@ -8,19 +8,21 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import javax.inject.Inject
 import kotlin.math.abs
+import kotlin.math.cos
 
 /** A route the driver can pick in the route preview. */
 data class RouteChoice(
     val label: String,
     val route: Route,
-    /** For the three standard choices: which one. */
-    val preference: RoutePreference? = null,
+    /** Which of the three standard choices this route is; more than one when they are the same route. */
+    val preferences: Set<RoutePreference> = emptySet(),
 )
 
 /**
- * Plans the choices for the route preview: always the fastest, the shortest and the economical route (the same
- * route under more names when they coincide), a route without motorways when it differs and the driver does not
- * already avoid them, and one of the router's own alternatives.
+ * Plans the choices for the route preview: the fastest, the shortest, the economical and the scenic route (one choice when they
+ * are the same route), a route without motorways when it differs and the driver does not
+ * already avoid them, and one of the router's own alternatives. Curvy routes are planned apart, per level
+ * ([curvy]), and offered only when they really differ from the fastest ([differs]).
  */
 class RoutePlanner
     @Inject
@@ -53,34 +55,160 @@ class RoutePlanner
                     }
                 val shortest = other(options.copy(preference = RoutePreference.SHORTEST))
                 val eco = other(options.copy(preference = RoutePreference.ECO))
+                val tourist = other(options.copy(preference = RoutePreference.TOURIST))
                 val noMotorway = if (options.avoidMotorways) null else other(options.copy(avoidMotorways = true))
-                combine(main.await(), noMotorway?.await(), shortest.await(), eco.await())
+                combine(
+                    main.await(),
+                    noMotorway?.await(),
+                    shortest.await(),
+                    eco.await(),
+                    tourist.await(),
+                )
             }
+
+        /** Whether curvy routes can be planned at all (GraphHopper configured). */
+        val curvyAvailable: Boolean get() = router.hasCurvy
+
+        /** The curvy route at [level]; null without GraphHopper or when it fails. */
+        suspend fun curvy(
+            from: GeoPoint,
+            to: Place,
+            options: RouteOptions,
+            level: CurvyLevel,
+        ): Route? {
+            if (!router.hasCurvy) return null
+            return try {
+                router.route(from, to, options.copy(preference = RoutePreference.CURVY, curvyLevel = level))
+            } catch (_: ServiceException) {
+                null
+            }
+        }
 
         companion object {
             /** Routes whose length differs less than this fraction count as the same route. */
             private const val SAME_ROUTE = 0.02
 
-            /** Snelste, Kortste and Eco always (falling back to the fastest), then the extras that differ. */
+            /** A point further than this from the other route is on a different road. */
+            private const val OFF_ROUTE_M = 60.0
+            private const val SAMPLE_M = 100.0
+
+            /** At least this share of the curvy route on other roads, or this much longer, is worth offering. */
+            private const val DIFFERENT_SHARE = 0.2
+            private const val LONGER_SHARE = 0.15
+
+            /**
+             * Whether [curvy] is a real other way than [fastest]: a fifth of it on other roads, or clearly longer.
+             * Otherwise the curvy tab would only show the same route under another name.
+             */
+            fun differs(fastest: Route, curvy: Route): Boolean {
+                if (curvy.lengthMeters > fastest.lengthMeters * (1 + LONGER_SHARE)) return true
+                val samples = sample(curvy.points)
+                if (samples.isEmpty() || fastest.points.size < 2) return false
+                val off = samples.count { p -> distanceToLine(p, fastest.points) > OFF_ROUTE_M }
+                return off >= samples.size * DIFFERENT_SHARE
+            }
+
+            /** Samples this far apart smooth out the small kinks in a road's geometry. */
+            private const val CURVE_SAMPLE_M = 50.0
+
+            /** A change of direction smaller than this between samples is a straight road, not a bend. */
+            private const val STRAIGHT_DEG = 4.0
+            private const val MAX_TURN_DEG = 90.0
+
+            /**
+             * How winding [route] is: degrees of bend per kilometre, measured every [CURVE_SAMPLE_M]. A sharp turn at
+             * a junction counts at most [MAX_TURN_DEG], so a route through a town does not look like a mountain pass.
+             */
+            fun curviness(route: Route): Double {
+                val samples = sample(route.points, CURVE_SAMPLE_M)
+                if (samples.size < 3 || route.lengthMeters <= 0) return 0.0
+                val bearings = samples.zipWithNext { a, b -> a.bearingTo(b) }
+                val degrees =
+                    bearings
+                        .zipWithNext { a, b ->
+                            val turn = abs(((b - a) % 360 + 540) % 360 - 180)
+                            if (turn < STRAIGHT_DEG) 0.0 else minOf(turn, MAX_TURN_DEG)
+                        }.sum()
+                return degrees / (route.lengthMeters / 1000.0)
+            }
+
+            /**
+             * "2,1× zo bochtig" against [fastest], or null when [curvy] is hardly more winding.
+             */
+            fun curvinessLabel(fastest: Route, curvy: Route): String? {
+                val base = curviness(fastest)
+                val ratio = if (base > 0) curviness(curvy) / base else return null
+                if (ratio < 1.1) return null
+                return "${"%.1f".format(java.util.Locale.forLanguageTag("nl"), ratio)}× zo bochtig"
+            }
+
+            /** A point every [step] metres along [points]. */
+            private fun sample(points: List<GeoPoint>, step: Double = SAMPLE_M): List<GeoPoint> {
+                val out = mutableListOf<GeoPoint>()
+                var next = 0.0
+                var along = 0.0
+                points.zipWithNext { a, b ->
+                    val d = a.distanceTo(b)
+                    while (d > 0 && next <= along + d) {
+                        out += a.lerp(b, (next - along) / d)
+                        next += step
+                    }
+                    along += d
+                }
+                return out
+            }
+
+            private fun distanceToLine(p: GeoPoint, line: List<GeoPoint>): Double =
+                line
+                    .zipWithNext { a, b ->
+                        val k = cos(Math.toRadians(a.lat))
+                        val bx = (b.lon - a.lon) * k
+                        val by = b.lat - a.lat
+                        val px = (p.lon - a.lon) * k
+                        val py = p.lat - a.lat
+                        val len2 = bx * bx + by * by
+                        val t = if (len2 == 0.0) 0.0 else ((px * bx + py * by) / len2).coerceIn(0.0, 1.0)
+                        p.distanceTo(a.lerp(b, t))
+                    }.minOrNull() ?: Double.MAX_VALUE
+
+            /**
+             * Snelste, Kortste, Eco and Toeristisch (falling back to the fastest); standard routes that are the same become one
+             * choice under the first name ("Snelste"). Then the extras that differ from all of them.
+             */
             fun combine(
                 routes: List<Route>,
                 noMotorway: Route?,
                 shortest: Route? = null,
                 eco: Route? = null,
+                tourist: Route? = null,
             ): List<RouteChoice> {
                 val fastest = routes.first()
-                val result =
-                    mutableListOf(
-                        RouteChoice(RoutePreference.FASTEST.label, fastest, RoutePreference.FASTEST),
-                        RouteChoice(RoutePreference.SHORTEST.label, shortest ?: fastest, RoutePreference.SHORTEST),
-                        RouteChoice(RoutePreference.ECO.label, eco ?: fastest, RoutePreference.ECO),
-                    )
+                val result = mutableListOf<RouteChoice>()
 
-                fun isNew(r: Route) =
-                    result.none { abs(it.route.lengthMeters - r.lengthMeters) <= it.route.lengthMeters * SAME_ROUTE }
+                fun same(a: Route, b: Route) = abs(a.lengthMeters - b.lengthMeters) <= a.lengthMeters * SAME_ROUTE
+
+                fun isNew(r: Route) = result.none { same(it.route, r) }
+                listOfNotNull(
+                    RoutePreference.FASTEST to fastest,
+                    RoutePreference.SHORTEST to (shortest ?: fastest),
+                    RoutePreference.ECO to (eco ?: fastest),
+                    RoutePreference.TOURIST to (tourist ?: fastest),
+                ).forEach { (preference, route) ->
+                    val i = result.indexOfFirst { same(it.route, route) }
+                    if (i < 0) {
+                        result += RouteChoice(preference.label, route, setOf(preference))
+                    } else {
+                        val merged = result[i].preferences + preference
+                        result[i] = result[i].copy(label = label(merged), preferences = merged)
+                    }
+                }
                 if (noMotorway != null && isNew(noMotorway)) result += RouteChoice("Zonder snelweg", noMotorway)
                 routes.drop(1).firstOrNull(::isNew)?.let { result += RouteChoice("Alternatief", it) }
                 return result
             }
+
+            /** The first of the standard names: the same route as the fastest is just "Snelste". */
+            private fun label(preferences: Set<RoutePreference>): String =
+                RoutePreference.entries.first { it in preferences }.label
         }
     }

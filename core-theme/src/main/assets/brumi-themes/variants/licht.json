@@ -2,11 +2,11 @@
   "id": "licht",
   "dark": false,
   "colors": {
-    "background": "#F7F6FB",
+    "background": "#FFF4E2",
     "panel": "#FFFFFF",
     "panelAlt": "#EFECFB",
     "onPanel": "#17142B",
-    "border": "#E2DEF2",
+    "border": "#17142B",
     "accent": "#5B3DF5",
     "onAccent": "#FFFFFF",
     "danger": "#D7261E",
@@ -20,10 +20,14 @@
     "accentDeep": "#4527D9",
     "onAccentMuted": "#E1DBFF",
     "control": "#FFFFFF",
-    "controlBorder": "#D8D3EC",
+    "controlBorder": "#17142B",
     "warningBorder": "#F3C27A",
     "reportIcon": "#E8590C",
-    "locateIcon": "#5B3DF5"
+    "locateIcon": "#5B3DF5",
+    "accentBorder": "#17142B",
+    "highlight": "#C6F432",
+    "onHighlight": "#17142B",
+    "highlightBorder": "#17142B"
   },
   "map": {
     "land": "#EEEBE4",

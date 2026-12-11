@@ -276,6 +276,15 @@ class CarRoutePreviewScreen(
     private var energy: CarEnergyAdvice? = null
     private var planning = false
 
+    /** The curvy route, beside the other choices once it turns out to go another way; and its level. */
+    private var curvy: CarRouteChoice? = null
+    private var curvyLevel: CarCurvyLevel? = null
+
+    /** The choices with the curvy route last, as listed and drawn. */
+    private val shown: List<CarRouteChoice>? get() = choices?.let { it + listOfNotNull(curvy) }
+
+    private val curvySelected: Boolean get() = curvy != null && selected == choices?.size
+
     init {
         lifecycleScope.launch {
             try {
@@ -288,12 +297,45 @@ class CarRoutePreviewScreen(
                 error = e.message ?: "Route lukt niet"
             }
             refresh()
+            if (error == null) planCurvy(bridge.curvyLevel() ?: return@launch, quiet = true)
         }
+    }
+
+    /**
+     * Plans the curvy route at [level]. Without a real other way the row goes, or stays as it was with a message
+     * when the driver picked the level ([quiet] is false).
+     */
+    private suspend fun planCurvy(level: CarCurvyLevel, quiet: Boolean) {
+        val found = runCatching { bridge.curvy(level) }.getOrNull()
+        if (found == null) {
+            if (!quiet) {
+                CarToast
+                    .makeText(carContext, "${level.label}: geen andere weg dan de snelste", CarToast.LENGTH_LONG)
+                    .show()
+            }
+            if (curvy == null || !quiet) return
+        }
+        curvy = found
+        curvyLevel = level
+        val list = shown ?: return
+        if (selected >= list.size) selected = 0
+        list.getOrNull(selected)?.let { bridge.choose(it.route) }
+        map.mode = CarMapMode.Preview(list.map { it.route }, selected)
+        refresh()
+    }
+
+    /** The driver picks how curvy: the level screen, then the route at that level. */
+    private fun chooseLevel() {
+        screenManager.push(
+            CarCurvyLevelScreen(carContext, bridge, map, curvyLevel) { level ->
+                lifecycleScope.launch { planCurvy(level, quiet = false) }
+            },
+        )
     }
 
     /** The driver accepted the advice: plan charging or fuel stops, then show the route through them. */
     private fun planEnergy() {
-        val route = choices?.getOrNull(selected)?.route ?: return
+        val route = shown?.getOrNull(selected)?.route ?: return
         if (planning) return
         planning = true
         refresh()
@@ -301,6 +343,8 @@ class CarRoutePreviewScreen(
             try {
                 val c = bridge.planEnergyStops(route)
                 if (c.isNotEmpty()) {
+                    // The route through the stops replaces all choices, the curvy one too.
+                    curvy = null
                     choices = c
                     selected = 0
                     map.mode = CarMapMode.Preview(c.map { it.route }, 0)
@@ -313,6 +357,14 @@ class CarRoutePreviewScreen(
             refresh()
         }
     }
+
+    /** With the curvy route chosen: the row to pick another level. */
+    private fun levelItems(): List<CarListItem> =
+        if (curvySelected) {
+            listOf(CarListItem("Niveau", curvyLevel?.label, iconKey = "route") { chooseLevel() })
+        } else {
+            emptyList()
+        }
 
     /** Rows for the range: the advice, the planned stops and the action to plan them. */
     private fun energyItems(): List<CarListItem> {
@@ -332,7 +384,7 @@ class CarRoutePreviewScreen(
     }
 
     private fun select(i: Int) {
-        val list = choices ?: return
+        val list = shown ?: return
         selected = i
         bridge.choose(list[i].route)
         map.mode = CarMapMode.Preview(list.map { it.route }, i)
@@ -347,7 +399,7 @@ class CarRoutePreviewScreen(
         }
 
     override fun panel(): CarPanel {
-        val list = choices
+        val list = shown
         val err = error
         val items =
             when {
@@ -358,11 +410,15 @@ class CarRoutePreviewScreen(
                         val minutes = (c.route.durationSeconds / 60).toInt()
                         CarListItem(
                             c.label,
-                            "${Format.minutes(minutes)} · ${Format.distance(c.route.lengthMeters.toInt())}",
+                            listOfNotNull(
+                                Format.minutes(minutes),
+                                Format.distance(c.route.lengthMeters.toInt()),
+                                c.detail,
+                            ).joinToString(" · "),
                             iconKey = "route",
                             selected = i == selected,
                         ) { select(i) }
-                    } + energyItems() +
+                    } + levelItems() + energyItems() +
                         CarListItem(
                             "Start",
                             iconKey = "straight",
@@ -386,16 +442,13 @@ class CarRoutePreviewScreen(
                 .Builder()
                 .setTitle(place.name)
                 .setHeaderAction(Action.BACK)
-        val list = choices
+        val list = shown
         if (list == null) return b.setLoading(true).build()
         val items =
             ItemList
                 .Builder()
-                .setOnSelectedListener { i ->
-                    selected = i
-                    bridge.choose(list[i].route)
-                    map.mode = CarMapMode.Preview(list.map { it.route }, i)
-                }.setSelectedIndex(selected)
+                .setOnSelectedListener { i -> select(i) }
+                .setSelectedIndex(selected)
         val advice = energy
         list.forEachIndexed { i, c ->
             items.addItem(
@@ -403,16 +456,23 @@ class CarRoutePreviewScreen(
                     .Builder()
                     .setTitle(c.label)
                     .addText(durationAndDistance(c.route))
+                    .apply { c.detail?.let { addText(it) } }
                     .apply { if (i == selected && advice != null) addText(advice.text) }
                     .build(),
             )
         }
         b.setItemList(items.build())
         b.setNavigateAction(primaryAction("Start") { startTrip(simulate = false) })
-        val strip = ActionStrip.Builder()
-        advice?.action?.let { strip.addAction(action(if (planning) "Plannen…" else it) { planEnergy() }) }
-        if (bridge.canSimulate) strip.addAction(action("Simuleer") { startTrip(simulate = true) })
-        if (advice?.action != null || bridge.canSimulate) b.setActionStrip(strip.build())
+        // The host allows two actions here: the level of the curvy route goes before a simulated drive.
+        val actions =
+            listOfNotNull(
+                advice?.action?.let { action(if (planning) "Plannen…" else it) { planEnergy() } },
+                if (curvySelected) action("Niveau") { chooseLevel() } else null,
+                if (bridge.canSimulate) action("Simuleer") { startTrip(simulate = true) } else null,
+            ).take(2)
+        if (actions.isNotEmpty()) {
+            b.setActionStrip(ActionStrip.Builder().apply { actions.forEach { addAction(it) } }.build())
+        }
         return b.build()
     }
 

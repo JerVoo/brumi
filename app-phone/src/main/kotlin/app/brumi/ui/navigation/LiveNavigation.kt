@@ -19,6 +19,7 @@ import app.brumi.core.data.road.TrafficFeed
 import app.brumi.core.data.routing.LaneSource
 import app.brumi.core.data.routing.Router
 import app.brumi.core.data.routing.SpeedLimits
+import app.brumi.core.data.search.PlaceCategory
 import app.brumi.core.data.settings.AppSettings
 import app.brumi.core.data.settings.SettingsRepository
 import app.brumi.core.data.settings.routeOptions
@@ -37,9 +38,11 @@ import app.brumi.core.model.RerouteOffer
 import app.brumi.core.model.RoadClosure
 import app.brumi.core.model.RoadReport
 import app.brumi.core.model.Route
+import app.brumi.core.model.SoundMode
 import app.brumi.core.model.ToastMessage
 import app.brumi.core.model.TrafficAlong
 import app.brumi.core.model.VehicleEnergy
+import app.brumi.core.model.WarningSound
 import app.brumi.core.model.toMark
 import app.brumi.core.navigation.AheadState
 import app.brumi.core.navigation.EnergyPlanner
@@ -189,7 +192,7 @@ class NavigationRun(
         passedStops = 0
         val e = NavigationEngine(route)
         engine = e
-        voice = VoiceGuide(route)
+        voice = VoiceGuide(route, current.value.voiceDetail)
         scope.launch {
             // Without limits or lanes the trip simply shows no sign or lane arrows.
             e.speedProfile =
@@ -280,7 +283,7 @@ class NavigationRun(
         lastAdviceCheck = now
         lastAdviceDelay = delay
         val remaining = route.durationSeconds * (1 - along / route.lengthMeters.coerceAtLeast(1.0))
-        val options = current.value.routeOptions.copy(via = trip.stops.value)
+        val options = tripOptions()
         // Around the jams still well ahead: a point in each, never right where the car is.
         val engine = this.engine
         val avoid =
@@ -379,8 +382,10 @@ class NavigationRun(
                                 limitKmh = road.signedLimitKmh ?: raw.state.speed.limitKmh,
                                 marginKmh = s.speedMarginKmh,
                             ),
-                        hazardAhead = road.hazard,
+                        // A kind the driver chose no sound for is not important to them: no warning in view either.
+                        hazardAhead = road.hazard?.takeIf { s.warnings[it.type].sound != WarningSound.NONE },
                         matrixBoard = road.matrixBoard,
+                        lanes = if (s.laneGuidance) raw.state.lanes else emptyList(),
                         sectionCheck = road.sectionCheck,
                     ),
             )
@@ -398,6 +403,7 @@ class NavigationRun(
                 marginKmh = s.speedMarginKmh,
                 speakAll = s.spokenInstructions,
                 sectionTone = s.speedWarningSound,
+                warnings = s.warnings,
             ).forEach(speaker::alert)
         // Like the other warning tones: always, also with spoken instructions off.
         matrixAlerts.next(road.nextSign, u.state.speed.limitKmh)?.let(speaker::alert)
@@ -407,9 +413,11 @@ class NavigationRun(
                 update = u,
                 ahead = e.upcoming(u.distanceAlongMeters),
                 mapMarks =
-                    road.marks + listOfNotNull(limitMark(e.upcomingLimit(u.distanceAlongMeters), road.marks)),
+                    road.marks.filter { m -> m !is MapMark.Report || s.warnings[m.hazard.type].onMap } +
+                        listOfNotNull(limitMark(e.upcomingLimit(u.distanceAlongMeters), road.marks)),
             )
         }
+        voice?.detail = s.voiceDetail
         voice?.next(u)?.let { if (s.spokenInstructions) speaker.speak(it) }
         val over = u.state.speed.isOverLimit
         if (over && !wasOverLimit && s.speedWarningSound) speaker.beep()
@@ -455,7 +463,7 @@ class NavigationRun(
         lastReroute = now
         scope.launch {
             try {
-                val options = current.value.routeOptions.copy(via = trip.stops.value)
+                val options = tripOptions()
                 val route = router.route(from, destination, options, heading)
                 trip.route = route
                 _state.update { it.copy(toast = ToastMessage("Nieuwe route berekend")) }
@@ -716,8 +724,15 @@ class NavigationRun(
             text = "${route.destination.name} · ${Format.minutes(
                 eta.remainingMinutes,
             )} · aankomst ${eta.arrivalTime}",
+            iconKey = u.state.instruction.maneuver.iconKey,
         )
     }
+
+    /** The settings' options, with the kind of route this trip started with, through the stops still ahead. */
+    private fun tripOptions() =
+        current.value.routeOptions
+            .let { o -> trip.preference?.let { o.copy(preference = it) } ?: o }
+            .copy(via = trip.stops.value)
 
     private companion object {
         const val GANTRY_LIMIT_METERS = 150.0
@@ -812,9 +827,17 @@ class LiveNavigationViewModel
 /**
  * Zoom by speed: close in at walking and town speeds (17), wider the faster the car goes (about 15.1 at
  * 130 km/h), so the road ahead covers a similar number of seconds. Just before a turn it zooms in on the
- * junction so the lanes and the exit are easy to see.
+ * junction so the exit is easy to see, and while lane guidance shows, closer still so the lanes are visible.
  */
-internal fun followZoom(onMotorway: Boolean, toManeuver: Double, maneuver: Maneuver, speedKmh: Int): Double {
+internal fun followZoom(
+    onMotorway: Boolean,
+    toManeuver: Double,
+    maneuver: Maneuver,
+    speedKmh: Int,
+    lanesShown: Boolean = false,
+): Double {
+    // With lane guidance on screen the map comes in close enough to see the lanes themselves.
+    if (lanesShown) return LANE_ZOOM
     val fast = ((speedKmh - SLOW_KMH) / (FAST_KMH - SLOW_KMH)).coerceIn(0.0, 1.0)
     val base = CLOSE_ZOOM - fast * (CLOSE_ZOOM - WIDE_ZOOM)
     val turnAhead = maneuver != Maneuver.STRAIGHT && maneuver != Maneuver.ARRIVE
@@ -826,6 +849,7 @@ private const val SLOW_KMH = 30.0
 private const val FAST_KMH = 130.0
 private const val CLOSE_ZOOM = 17.0
 private const val WIDE_ZOOM = 15.1
+private const val LANE_ZOOM = 18.2
 
 /**
  * Whether the instruction may fold small: only while the next real action is still far away
@@ -843,13 +867,15 @@ private const val OVERVIEW_ZOOM_OUT = 0.8
 
 @Composable
 fun LiveNavigationRoute(
-    spokenInstructions: Boolean,
+    sound: SoundMode,
     showTraffic: Boolean,
     onToggleSound: () -> Unit,
     onOpenMenu: () -> Unit,
     onStop: () -> Unit,
     onArrived: () -> Unit,
     onAddStop: () -> Unit,
+    onNearDestination: (PlaceCategory) -> Unit = {},
+    charges: Boolean = false,
     places: List<MapPlace> = emptyList(),
     onMapArea: (MapArea) -> Unit = {},
     viewModel: LiveNavigationViewModel = hiltViewModel(),
@@ -898,7 +924,7 @@ fun LiveNavigationRoute(
         state =
             NavigationScreenState(
                 nav = nav,
-                spokenInstructions = spokenInstructions,
+                sound = sound,
                 showTraffic = showTraffic,
                 reportOpen = reportOpen,
                 toast = live.toast,
@@ -919,6 +945,7 @@ fun LiveNavigationRoute(
                                     update.distanceToManeuverMeters,
                                     nav.instruction.maneuver,
                                     nav.speed.currentKmh,
+                                    lanesShown = nav.lanes.isNotEmpty(),
                                 ),
                             bearing = update.bearing,
                             tilt = 45.0,
@@ -942,6 +969,7 @@ fun LiveNavigationRoute(
                             live.closures.filter { it.point !in onRoute }.map { it.toMark() }
                         } + live.mapMarks,
                 selectedPlace = selectedPlace,
+                charges = charges,
                 instructionCollapsed = foldable && unfolded != instructionKey,
                 overview =
                     if (overviewOpen) {
@@ -965,17 +993,11 @@ fun LiveNavigationRoute(
                     viewModel.reported(type)
                 },
                 onCloseReport = { reportOpen = false },
-                onToggleSound = {
-                    onToggleSound()
-                    viewModel.toast(
-                        ToastMessage(
-                            if (spokenInstructions) "Gesproken instructies uit" else "Gesproken instructies aan",
-                        ),
-                    )
-                },
+                onToggleSound = onToggleSound,
                 onLocate = { follow = true },
                 onEta = { overviewOpen = true },
                 onAddStop = onAddStop,
+                onNearDestination = onNearDestination,
                 onToggleInstruction = {
                     if (foldable) unfolded = if (unfolded == instructionKey) null else instructionKey
                 },

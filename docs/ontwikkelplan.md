@@ -734,3 +734,30 @@ Nu leest de server ongeveer 17.000 meetpunten in plaats van 4.200, en zag hij om
 - Afsluitingen en werkzaamheden van NDW staan altijd op de kaart, met "tot …" als NDW het einde weet. Verkeer: alleen hoofdrijbanen, echte snelwegnamen, minimaal 3 voertuigen en twee minuten traag.
 - Thema's: Brumi (licht overdag, donker 's nachts) en Brumi nacht in de huisstijlkleuren; satelliet is een knop op de kaart in plaats van een thema.
 - Kaart: noordknop, satellietknop, vrije plekken bij half inzoomen, schuivende overgangen zonder fades.
+
+### 2026-12-11 — Release 0.2.0, gesproken instructies en eigen Brumi-stijl
+
+- Release v0.2.0 gepubliceerd (PR #40 t/m #47). Android Auto werkt in de emulator; in de auto weigert Android Auto een app die niet via Google Play is geïnstalleerd, dus daarvoor is een interne test in de Play Console nodig.
+- Liggend scherm: ver van de afslag vouwt de instructie in tot het kleine blokje naast de snelheid, net als staand.
+- Gesproken instructies: buiten de snelweg hangen de momenten af van de snelheid (in de stad geen "over 900 meter" meer) en afstanden worden afgerond op 100 meter. Keuze tussen kort, normaal en uitgebreid in het menu, met voorbeelden; uitgebreid noemt ook rijstroken, richting en wat erna komt.
+- Mijn plaatsen: knop "Plaats toevoegen" onder de suggesties in de zoekbalk.
+- Brumi-thema in de stijl van de website: Unbounded en Figtree, donkere randen met een harde schaduw, panelen met één scherpe hoek en limoengroen voor de hoofdknop. Nieuwe themavelden: `highlight`, `onHighlight`, `highlightBorder`, `accentBorder` en vorm `tab`.
+
+### 2026-12-11 — Waarschuwingen per soort, routekeuzes en bochtige wegen
+
+- Gesproken instructies ook als "Alleen meldingen". Liggend scherm zonder zijpaneel: alleen de aankomsttijd linksonder, de grote instructie als die uitgeklapt is, matrixborden midden boven de weg (alle thema's).
+- Waarschuwingen per soort: op de kaart of niet, en geen geluid, alleen geluid of geluid met gesproken tekst. De standaard is hetzelfde als eerst.
+- Routekeuze: gelijke routes worden één keuze ("Snelste · kortste · eco"). Nieuw: Toeristisch (Valhalla, zo min mogelijk snelweg) en Bochtig (issue #4): GraphHopper met profiel `curvy` op de server, achter `/graphhopper`, adres via `/v1/config` (`curvyRoutingUrl`). Zonder GraphHopper wordt een bochtige route de toeristische.
+- Zoeken toont de afstand over de weg (Valhalla `sources_to_targets`, één verzoek voor alle resultaten).
+- Startscherm liggend zonder overlappende panelen; laad- en tankstations als paneel onderin; voertuigsoort en stekkers als tegels; Mijn plaatsen sorteren door te slepen; paginatitels krimpen in plaats van af te breken.
+- Aankomst: bij een elektrisch voertuig ook laadpunten in de buurt met een passende stekker.
+
+### 2026-12-11 — Release 0.2.1: bochtige wegen in vier niveaus, geluidsknop met standen, melding in de statusbalk
+
+- Bochtig is een eigen tab in de routekeuze en verschijnt alleen als de bochtige route echt anders loopt: minstens 20% over andere wegen (monsters om de 100 m, verder dan 60 m van de snelste) of 15% langer. Vier niveaus (licht, bochtig, zeer en extreem bochtig) als GraphHopper-`custom_model`: `distance_influence` plus lagere prioriteit voor grote wegen en hogere voor bochten. Het niveau wordt onthouden en omleiden houdt routetype en niveau aan.
+- Bochtigheidsgetal: graden bocht per kilometer (om de 50 m, een afslag telt hoogstens 90°), getoond als "2,4× zo bochtig" ten opzichte van de snelste route.
+- Android Auto: de bochtige route staat bij de routekeuze als hij anders loopt, met een knop "Niveau" om het niveau te kiezen. Gekozen routetypes gelden ook daar bij omleiden.
+- Melding in de statusbalk met de volgende instructie en het pijltje, altijd in Brumi-paars.
+- Geluidsknop wisselt tussen uit, alleen meldingen, kort, normaal en uitgebreid, met een tooltip naast de knop. Rijstrookbegeleiding aan/uit in het menu; met rijstroken in beeld zoomt de kaart verder in.
+- Snapping: op een heen-en-terugweg springt het voertuig niet meer naar de andere rijrichting.
+- Kleiner: zoeken op naam van een eigen plaats met kopjes "Mijn plaatsen" en "Zoekresultaten", rijstrookpijlen met één stam, cijfers in het titellettertype van Brumi, groter aankomstscherm en een compact recent-blok met "Meer".

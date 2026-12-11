@@ -25,8 +25,11 @@ import app.brumi.core.data.history.RecentDestination
 import app.brumi.core.data.network.ServiceException
 import app.brumi.core.data.road.RoadReports
 import app.brumi.core.data.road.TrafficFeed
+import app.brumi.core.data.routing.CurvyLevel
 import app.brumi.core.data.routing.RouteChoice
+import app.brumi.core.data.routing.RouteOptions
 import app.brumi.core.data.routing.RoutePlanner
+import app.brumi.core.data.routing.RoutePreference
 import app.brumi.core.data.settings.SettingsRepository
 import app.brumi.core.data.settings.routeOptions
 import app.brumi.core.map.MapAnchor
@@ -80,8 +83,16 @@ data class RoutePreviewState(
     val onRoute: Map<Int, OnRoute> = emptyMap(),
     /** Range from the car (Android Auto) and the charging or fuel stops it needs; null without a car. */
     val energy: EnergyAdvice? = null,
+    /** Curvy routes differ enough from the fastest to get their own tab. */
+    val curvyOffered: Boolean = false,
+    /** The curvy tab is open: [route] is the curvy route at [curvyLevel]. */
+    val curvyTab: Boolean = false,
+    val curvyLevel: CurvyLevel = CurvyLevel.CURVY,
+    /** Curvy routes per level, once planned; a level that failed maps to null. */
+    val curvyRoutes: Map<CurvyLevel, Route?> = emptyMap(),
 ) {
-    val route: Route? get() = choices.getOrNull(selected)?.route
+    val route: Route?
+        get() = if (curvyTab) curvyRoutes[curvyLevel] else choices.getOrNull(selected)?.route
 }
 
 @HiltViewModel
@@ -135,7 +146,7 @@ class RoutePreviewViewModel
                                 .copy(via = trip.stops.value)
                         val choices = planner.choices(start.point, destination, options)
                         // The driver's standard kind of route is chosen first.
-                        val first = choices.indexOfFirst { it.preference == options.preference }.coerceAtLeast(0)
+                        val first = choices.indexOfFirst { options.preference in it.preferences }.coerceAtLeast(0)
                         trip.route = choices[first].route
                         countOnRoute(choices)
                         val advice =
@@ -146,11 +157,75 @@ class RoutePreviewViewModel
                                     trip.energyStops.value,
                                 )
                             }
+                        trip.preference = choices[first].preferences.firstOrNull()
+                        planCurvy(start.point, destination, options, choices.first().route)
                         _state.value.copy(choices = choices, selected = first, loading = false, energy = advice)
                     } catch (e: ServiceException) {
                         _state.value.copy(loading = false, error = e.message)
                     }
             }
+        }
+
+        /**
+         * The curvy route at the driver's level, apart from the other choices: its tab only appears when it goes
+         * another way than the fastest. A level that keeps to the same roads is tried once more at the top level.
+         */
+        private fun planCurvy(
+            from: GeoPoint,
+            to: Place,
+            options: RouteOptions,
+            fastest: Route,
+        ) {
+            if (!planner.curvyAvailable) return
+            viewModelScope.launch {
+                val level = options.curvyLevel
+                val found = mutableMapOf(level to planner.curvy(from, to, options, level))
+                var differs = found[level]?.let { RoutePlanner.differs(fastest, it) } == true
+                if (!differs && level != CurvyLevel.EXTREME) {
+                    found[CurvyLevel.EXTREME] = planner.curvy(from, to, options, CurvyLevel.EXTREME)
+                    differs = found[CurvyLevel.EXTREME]?.let { RoutePlanner.differs(fastest, it) } == true
+                }
+                if (!differs) return@launch
+                _state.update { it.copy(curvyOffered = true, curvyLevel = level, curvyRoutes = it.curvyRoutes + found) }
+                // The driver's standard kind of route is curvy: open on it.
+                if (options.preference == RoutePreference.CURVY) showCurvy(true)
+            }
+        }
+
+        /** Opens or leaves the curvy tab. */
+        fun showCurvy(open: Boolean) {
+            _state.update { it.copy(curvyTab = open) }
+            if (open) selectLevel(_state.value.curvyLevel) else select(_state.value.selected)
+        }
+
+        /** Shows the curvy route at [level], planned now when it was not yet; the level is remembered. */
+        fun selectLevel(level: CurvyLevel) {
+            _state.update { it.copy(curvyLevel = level, curvyTab = true) }
+            viewModelScope.launch { settings.setCurvyLevel(level) }
+            val known = _state.value.curvyRoutes
+            if (level in known) {
+                useCurvy(known[level])
+                return
+            }
+            val s = _state.value
+            val destination = s.destination ?: return
+            viewModelScope.launch {
+                val options =
+                    settings.settings
+                        .first()
+                        .routeOptions
+                        .copy(via = trip.stops.value)
+                val route = planner.curvy(s.start, destination, options, level)
+                _state.update { it.copy(curvyRoutes = it.curvyRoutes + (level to route)) }
+                if (_state.value.curvyTab && _state.value.curvyLevel == level) useCurvy(route)
+            }
+        }
+
+        private fun useCurvy(route: Route?) {
+            route ?: return
+            trip.route = route
+            trip.preference = RoutePreference.CURVY
+            _state.update { it.copy(energy = it.energy?.copy(routeMeters = route.lengthMeters)) }
         }
 
         /** Cameras (not where they may not be shown) and roadworks along each choice; without a server: nothing. */
@@ -174,8 +249,10 @@ class RoutePreviewViewModel
         fun select(index: Int) {
             val choice = _state.value.choices.getOrNull(index) ?: return
             trip.route = choice.route
+            trip.preference = choice.preferences.firstOrNull()
             _state.update {
                 it.copy(
+                    curvyTab = false,
                     selected = index,
                     energy = it.energy?.copy(routeMeters = choice.route.lengthMeters),
                 )
@@ -251,6 +328,8 @@ fun RoutePreviewRoute(
         onBack = onBack,
         onRetry = viewModel::compute,
         onSelect = viewModel::select,
+        onCurvyTab = viewModel::showCurvy,
+        onCurvyLevel = viewModel::selectLevel,
         onPlanEnergy = viewModel::planEnergyStops,
         onStart = { mode ->
             viewModel.started()
@@ -301,6 +380,8 @@ fun RoutePreviewScreen(
     onStart: (TripMode) -> Unit,
     onSelect: (Int) -> Unit = {},
     onPlanEnergy: () -> Unit = {},
+    onCurvyTab: (Boolean) -> Unit = {},
+    onCurvyLevel: (CurvyLevel) -> Unit = {},
     /** The time the arrival is counted from; fixed in screenshot tests. */
     now: LocalTime = LocalTime.now(),
 ) {
@@ -322,12 +403,17 @@ fun RoutePreviewScreen(
             Modifier.fillMaxSize(),
             camera = camera,
             route = route?.points.orEmpty(),
-            alternatives = state.choices.filterIndexed { i, _ -> i != state.selected }.map { it.route.points },
+            alternatives =
+                if (state.curvyTab) {
+                    emptyList()
+                } else {
+                    state.choices.filterIndexed { i, _ -> i != state.selected }.map { it.route.points }
+                },
             anchor = if (landscape) MapAnchor(0.68f, 0.5f) else MapAnchor(0.5f, 0.36f),
             showVehicle = false,
             placeholderRoute = true,
             // Where the chosen route is held up: jams with their delay, closures, roadworks, accidents.
-            marks = state.onRoute[state.selected]?.marks.orEmpty(),
+            marks = if (state.curvyTab) emptyList() else state.onRoute[state.selected]?.marks.orEmpty(),
         )
         Box(Modifier.fillMaxSize().safeDrawingPadding().padding(12.dp)) {
             t.slots.actionButton(
@@ -350,9 +436,42 @@ fun RoutePreviewScreen(
                 state.destination?.detail?.takeIf { it.isNotBlank() }?.let {
                     Text(it, style = t.typography.caption, color = t.colors.onPanelMuted)
                 }
+                if (state.curvyOffered && !state.loading && state.error == null) {
+                    // Two tabs: the usual choices, and curvy roads with their four levels.
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        t.slots.actionButton(
+                            ActionButtonParams("Routes", null, { onCurvyTab(false) }, selected = !state.curvyTab),
+                            Modifier.weight(1f),
+                        )
+                        t.slots.actionButton(
+                            ActionButtonParams("Bochtig", null, { onCurvyTab(true) }, selected = state.curvyTab),
+                            Modifier.weight(1f),
+                        )
+                    }
+                }
                 when {
                     state.loading -> Text("Route berekenen…", style = t.typography.body, color = t.colors.onPanel)
                     state.error != null -> Text(state.error, style = t.typography.body, color = t.colors.onPanel)
+                    state.curvyTab -> {
+                        CurvyLevel.entries.forEach { level ->
+                            val planned = state.curvyRoutes[level]
+                            ListRow(
+                                title = level.label,
+                                subtitle =
+                                    when {
+                                        level !in state.curvyRoutes -> level.description
+                                        planned == null -> "Geen bochtige route gevonden"
+                                        else -> summary(planned, now = now)
+                                    },
+                                trailing =
+                                    planned?.let { r ->
+                                        state.choices.firstOrNull()?.let { RoutePlanner.curvinessLabel(it.route, r) }
+                                    },
+                                selected = level == state.curvyLevel,
+                                onClick = { onCurvyLevel(level) },
+                            )
+                        }
+                    }
                     state.choices.size > 1 -> {
                         state.choices.forEachIndexed { i, c ->
                             ListRow(

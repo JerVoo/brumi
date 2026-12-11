@@ -1,5 +1,5 @@
 #!/bin/sh
-# Weekly refresh of routing (Valhalla) and search (Photon) data from OpenStreetMap.
+# Weekly refresh of routing (Valhalla, GraphHopper) and search (Photon) data from OpenStreetMap.
 # Both are built next to the live data and swapped in afterwards, so the app keeps working during the build.
 # The builds run one after the other to stay within the memory of the machine.
 set -eu
@@ -24,6 +24,21 @@ if [ -f valhalla/next/valhalla_tiles.tar ]; then
   echo "$(date -Is) routing: swapped"
 else
   echo "$(date -Is) routing: build failed, keeping the old tiles" >&2
+fi
+
+echo "$(date -Is) curvy routes: build"
+# Built in graphhopper/data/next (/data/next in the container) from the fresh extracts, then swapped in.
+rm -rf graphhopper/data/next
+$COMPOSE run --rm --no-deps -e GH_DATA=/data/next -e BUILD_ONLY=1 graphhopper
+if [ -d graphhopper/data/next/graph-cache ]; then
+  $COMPOSE stop graphhopper
+  rm -rf graphhopper/data/graph-cache graphhopper/data/region.osm.pbf
+  mv graphhopper/data/next/region.osm.pbf graphhopper/data/next/graph-cache graphhopper/data/
+  $COMPOSE start graphhopper
+  rm -rf graphhopper/data/next
+  echo "$(date -Is) curvy routes: swapped"
+else
+  echo "$(date -Is) curvy routes: build failed, keeping the old graph" >&2
 fi
 
 echo "$(date -Is) search: build"

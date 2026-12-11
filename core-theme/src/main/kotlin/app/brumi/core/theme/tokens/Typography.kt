@@ -37,6 +37,9 @@ object FontLibrary {
     private val families: Map<String, FontFamily> by lazy {
         mapOf(
             "inter" to variable(R.font.inter),
+            // Brumi's own type, as on the website: Unbounded for headings and distances, Figtree for the rest.
+            "figtree" to variable(R.font.figtree, min = 300),
+            "unbounded" to variable(R.font.unbounded, min = 200),
             "pixelify" to variable(R.font.pixelify_sans, max = 700),
             "silkscreen" to
                 FontFamily(
@@ -143,6 +146,8 @@ data class ThemeFonts(
     val numberKey: String = displayKey,
     /** Small tags and badges (arcade terminal text, cyberpunk tags). Defaults to the body font. */
     val accentKey: String = bodyKey,
+    /** Numbers on road signs (speed limit, matrix signs), which must stay narrow. Defaults to the number font. */
+    val signKey: String = numberKey,
     val displayWeight: Int = 800,
     val uppercaseLabels: Boolean = false,
     val letterSpacingEm: Float = 0f,
@@ -158,6 +163,8 @@ data class ThemeTypography(
     val headline: TextStyle,
     /** Bold numbers such as speed and ETA minutes. */
     val number: TextStyle,
+    /** Numbers on road signs. */
+    val sign: TextStyle,
     val title: TextStyle,
     val body: TextStyle,
     val label: TextStyle,
@@ -174,6 +181,7 @@ data class ThemeTypography(
             val body = FontLibrary.family(fonts.bodyKey)
             val number = FontLibrary.family(fonts.numberKey)
             val accent = FontLibrary.family(fonts.accentKey)
+            val sign = FontLibrary.family(fonts.signKey)
             val heavy = FontWeight(fonts.displayWeight)
             val spacing: TextUnit = fonts.letterSpacingEm.em
 
@@ -190,6 +198,7 @@ data class ThemeTypography(
                 display = style(display, heavy, 30, 34),
                 headline = style(display, heavy, 22, 26),
                 number = style(number, heavy, 24, 26),
+                sign = style(sign, heavy, 24, 26),
                 title = style(body, FontWeight.Bold, 17, 21),
                 body = style(body, FontWeight.Medium, 15, 20),
                 label = style(body, FontWeight.Bold, 15, 19),

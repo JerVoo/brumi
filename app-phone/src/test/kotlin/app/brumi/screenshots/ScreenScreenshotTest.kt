@@ -13,6 +13,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import app.brumi.core.data.history.RecentDestination
+import app.brumi.core.data.routing.CurvyLevel
 import app.brumi.core.data.routing.RouteChoice
 import app.brumi.core.data.search.PlaceCategory
 import app.brumi.core.data.settings.MyPlace
@@ -30,6 +31,7 @@ import app.brumi.core.model.Place
 import app.brumi.core.model.PlaceKind
 import app.brumi.core.model.ReportType
 import app.brumi.core.model.Route
+import app.brumi.core.model.SoundMode
 import app.brumi.core.model.ToastMessage
 import app.brumi.core.model.Vehicle
 import app.brumi.core.model.VehicleEnergy
@@ -227,6 +229,7 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
                             Place("P+R Houten", "Stationsplein, Houten", GeoPoint(52.032, 5.168)),
                             Place("Parkeergarage Het Rond", "Het Rond, Houten", GeoPoint(52.028, 5.17)),
                         ),
+                    charging = listOf(Place("Laadplein Houten", "Stationsweg, Houten", GeoPoint(52.031, 5.171))),
                     rating = 4,
                 ),
                 ArrivalActions(),
@@ -284,6 +287,42 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
                             EnergyAdvice(
                                 VehicleEnergy(electric = true, percent = 45.0, rangeMeters = 180_000.0),
                                 route.lengthMeters,
+                            ),
+                    ),
+                showSimulate = false,
+                onBack = {},
+                onRetry = {},
+                onStart = {},
+                now = java.time.LocalTime.of(8, 30),
+            )
+        }
+
+    @Test
+    fun routeCurvy() =
+        shoot("route-bochtig") {
+            val to = Place("Hohe Acht", "Adenau", GeoPoint(50.38, 7.0))
+
+            fun route(km: Double, min: Double) =
+                Route(
+                    listOf(GeoPoint(50.30, 6.90), GeoPoint(50.34, 6.98), GeoPoint(50.38, 7.0)),
+                    emptyList(),
+                    km * 1_000,
+                    min * 60,
+                    to,
+                )
+            RoutePreviewScreen(
+                state =
+                    RoutePreviewState(
+                        destination = to,
+                        choices = listOf(RouteChoice("Snelste", route(21.0, 19.0))),
+                        loading = false,
+                        curvyOffered = true,
+                        curvyTab = true,
+                        curvyLevel = CurvyLevel.VERY,
+                        curvyRoutes =
+                            mapOf(
+                                CurvyLevel.CURVY to route(26.0, 27.0),
+                                CurvyLevel.VERY to route(31.0, 35.0),
                             ),
                     ),
                 showSimulate = false,
@@ -419,6 +458,12 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
     fun menuPlaces() = shoot("menu-plaatsen") { Menu(MenuPage.PLACES) }
 
     @Test
+    fun menuVoice() = shoot("menu-instructies") { Menu(MenuPage.VOICE) }
+
+    @Test
+    fun menuWarnings() = shoot("menu-waarschuwingen") { Menu(MenuPage.WARNINGS) }
+
+    @Test
     fun searchMyPlaces() =
         shoot("zoeken") {
             SearchScreen(
@@ -431,10 +476,12 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
                                 it.place !=
                                     null
                             },
+                        canAddPlace = true,
                     ),
                 onQuery = {},
                 onBack = {},
                 onPick = {},
+                onAddPlace = {},
             )
         }
 
@@ -475,7 +522,7 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
         NavigationScreen(
             NavigationScreenState(
                 nav = DemoNavigation.steps[step],
-                spokenInstructions = true,
+                sound = SoundMode.NORMAL,
                 showTraffic = true,
                 reportOpen = reportOpen,
                 overview = overview,

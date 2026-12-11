@@ -314,4 +314,21 @@ class RoutingAndSearchTest {
                "sign":{"exit_toward_elements":[{"text":"Parallelbaan"}]}}"""
         assertEquals(3, route("$on,$signed,$arrive").maneuvers.size)
     }
+
+    @Test
+    fun `road distances come from one matrix request`() =
+        runTest {
+            server.enqueue(
+                MockResponse
+                    .Builder()
+                    .body(
+                        """{"sources_to_targets":[[{"distance":12.34,"time":900,"to_index":0,"from_index":0},
+                           {"distance":null,"time":null,"to_index":1,"from_index":0}]]}""",
+                    ).build(),
+            )
+            val router = ValhallaRouter(server.url("/").toString(), http)
+            val meters = router.roadDistances(GeoPoint(52.0, 5.0), listOf(GeoPoint(52.1, 5.1), GeoPoint(53.0, 6.0)))
+            assertEquals(listOf(12_340, null), meters)
+            assertEquals("/sources_to_targets", server.takeRequest().url.encodedPath)
+        }
 }

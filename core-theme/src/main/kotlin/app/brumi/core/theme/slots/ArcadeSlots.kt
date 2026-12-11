@@ -28,6 +28,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -195,7 +196,7 @@ private fun ScoreStack(p: NavigationHudParams, modifier: Modifier) {
                     ).padding(horizontal = 10.dp, vertical = 4.dp),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            DeckButton(if (p.spokenInstructions) "volume" else "volume_off", "Geluid", p.actions.onToggleSound)
+            DeckButton(p.sound.iconKey, "Geluid", p.actions.onToggleSound)
             DeckButton(null, "Menu", p.actions.onMenu, label = "II")
         }
     }
@@ -284,7 +285,7 @@ private fun Speedometer(p: NavigationHudParams, modifier: Modifier) {
                 val tl = Offset(stroke, stroke)
                 drawArc(t.map.block, 180f, 180f, false, tl, Size(d, d), style = Stroke(stroke))
                 drawArc(
-                    if (p.speed.isOverLimit) t.colors.danger else t.colors.border,
+                    lerp(t.colors.border, t.colors.danger, p.speed.overShare),
                     180f,
                     180f * fraction,
                     false,

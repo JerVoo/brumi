@@ -24,6 +24,9 @@ import app.brumi.core.model.MapArea
 import app.brumi.core.model.MapPlace
 import app.brumi.core.model.Place
 import app.brumi.core.model.RoadClosure
+import app.brumi.core.model.SoundMode
+import app.brumi.core.model.VoiceDetail
+import app.brumi.core.model.WarningPrefs
 import app.brumi.core.navigation.TrackReplay
 import app.brumi.trip.IncomingLinks
 import app.brumi.trip.LocationSource
@@ -273,6 +276,10 @@ class AppViewModel
 
         fun setSpokenInstructions(on: Boolean) = launch { settingsRepository.setSpokenInstructions(on) }
 
+        fun setSoundMode(mode: SoundMode) = launch { settingsRepository.setSoundMode(mode) }
+
+        fun setLaneGuidance(on: Boolean) = launch { settingsRepository.setLaneGuidance(on) }
+
         fun setAvoidMotorways(on: Boolean) = launch { settingsRepository.setAvoidMotorways(on) }
 
         fun setAskReportConfirmation(on: Boolean) = launch { settingsRepository.setAskReportConfirmation(on) }
@@ -284,6 +291,10 @@ class AppViewModel
         fun setShowFuel(on: Boolean) = launch { settingsRepository.setShowFuel(on) }
 
         fun setSatellite(on: Boolean) = launch { settingsRepository.setSatellite(on) }
+
+        fun setVoiceDetail(detail: VoiceDetail) = launch { settingsRepository.setVoiceDetail(detail) }
+
+        fun setWarnings(warnings: WarningPrefs) = launch { settingsRepository.setWarnings(warnings) }
 
         fun setRoutePreference(preference: RoutePreference) =
             launch {

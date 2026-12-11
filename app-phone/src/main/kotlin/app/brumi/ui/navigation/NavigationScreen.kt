@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import app.brumi.core.data.search.PlaceCategory
 import app.brumi.core.map.MapAnchor
 import app.brumi.core.map.MapCamera
 import app.brumi.core.map.PlaceholderScene
@@ -36,6 +37,7 @@ import app.brumi.core.model.MapMark
 import app.brumi.core.model.MapPlace
 import app.brumi.core.model.Place
 import app.brumi.core.model.ReportType
+import app.brumi.core.model.SoundMode
 import app.brumi.core.model.ToastMessage
 import app.brumi.core.navigation.DemoNavigation
 import app.brumi.core.navigation.NavigationUiState
@@ -52,7 +54,7 @@ import kotlinx.coroutines.delay
 /** Screen-only state on top of the navigation state: overlays and toasts. */
 data class NavigationScreenState(
     val nav: NavigationUiState,
-    val spokenInstructions: Boolean,
+    val sound: SoundMode,
     val showTraffic: Boolean,
     val reportOpen: Boolean = false,
     val toast: ToastMessage? = null,
@@ -76,7 +78,14 @@ data class NavigationScreenState(
     val autoClose: Boolean = true,
     /** A charging location or fuel station tapped on the map. */
     val selectedPlace: MapPlace? = null,
+    /** The vehicle driven charges: chargers are offered near the destination as well as parking. */
+    val charges: Boolean = false,
 )
+
+private const val SOUND_HINT_MS = 2_000L
+
+/** From this distance to the destination, parking (and chargers) around it are offered. */
+const val NEAR_DESTINATION_METERS = 2_000
 
 data class NavigationActions(
     val onReport: () -> Unit = {},
@@ -89,6 +98,8 @@ data class NavigationActions(
     val onStop: () -> Unit = {},
     val onEta: () -> Unit = {},
     val onAddStop: (() -> Unit)? = null,
+    /** Parking or chargers around the destination. */
+    val onNearDestination: ((PlaceCategory) -> Unit)? = null,
     val onToggleInstruction: () -> Unit = {},
     val onCloseOverview: () -> Unit = {},
     val onAcceptReroute: () -> Unit = {},
@@ -107,7 +118,7 @@ data class NavigationActions(
 @Composable
 fun NavigationRoute(
     destination: String,
-    spokenInstructions: Boolean,
+    sound: SoundMode,
     showTraffic: Boolean,
     showDemoControls: Boolean,
     onToggleSound: () -> Unit,
@@ -130,7 +141,7 @@ fun NavigationRoute(
         state =
             NavigationScreenState(
                 nav = nav,
-                spokenInstructions = spokenInstructions,
+                sound = sound,
                 showTraffic = showTraffic,
                 reportOpen = reportOpen,
                 toast = toast,
@@ -144,13 +155,7 @@ fun NavigationRoute(
                     toast = ToastMessage("${type.label} gemeld. Bedankt!", undoLabel = "Ongedaan maken")
                 },
                 onCloseReport = { reportOpen = false },
-                onToggleSound = {
-                    onToggleSound()
-                    toast =
-                        ToastMessage(
-                            if (spokenInstructions) "Gesproken instructies uit" else "Gesproken instructies aan",
-                        )
-                },
+                onToggleSound = onToggleSound,
                 onLocate = { toast = ToastMessage("Kaart gecentreerd") },
                 onOpenMenu = onOpenMenu,
                 onStop = onStop,
@@ -173,6 +178,14 @@ fun NavigationRoute(
 fun NavigationScreen(state: NavigationScreenState, actions: NavigationActions) {
     val t = BrumiTheme.current
     val nav = state.nav
+    // After a tap on the sound button its new mode shows beside it for a moment.
+    var soundHint by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(soundHint) {
+        if (soundHint != null) {
+            delay(SOUND_HINT_MS)
+            soundHint = null
+        }
+    }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val landscape = isLandscape
         val hazard = nav.hazardAhead?.takeUnless { state.enforcementRestricted && it.type.isEnforcement }
@@ -200,6 +213,7 @@ fun NavigationScreen(state: NavigationScreenState, actions: NavigationActions) {
             onVisibleArea = actions.onMapArea,
             onPlaceClick = actions.onPlaceClick,
         )
+        val near = nav.eta.remainingMeters in 1..NEAR_DESTINATION_METERS
         t.slots.navigationHud(
             NavigationHudParams(
                 instruction = nav.instruction,
@@ -213,17 +227,29 @@ fun NavigationScreen(state: NavigationScreenState, actions: NavigationActions) {
                 instructionCollapsed = state.instructionCollapsed && nav.lanes.isEmpty(),
                 reroute = nav.reroute,
                 toast = state.toast,
-                spokenInstructions = state.spokenInstructions,
+                sound = state.sound,
+                soundHint = soundHint,
                 landscape = landscape,
                 actions =
                     NavigationHudActions(
                         onReport = actions.onReport,
-                        onToggleSound = actions.onToggleSound,
+                        onToggleSound = {
+                            soundHint = state.sound.next().label
+                            actions.onToggleSound()
+                        },
                         onLocate = actions.onLocate,
                         onMenu = actions.onOpenMenu,
                         onStop = actions.onStop,
                         onEta = actions.onEta,
                         onAddStop = actions.onAddStop,
+                        onFindParking =
+                            actions.onNearDestination
+                                ?.takeIf { near }
+                                ?.let { find -> { find(PlaceCategory.PARKING) } },
+                        onFindCharging =
+                            actions.onNearDestination
+                                ?.takeIf { near && state.charges }
+                                ?.let { find -> { find(PlaceCategory.CHARGING) } },
                         onToggleInstruction = actions.onToggleInstruction,
                         onAcceptReroute = actions.onAcceptReroute,
                         onDismissReroute = actions.onDismissReroute,

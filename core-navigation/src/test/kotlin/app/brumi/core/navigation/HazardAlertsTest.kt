@@ -3,6 +3,8 @@ package app.brumi.core.navigation
 import app.brumi.core.model.Hazard
 import app.brumi.core.model.ReportType
 import app.brumi.core.model.SectionCheck
+import app.brumi.core.model.WarningPrefs
+import app.brumi.core.model.WarningSound
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -16,7 +18,17 @@ class HazardAlertsTest {
         speed: Int = 78,
         roadLimit: Int? = 80,
         speakAll: Boolean = true,
-    ) = HazardAlerts.alert(hazard, speed, roadLimit, marginKmh = 2, speakAll = speakAll)
+        choice: WarningSound = WarningPrefs()[hazard.type].sound,
+    ) = HazardAlerts.alert(hazard, speed, roadLimit, marginKmh = 2, speakAll = speakAll, choice = choice)!!
+
+    @Test
+    fun `the driver's choice per kind`() {
+        assertNull(HazardAlerts.alert(camera(), 78, 80, 2, speakAll = true, choice = WarningSound.NONE))
+        assertEquals(Alert(AlertSound.CAMERA), alertFor(camera(), choice = WarningSound.TONE))
+        val badRoad = Hazard(ReportType.BAD_ROAD, "Slecht wegdek", 400)
+        assertEquals(Alert(AlertSound.NOTICE), alertFor(badRoad))
+        assertEquals("Let op: slecht wegdek over 400 m", alertFor(badRoad, choice = WarningSound.SPOKEN).speech)
+    }
 
     @Test
     fun `speed camera with its limit`() {
@@ -68,7 +80,7 @@ class HazardAlertsTest {
         assertEquals("Let op: ongeluk over 500 m", accident.speech)
         val work = alertFor(Hazard(ReportType.ROADWORK, "Werk", 500))
         assertEquals(AlertSound.ROADWORK, work.sound)
-        assertNull(work.speech)
+        assertEquals("Let op: werkzaamheden over 500 m", work.speech)
         assertNull(alertFor(Hazard(ReportType.ACCIDENT, "Ongeluk", 500), speakAll = false).speech)
     }
 

@@ -50,7 +50,8 @@ import kotlinx.serialization.Serializable
 
 @Serializable data class NavigationDest(val destination: String)
 
-@Serializable data class MenuDest(val navigating: Boolean)
+/** [addPlace] opens the editor for a new place in My places straight away. */
+@Serializable data class MenuDest(val navigating: Boolean, val addPlace: Boolean = false)
 
 /**
  * [category] and [saveAs] hold enum names: a category search, or choosing Thuis or Werk. [place]: the id of one of
@@ -61,6 +62,8 @@ import kotlinx.serialization.Serializable
     val saveAs: String? = null,
     val stop: Boolean = false,
     val place: String? = null,
+    /** Parking or chargers around the destination, during a trip; the one chosen becomes the destination. */
+    val nearDestination: Boolean = false,
 )
 
 @Serializable data object HistoryDest
@@ -174,11 +177,13 @@ fun BrumiAppRoot(themes: ThemeRegistry, appViewModel: AppViewModel = hiltViewMod
             composable<SearchDest> {
                 SearchRoute(
                     onBack = { nav.popBackStack() },
+                    onAddPlace = { nav.navigate(MenuDest(navigating = false, addPlace = true)) },
                     onChosen = { outcome ->
                         when (outcome) {
                             SearchOutcome.DESTINATION -> nav.navigate(RoutePreviewDest) { popUpTo(HomeDest) }
                             SearchOutcome.SAVED -> nav.popBackStack()
-                            SearchOutcome.STOP -> nav.popBackStack<LiveNavigationDest>(inclusive = false)
+                            SearchOutcome.STOP, SearchOutcome.NEW_DESTINATION ->
+                                nav.popBackStack<LiveNavigationDest>(inclusive = false)
                         }
                     },
                 )
@@ -209,13 +214,15 @@ fun BrumiAppRoot(themes: ThemeRegistry, appViewModel: AppViewModel = hiltViewMod
             composable<LiveNavigationDest> {
                 val places by appViewModel.places.collectAsStateWithLifecycle()
                 LiveNavigationRoute(
-                    spokenInstructions = settings.spokenInstructions,
+                    sound = settings.soundMode,
                     showTraffic = settings.showTraffic,
-                    onToggleSound = { appViewModel.setSpokenInstructions(!settings.spokenInstructions) },
+                    onToggleSound = { appViewModel.setSoundMode(settings.soundMode.next()) },
                     onOpenMenu = { nav.navigate(MenuDest(navigating = true)) },
                     onStop = { nav.popBackStack(HomeDest, inclusive = false) },
                     onArrived = { nav.navigate(ArrivalDest) { popUpTo(HomeDest) } },
                     onAddStop = { nav.navigate(SearchDest(stop = true)) },
+                    onNearDestination = { nav.navigate(SearchDest(category = it.name, nearDestination = true)) },
+                    charges = settings.activeVehicle?.drive?.charges == true,
                     places = places,
                     onMapArea = appViewModel::mapArea,
                 )
@@ -233,10 +240,10 @@ fun BrumiAppRoot(themes: ThemeRegistry, appViewModel: AppViewModel = hiltViewMod
             composable<NavigationDest> { entry ->
                 NavigationRoute(
                     destination = entry.toRoute<NavigationDest>().destination,
-                    spokenInstructions = settings.spokenInstructions,
+                    sound = settings.soundMode,
                     showTraffic = settings.showTraffic,
                     showDemoControls = BuildConfig.DEBUG,
-                    onToggleSound = { appViewModel.setSpokenInstructions(!settings.spokenInstructions) },
+                    onToggleSound = { appViewModel.setSoundMode(settings.soundMode.next()) },
                     onOpenMenu = { nav.navigate(MenuDest(navigating = true)) },
                     onStop = { nav.popBackStack(HomeDest, inclusive = false) },
                 )
@@ -246,6 +253,7 @@ fun BrumiAppRoot(themes: ThemeRegistry, appViewModel: AppViewModel = hiltViewMod
                     themes = themes.themes,
                     settings = settings,
                     navigating = entry.toRoute<MenuDest>().navigating,
+                    addPlace = entry.toRoute<MenuDest>().addPlace,
                     appViewModel = appViewModel,
                     onClose = { nav.popBackStack() },
                     onStopNavigation = {
@@ -254,6 +262,7 @@ fun BrumiAppRoot(themes: ThemeRegistry, appViewModel: AppViewModel = hiltViewMod
                     },
                     onEditSaved = { nav.navigate(SearchDest(saveAs = it.name)) },
                     onAddStop = { nav.navigate(SearchDest(stop = true)) },
+                    onNearDestination = { nav.navigate(SearchDest(category = it.name, nearDestination = true)) },
                     onMyPlaceAddress = { nav.navigate(SearchDest(place = it)) },
                     showDeveloper = BuildConfig.DEBUG,
                 )

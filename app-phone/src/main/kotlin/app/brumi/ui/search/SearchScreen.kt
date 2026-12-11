@@ -51,9 +51,11 @@ import androidx.navigation.toRoute
 import app.brumi.core.data.network.ServiceException
 import app.brumi.core.data.places.PlacesFeed
 import app.brumi.core.data.places.chargingFor
+import app.brumi.core.data.routing.Router
 import app.brumi.core.data.search.PlaceCategory
 import app.brumi.core.data.search.PlaceSearch
 import app.brumi.core.data.search.alongRoute
+import app.brumi.core.data.settings.MAX_MY_PLACES
 import app.brumi.core.data.settings.MyPlace
 import app.brumi.core.data.settings.SavedPlace
 import app.brumi.core.data.settings.SettingsRepository
@@ -68,6 +70,7 @@ import app.brumi.core.theme.slots.ActionButtonParams
 import app.brumi.trip.LocationSource
 import app.brumi.trip.TripRepository
 import app.brumi.ui.SearchDest
+import app.brumi.ui.components.GroupTitle
 import app.brumi.ui.components.ListRow
 import app.brumi.ui.components.ThemedBackground
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -86,7 +89,7 @@ import javax.inject.Inject
 import kotlin.math.roundToInt
 
 /** What a choice in the search did. */
-enum class SearchOutcome { DESTINATION, SAVED, STOP }
+enum class SearchOutcome { DESTINATION, SAVED, STOP, NEW_DESTINATION }
 
 /** What the search is for: a destination, places of a category nearby, or setting Thuis or Werk. */
 data class SearchMode(
@@ -97,6 +100,8 @@ data class SearchMode(
     /** Choosing the address of one of my places: its id and name. */
     val placeId: String? = null,
     val placeName: String? = null,
+    /** Parking or chargers around the destination of the trip; the one chosen replaces the destination. */
+    val nearDestination: Boolean = false,
 ) {
     /** Just looking for somewhere to go: then my places are suggested before anything is typed. */
     val suggestsMyPlaces: Boolean get() = saveAs == null && placeId == null && category == null
@@ -116,6 +121,7 @@ data class SearchMode(
             when {
                 saveAs != null -> "Kies het adres voor ${saveAs.label}."
                 placeId != null -> "Kies het adres voor ${placeName ?: "deze plaats"}."
+                nearDestination -> "Rond je bestemming. Kies er een en je rijdt er meteen heen."
                 stop -> "Zoek een tussenstop, of kies tanken, laden of parkeren langs de route."
                 else -> "Zoek een adres, plaats of naam."
             }
@@ -131,7 +137,15 @@ data class SearchUiState(
     val charging: Map<Place, MapPlace> = emptyMap(),
     /** My places with an address, most used first: suggested before anything is typed. */
     val myPlaces: List<MyPlace> = emptyList(),
-)
+    /** My places still has room for another place. */
+    val canAddPlace: Boolean = false,
+    /** Driving distance in meters to the places shown, once the router has answered. */
+    val roadMeters: Map<GeoPoint, Int> = emptyMap(),
+) {
+    /** Over the road when known, otherwise as the crow flies. */
+    fun distanceTo(point: GeoPoint): String? =
+        roadMeters[point]?.let(Format::distance) ?: origin?.let { Format.distance(it.distanceTo(point).roundToInt()) }
+}
 
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 @HiltViewModel
@@ -144,7 +158,11 @@ class SearchViewModel
         private val trip: TripRepository,
         private val settings: SettingsRepository,
         private val places: PlacesFeed,
+        private val router: Router,
     ) : ViewModel() {
+        /** Driving distances already asked for, per start and place, so typing on does not ask again. */
+        private val roadCache = mutableMapOf<Pair<GeoPoint, GeoPoint>, Int>()
+
         val mode: SearchMode =
             savedState.toRoute<SearchDest>().let { d ->
                 SearchMode(
@@ -152,6 +170,7 @@ class SearchViewModel
                     saveAs = SavedPlace.entries.firstOrNull { it.name == d.saveAs },
                     stop = d.stop,
                     placeId = d.place,
+                    nearDestination = d.nearDestination,
                 )
             }
         val query = MutableStateFlow("")
@@ -163,7 +182,9 @@ class SearchViewModel
             combine(query.debounce(350), category) { q, c -> q to c }
                 .transformLatest { (q, category) ->
                     val origin =
-                        if (mode.stop) {
+                        if (mode.nearDestination) {
+                            trip.destination?.point ?: location.startPoint().point
+                        } else if (mode.stop) {
                             trip.lastPosition ?: location.startPoint().point
                         } else {
                             location
@@ -216,8 +237,28 @@ class SearchViewModel
                                 .sortedWith(
                                     compareByDescending<IndexedValue<MyPlace>> { it.value.uses }.thenBy { it.index },
                                 ).map { it.value },
+                        canAddPlace = app.myPlaces.size < MAX_MY_PLACES,
                     )
+                }.transformLatest { s ->
+                    emit(s.copy(roadMeters = known(s)))
+                    val origin = s.origin ?: return@transformLatest
+                    val missing =
+                        (s.results.map { it.point } + s.myPlaces.mapNotNull { it.place?.point })
+                            .distinct()
+                            .filter { (origin to it) !in roadCache }
+                            .take(MAX_ROAD_DISTANCES)
+                    if (s.loading || missing.isEmpty()) return@transformLatest
+                    // A failed answer keeps the distances as the crow flies.
+                    runCatching { router.roadDistances(origin, missing) }.getOrNull()?.let { meters ->
+                        missing.zip(meters).forEach { (p, m) -> if (m != null) roadCache[origin to p] = m }
+                        emit(s.copy(roadMeters = known(s)))
+                    }
                 }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchUiState())
+
+        private fun known(s: SearchUiState): Map<GeoPoint, Int> {
+            val origin = s.origin ?: return emptyMap()
+            return roadCache.filterKeys { it.first == origin }.mapKeys { it.key.second }
+        }
 
         /** The name of the place whose address is chosen, for the placeholder. */
         val placeName: StateFlow<String?> =
@@ -227,6 +268,10 @@ class SearchViewModel
 
         /** Plans a route to [place], stores it as Thuis or Werk, or adds it as a stop. */
         fun choose(place: Place): SearchOutcome {
+            if (mode.nearDestination) {
+                trip.changeDestination(place)
+                return SearchOutcome.NEW_DESTINATION
+            }
             if (mode.stop) {
                 trip.addStop(place)
                 return SearchOutcome.STOP
@@ -249,7 +294,12 @@ class SearchViewModel
 
 /** [onChosen] gets true when a destination was chosen, false when Thuis or Werk was stored. */
 @Composable
-fun SearchRoute(onBack: () -> Unit, onChosen: (SearchOutcome) -> Unit, viewModel: SearchViewModel = hiltViewModel()) {
+fun SearchRoute(
+    onBack: () -> Unit,
+    onChosen: (SearchOutcome) -> Unit,
+    onAddPlace: () -> Unit = {},
+    viewModel: SearchViewModel = hiltViewModel(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val query by viewModel.query.collectAsStateWithLifecycle()
     val category by viewModel.category.collectAsStateWithLifecycle()
@@ -286,6 +336,7 @@ fun SearchRoute(onBack: () -> Unit, onChosen: (SearchOutcome) -> Unit, viewModel
                 null
             },
         onPick = { onChosen(viewModel.choose(it)) },
+        onAddPlace = onAddPlace,
     )
 }
 
@@ -300,6 +351,7 @@ fun SearchScreen(
     spoken: String? = null,
     onVoice: (() -> Unit)? = null,
     onCategory: (PlaceCategory?) -> Unit = {},
+    onAddPlace: (() -> Unit)? = null,
 ) {
     val t = BrumiTheme.current
     val focus = remember { FocusRequester() }
@@ -392,16 +444,43 @@ fun SearchScreen(
                 )
             }
             LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (query.isBlank() && mode.suggestsMyPlaces) {
-                    items(state.myPlaces, key = { "mine-" + it.id }) { mine ->
+                if (mode.suggestsMyPlaces) {
+                    // Before typing: all of them. While typing: the ones whose name fits ("thuis", "werk").
+                    val matches =
+                        if (query.isBlank()) {
+                            state.myPlaces
+                        } else {
+                            state.myPlaces.filter {
+                                it.name.contains(
+                                    query.trim(),
+                                    ignoreCase = true,
+                                )
+                            }
+                        }
+                    // While typing, My places and the search results are two lists: each gets a heading.
+                    if (query.isNotBlank() && matches.isNotEmpty()) {
+                        item(key = "mine-title") { GroupTitle("Mijn plaatsen", Modifier.padding(top = 4.dp)) }
+                    }
+                    items(matches, key = { "mine-" + it.id }) { mine ->
                         val place = mine.place ?: return@items
                         ListRow(
                             title = mine.name,
                             subtitle = listOf(place.name, place.detail).filter { it.isNotBlank() }.joinToString(", "),
-                            trailing = state.origin?.let { Format.distance(it.distanceTo(place.point).roundToInt()) },
+                            trailing = state.distanceTo(place.point),
                             iconKey = mine.icon,
                             onClick = { onPick(place) },
                         )
+                    }
+                    if (query.isBlank() && state.canAddPlace && onAddPlace != null) {
+                        item(key = "add-place") {
+                            t.slots.actionButton(
+                                ActionButtonParams("Plaats toevoegen", "pin_add", onAddPlace),
+                                Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
+                    if (query.isNotBlank() && matches.isNotEmpty() && state.results.isNotEmpty()) {
+                        item(key = "results-title") { GroupTitle("Zoekresultaten", Modifier.padding(top = 12.dp)) }
                     }
                 }
                 items(state.results, key = { it.name + it.detail + it.point }) { place ->
@@ -413,7 +492,7 @@ fun SearchScreen(
                             listOfNotNull(live?.summary, place.detail.ifBlank { null })
                                 .joinToString(" · ")
                                 .ifEmpty { null },
-                        trailing = state.origin?.let { Format.distance(it.distanceTo(place.point).roundToInt()) },
+                        trailing = state.distanceTo(place.point),
                         iconKey = mode.category?.iconKey ?: "pin",
                         onClick = { onPick(place) },
                     )
@@ -424,3 +503,6 @@ fun SearchScreen(
 }
 
 private const val NOTHING_FOUND = "Niets gevonden in Nederland, België, Luxemburg of Duitsland."
+
+/** One matrix request is enough for a page of results and My places. */
+private const val MAX_ROAD_DISTANCES = 25

@@ -1,13 +1,17 @@
 package app.brumi.core.navigation
 
 import app.brumi.core.model.GeoPoint
+import app.brumi.core.model.Lane
+import app.brumi.core.model.LaneDirection
 import app.brumi.core.model.Maneuver
 import app.brumi.core.model.Place
 import app.brumi.core.model.Route
 import app.brumi.core.model.RouteManeuver
+import app.brumi.core.model.VoiceDetail
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class VoiceGuideTest {
@@ -41,7 +45,7 @@ class VoiceGuideTest {
         assertEquals(
             listOf(
                 "Volg de route. Over 1,5 kilometer, sla rechtsaf naar Domstraat.",
-                "Over 190 meter, sla rechtsaf naar Domstraat, en daarna sla linksaf naar Oudegracht.",
+                "Over 200 meter, sla rechtsaf naar Domstraat, en daarna sla linksaf naar Oudegracht.",
                 "Sla nu rechtsaf naar Domstraat, en daarna sla linksaf naar Oudegracht.",
                 "Sla nu linksaf naar Oudegracht.",
                 "Over 200 meter, bereik je je bestemming.",
@@ -50,6 +54,40 @@ class VoiceGuideTest {
             ),
             prompts,
         )
+    }
+
+    @Test
+    fun `in town no early prompt, outside town one about half a minute before the turn`() {
+        fun prompts(r: Route): List<String> {
+            val engine = NavigationEngine(r)
+            val guide = VoiceGuide(r)
+            val fixes = runBlocking { RouteSimulator(r, speedUp = 1.0, tickMillis = 0).fixes().toList() }
+            return fixes.mapNotNull { guide.next(engine.update(it)) }
+        }
+        // At 50 km/h (the route above): after the opening prompt, the turn is next mentioned at 170 m.
+        assertEquals(
+            0,
+            prompts(route).count {
+                it.startsWith("Over") &&
+                    it.contains("Domstraat") &&
+                    !it.contains("1,5") &&
+                    it.contains("kilometer")
+            },
+        )
+        // At 80 km/h on the same roads: an early prompt between 500 m and 1 km, then one at about 270 m.
+        val fast =
+            route.copy(
+                maneuvers = route.maneuvers.map { it.copy(durationSeconds = it.lengthMeters / (80 / 3.6)) },
+                durationSeconds = route.lengthMeters / (80 / 3.6),
+            )
+        val early =
+            prompts(fast)
+                .drop(1)
+                .filter { it.contains("Domstraat") && it.startsWith("Over") }
+                .map { Regex("""Over (\d+) meter""").find(it)!!.groupValues[1].toInt() }
+        assertEquals(2, early.size)
+        assertTrue("early ${early[0]}", early[0] in 500..1_000)
+        assertTrue("near ${early[1]}", early[1] in 200..300)
     }
 
     @Test
@@ -109,6 +147,50 @@ class VoiceGuideTest {
         assertEquals(listOf(Maneuver.RIGHT, Maneuver.LEFT, Maneuver.ARRIVE), ahead.map { it.maneuver.maneuver })
         assertEquals(500.0, ahead.first().distanceMeters, 2.0)
         assertEquals(listOf(Maneuver.ARRIVE), engine.upcoming(alongMeters = 1_700.0).map { it.maneuver.maneuver })
+    }
+
+    @Test
+    fun `short, normal and full say the same turn in more words`() {
+        val printed = VoiceDetail.entries.associateWith { VoiceGuide.examples(it) }
+        assertEquals(
+            listOf("Over 200 meter rechtsaf.", "Nu rechtsaf.", "Over 200 meter rotonde, tweede afslag."),
+            printed[VoiceDetail.SHORT],
+        )
+        assertEquals(
+            listOf(
+                "Over 200 meter, sla rechtsaf naar Domstraat.",
+                "Sla nu rechtsaf naar Domstraat.",
+                "Over 200 meter, neem op de rotonde de tweede afslag naar Stationsweg.",
+            ),
+            printed[VoiceDetail.NORMAL],
+        )
+        assertEquals(
+            listOf(
+                "Over 200 meter, sla rechtsaf naar Domstraat, richting Centrum, houd de rechterrijstrook aan. " +
+                    "Daarna na 1,2 kilometer rotonde, tweede afslag.",
+                "Sla nu rechtsaf naar Domstraat, richting Centrum.",
+                "Over 200 meter, neem op de rotonde de tweede afslag naar Stationsweg. " +
+                    "Daarna nog 400 meter tot je bestemming.",
+            ),
+            printed[VoiceDetail.FULL],
+        )
+    }
+
+    @Test
+    fun `alerts only says no turns, only the arrival`() {
+        val engine = NavigationEngine(route)
+        val guide = VoiceGuide(route, VoiceDetail.ALERTS)
+        val fixes = runBlocking { RouteSimulator(route, speedUp = 1.0, tickMillis = 0).fixes().toList() }
+        assertEquals(listOf("Je hebt je bestemming bereikt."), fixes.mapNotNull { guide.next(engine.update(it)) })
+    }
+
+    @Test
+    fun `lanes are named by side`() {
+        fun lanes(vararg r: Boolean) = r.map { Lane(listOf(LaneDirection.THROUGH), it) }
+        assertEquals("houd de rechterrijstrook aan", VoiceGuide.lanePhrase(lanes(false, false, true)))
+        assertEquals("houd de linker twee rijstroken aan", VoiceGuide.lanePhrase(lanes(true, true, false)))
+        assertEquals(null, VoiceGuide.lanePhrase(lanes(false, true, false)))
+        assertEquals(null, VoiceGuide.lanePhrase(lanes(true, true)))
     }
 
     @Test

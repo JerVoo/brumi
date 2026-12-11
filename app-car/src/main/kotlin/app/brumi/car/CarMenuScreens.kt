@@ -99,11 +99,11 @@ class CarMenuScreen(
                         },
                     )
                 }
-                val spoken = bridge.spoken.value
+                val next = bridge.sound.value.next()
                 add(
                     CarListItem(
-                        if (spoken) "Geluid uit" else "Geluid aan",
-                        iconKey = if (spoken) "volume_off" else "volume",
+                        next.label,
+                        iconKey = next.iconKey,
                     ) {
                         bridge.toggleSound()
                         screenManager.pop()
@@ -136,6 +136,25 @@ class CarThemeScreen(
         bridge.themes.map { theme ->
             CarListItem(theme.name, selected = theme.id == bridge.theme.value.id) {
                 bridge.selectTheme(theme.id)
+            }
+        }
+}
+
+/** How curvy the curvy route may be; [onPick] plans it at the level picked. */
+class CarCurvyLevelScreen(
+    carContext: CarContext,
+    bridge: CarBridge,
+    map: CarMapRenderer,
+    private val current: CarCurvyLevel?,
+    private val onPick: (CarCurvyLevel) -> Unit,
+) : CarItemsScreen(carContext, bridge, map) {
+    override val title = "Hoe bochtig?"
+
+    override fun items(): List<CarListItem> =
+        bridge.curvyLevels.map { level ->
+            CarListItem(level.label, level.description, selected = level.id == current?.id) {
+                onPick(level)
+                screenManager.pop()
             }
         }
 }

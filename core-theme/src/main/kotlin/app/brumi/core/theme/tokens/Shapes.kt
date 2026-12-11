@@ -26,6 +26,12 @@ sealed interface ShapeSpec {
         override fun toShape(): Shape = RoundedCornerShape(radius)
     }
 
+    /** Rounded corners except a sharp top-left one, like a tab or a sign (Brumi). */
+    data class Tab(val radius: Dp) : ShapeSpec {
+        override fun toShape(): Shape =
+            RoundedCornerShape(topStart = 0.dp, topEnd = radius, bottomEnd = radius, bottomStart = radius)
+    }
+
     /** Square corners. */
     data object Straight : ShapeSpec {
         override fun toShape(): Shape = RectangleShape

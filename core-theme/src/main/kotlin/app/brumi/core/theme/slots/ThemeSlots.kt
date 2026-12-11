@@ -15,6 +15,7 @@ import app.brumi.core.model.MatrixBoardInfo
 import app.brumi.core.model.ReportType
 import app.brumi.core.model.RerouteOffer
 import app.brumi.core.model.SectionCheck
+import app.brumi.core.model.SoundMode
 import app.brumi.core.model.SpeedInfo
 import app.brumi.core.model.ToastMessage
 
@@ -48,13 +49,18 @@ data class TripPanelParams(
 
 /** The buttons on the map: report, sound, re-centre, menu. A theme may draw none and use [TripPanelParams]. */
 data class MapControlsParams(
-    val spokenInstructions: Boolean,
+    val sound: SoundMode,
     val onReport: () -> Unit,
     val onToggleSound: () -> Unit,
     val onLocate: () -> Unit,
     val onMenu: () -> Unit,
     /** Add a stop on the way; null hides the button. */
     val onAddStop: (() -> Unit)? = null,
+    /** Near the destination: parking or chargers around it; null hides the button. */
+    val onFindParking: (() -> Unit)? = null,
+    val onFindCharging: (() -> Unit)? = null,
+    /** Just tapped: the new sound mode, shown briefly as a label beside the sound button. */
+    val soundHint: String? = null,
 )
 
 data class SpeedSignParams(val limitKmh: Int, val size: Dp = 58.dp)
@@ -89,6 +95,8 @@ data class ActionButtonParams(
     val iconTint: Color? = null,
     /** Larger, chip-shaped button for the main action of a panel (Stop). */
     val prominent: Boolean = false,
+    /** A tile with the icon above the label, for a grid of choices (vehicle type, plug). */
+    val stacked: Boolean = false,
 )
 
 data class ReportTileParams(val type: ReportType, val onClick: () -> Unit)
@@ -146,6 +154,9 @@ data class NavigationHudActions(
     val onStop: () -> Unit = {},
     val onEta: () -> Unit = {},
     val onAddStop: (() -> Unit)? = null,
+    /** Near the destination: parking or chargers around it; null hides the button. */
+    val onFindParking: (() -> Unit)? = null,
+    val onFindCharging: (() -> Unit)? = null,
     /** Fold or unfold the instruction (see [NavigationHudParams.instructionCollapsed]). */
     val onToggleInstruction: () -> Unit = {},
     val onAcceptReroute: () -> Unit = {},
@@ -168,7 +179,7 @@ data class NavigationHudParams(
     val matrixBoard: MatrixBoardInfo?,
     val reroute: RerouteOffer?,
     val toast: ToastMessage?,
-    val spokenInstructions: Boolean,
+    val sound: SoundMode,
     val landscape: Boolean,
     val actions: NavigationHudActions,
     /** Extra content for debug builds (demo step control), placed under the instruction. */
@@ -176,6 +187,8 @@ data class NavigationHudParams(
     val sectionCheck: SectionCheck? = null,
     /** No action needed soon: the screen decided the instruction may be shown small. */
     val instructionCollapsed: Boolean = false,
+    /** See [MapControlsParams.soundHint]. */
+    val soundHint: String? = null,
 )
 
 /** All replaceable components, each with a default implementation. */

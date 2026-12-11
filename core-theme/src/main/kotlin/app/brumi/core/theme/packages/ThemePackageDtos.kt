@@ -37,6 +37,7 @@ internal data class FontsDto(
     val body: String = "sans",
     val number: String? = null,
     val accent: String? = null,
+    val sign: String? = null,
     val displayWeight: Int = 800,
     val uppercaseLabels: Boolean = false,
     val letterSpacingEm: Float = 0f,
@@ -110,6 +111,10 @@ internal data class ColorsDto(
     val reportIcon: String? = null,
     val locateIcon: String? = null,
     val speedNumber: String? = null,
+    val highlight: String? = null,
+    val onHighlight: String? = null,
+    val highlightBorder: String? = null,
+    val accentBorder: String? = null,
 )
 
 @Serializable

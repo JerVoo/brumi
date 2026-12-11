@@ -50,6 +50,12 @@ data class ThemeColors(
     val locateIcon: Color = accent,
     /** Number in the current-speed box. */
     val speedNumber: Color = onPanel,
+    /** Second brand colour for the main action of a screen (Start, Opslaan); defaults to the accent. */
+    val highlight: Color = accent,
+    val onHighlight: Color = onAccent,
+    val highlightBorder: Color = highlight,
+    /** Edge of accent-coloured surfaces; an ink edge gives the outlined look. */
+    val accentBorder: Color = accent,
 )
 
 /** Map colours. In phase 2 these feed the MapLibre style; until then the placeholder map uses them. */

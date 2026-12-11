@@ -20,12 +20,57 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
+import kotlin.math.roundToInt
 
 /** What a route is best at; the driver's standard is set in the menu, the others are offered beside it. */
 enum class RoutePreference(val label: String, val description: String) {
     FASTEST("Snelste", "Zo snel mogelijk"),
     SHORTEST("Kortste", "Zo min mogelijk kilometers"),
     ECO("Eco", "Brandstofbesparend: rustiger wegen, minder hard"),
+    TOURIST("Toeristisch", "Mooie wegen: zo min mogelijk snelweg, wel doorrijden"),
+    CURVY("Bochtig", "Zo veel mogelijk bochtige wegen, voor de motor of de mooie rit"),
+}
+
+/**
+ * How winding a curvy route may be (issue #4). Each level makes straight roads and big roads less attractive and
+ * lets the detour grow; the numbers are the request's custom model on top of the server's "curvy" profile, and
+ * may only make roads less attractive (the profile's landmarks require that).
+ */
+enum class CurvyLevel(
+    val label: String,
+    val description: String,
+    internal val distanceInfluence: Int,
+    /** GraphHopper priority rules: condition and factor, in order; "else" chains are written as `else_if`. */
+    internal val rules: List<Triple<String, String, String>>,
+) {
+    LIGHT("Licht bochtig", "Geen snelweg, verder vrij direct", 100, emptyList()),
+    CURVY(
+        "Bochtig",
+        "Liever provinciale en landelijke wegen",
+        40,
+        listOf(Triple("if", "road_class == PRIMARY", "0.7")),
+    ),
+    VERY(
+        "Zeer bochtig",
+        "Zo veel mogelijk bochten, een flinke omweg mag",
+        20,
+        listOf(
+            Triple("if", "road_class == PRIMARY", "0.4"),
+            Triple("else_if", "road_class == SECONDARY", "0.8"),
+            Triple("if", "curvature > 0.94", "0.6"),
+        ),
+    ),
+    EXTREME(
+        "Extreem bochtig",
+        "De bochtigste wegen; de reistijd is bijzaak",
+        15,
+        listOf(
+            Triple("if", "road_class == PRIMARY", "0.2"),
+            Triple("else_if", "road_class == SECONDARY", "0.5"),
+            Triple("if", "curvature > 0.94", "0.3"),
+            Triple("else_if", "curvature > 0.85", "0.6"),
+        ),
+    ),
 }
 
 /** What the driver wants to avoid; set in the menu. */
@@ -38,6 +83,8 @@ data class RouteOptions(
     val via: List<Place> = emptyList(),
     /** Places to route around (jams): a small square around each is excluded. */
     val avoid: List<GeoPoint> = emptyList(),
+    /** For [RoutePreference.CURVY]. */
+    val curvyLevel: CurvyLevel = CurvyLevel.CURVY,
 )
 
 interface Router {
@@ -57,6 +104,12 @@ interface Router {
         heading: Double? = null,
         alternates: Int = 2,
     ): List<Route>
+
+    /** Whether curvy routes really are curvy here (GraphHopper), not the scenic route standing in for them. */
+    val hasCurvy: Boolean get() = false
+
+    /** The driving distance in meters from [from] to each of [to]; null where it is not known. */
+    suspend fun roadDistances(from: GeoPoint, to: List<GeoPoint>): List<Int?> = to.map { null }
 }
 
 /** Car routes from a Valhalla server, with Dutch instructions. */
@@ -77,6 +130,19 @@ class ValhallaRouter(
         val others =
             response["alternates"]?.jsonArray.orEmpty().mapNotNull { it.jsonObject["trip"]?.jsonObject }
         return (listOf(trip) + others).map { parse(it, to, options.via) }
+    }
+
+    /** One matrix request for all of [to], so a list of search results costs a single call. */
+    override suspend fun roadDistances(from: GeoPoint, to: List<GeoPoint>): List<Int?> {
+        if (to.isEmpty()) return emptyList()
+        val request =
+            buildJsonObject {
+                put("sources", buildJsonArray { add(location(from)) })
+                put("targets", buildJsonArray { to.forEach { add(location(it)) } })
+                put("costing", "auto")
+            }
+        val response = http.post("${baseUrl.trimEnd('/')}/sources_to_targets", request.toString()).jsonObject
+        return parseDistances(response, to.size)
     }
 
     private fun location(
@@ -110,7 +176,15 @@ class ValhallaRouter(
         putJsonObject("costing_options") {
             putJsonObject("auto") {
                 // Valhalla preferences run from 0 (avoid where possible) to 1 (prefer).
-                put("use_highways", if (options.avoidMotorways) 0.0 else 1.0)
+                put(
+                    "use_highways",
+                    when {
+                        options.avoidMotorways -> 0.0
+                        options.preference == RoutePreference.TOURIST ||
+                            options.preference == RoutePreference.CURVY -> TOURIST_USE_HIGHWAYS
+                        else -> 1.0
+                    },
+                )
                 put("use_tolls", if (options.avoidTolls) 0.0 else 0.5)
                 put("use_ferry", if (options.avoidFerries) 0.0 else 0.5)
                 when (options.preference) {
@@ -120,6 +194,12 @@ class ValhallaRouter(
                     RoutePreference.ECO -> {
                         put("top_speed", ECO_TOP_SPEED)
                         put("use_distance", ECO_USE_DISTANCE)
+                    }
+                    // Scenic: off the motorway onto through roads, but no tracks or residential detours.
+                    // Curvy routes come from GraphHopper; here (without it) they are the scenic route.
+                    RoutePreference.TOURIST, RoutePreference.CURVY -> {
+                        put("use_tracks", 0.0)
+                        put("use_living_streets", 0.0)
                     }
                 }
             }
@@ -421,3 +501,25 @@ object Polyline {
 
 private const val ECO_TOP_SPEED = 100
 private const val ECO_USE_DISTANCE = 0.4
+
+/** Just above "avoid": motorways only where there is no sensible way around them. */
+private const val TOURIST_USE_HIGHWAYS = 0.05
+
+/** Meters per target from a Valhalla matrix answer (kilometers there); null for a target it could not reach. */
+internal fun parseDistances(response: JsonObject, count: Int): List<Int?> {
+    val row =
+        response["sources_to_targets"]
+            ?.jsonArray
+            ?.firstOrNull()
+            ?.jsonArray
+            .orEmpty()
+    val byIndex =
+        row
+            .mapNotNull { cell ->
+                val o = cell.jsonObject
+                val index = o["to_index"]?.jsonPrimitive?.intOrNull ?: return@mapNotNull null
+                val km = o["distance"]?.jsonPrimitive?.doubleOrNull ?: return@mapNotNull null
+                index to (km * 1000).roundToInt()
+            }.toMap()
+    return List(count) { byIndex[it] }
+}

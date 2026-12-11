@@ -1,4 +1,5 @@
-# One host name for the app: /valhalla -> routing, /photon -> search, the rest -> Brumi server.
+# One host name for the app: /valhalla -> routing, /graphhopper -> curvy routes, /photon -> search,
+# the rest -> Brumi server.
 # No access log: routes and searches of drivers are not stored (privacy rule).
 {
 	admin off
@@ -7,6 +8,9 @@
 :80 {
 	handle_path /valhalla/* {
 		reverse_proxy valhalla:8002
+	}
+	handle_path /graphhopper/* {
+		reverse_proxy graphhopper:8989
 	}
 	handle_path /photon/* {
 		reverse_proxy photon:2322

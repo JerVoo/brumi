@@ -7,6 +7,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -23,21 +25,33 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.brumi.BuildConfig
 import app.brumi.core.data.routing.RoutePreference
+import app.brumi.core.data.search.PlaceCategory
 import app.brumi.core.data.settings.AppSettings
 import app.brumi.core.data.settings.MAX_MY_PLACES
 import app.brumi.core.data.settings.MyPlace
@@ -50,16 +64,24 @@ import app.brumi.core.model.Connector
 import app.brumi.core.model.DayNightMode
 import app.brumi.core.model.Drive
 import app.brumi.core.model.Place
+import app.brumi.core.model.ReportType
 import app.brumi.core.model.Vehicle
 import app.brumi.core.model.VehicleType
+import app.brumi.core.model.VoiceDetail
+import app.brumi.core.model.WarningPref
+import app.brumi.core.model.WarningPrefs
+import app.brumi.core.model.WarningSound
+import app.brumi.core.navigation.VoiceGuide
 import app.brumi.core.theme.BrumiTheme
 import app.brumi.core.theme.ThemeSpec
 import app.brumi.core.theme.components.Motion
+import app.brumi.core.theme.components.ThemedIcon
 import app.brumi.core.theme.components.themedSurface
 import app.brumi.core.theme.slots.ActionButtonParams
 import app.brumi.core.theme.slots.ButtonEmphasis
 import app.brumi.core.theme.slots.VehicleParams
 import app.brumi.ui.AppViewModel
+import app.brumi.ui.components.GroupTitle
 import app.brumi.ui.components.ListRow
 import app.brumi.ui.components.SectionTitle
 import app.brumi.ui.components.StepperRow
@@ -67,6 +89,7 @@ import app.brumi.ui.components.TextInputRow
 import app.brumi.ui.components.ThemedBackground
 import app.brumi.ui.components.ToggleRow
 import java.util.UUID
+import kotlin.math.roundToInt
 
 data class MenuUiState(
     val themes: List<ThemeSpec>,
@@ -95,6 +118,9 @@ data class MenuUiState(
     /** Thuis, Werk and the driver's own places, in the driver's order. */
     val myPlaces: List<MyPlace> = emptyList(),
     val routePreference: RoutePreference = RoutePreference.FASTEST,
+    val voiceDetail: VoiceDetail = VoiceDetail.NORMAL,
+    val laneGuidance: Boolean = true,
+    val warnings: WarningPrefs = WarningPrefs(),
 )
 
 data class MenuActions(
@@ -116,11 +142,15 @@ data class MenuActions(
     val onTestRange: (Int) -> Unit = {},
     val onLoadTrack: () -> Unit = {},
     val onAddStop: () -> Unit = {},
+    val onNearDestination: (PlaceCategory) -> Unit = {},
     val onRemoveStops: () -> Unit = {},
     val onSelectVehicle: (String?) -> Unit = {},
     val onSaveVehicle: (Vehicle) -> Unit = {},
     val onRemoveVehicle: (String) -> Unit = {},
     val onRoutePreference: (RoutePreference) -> Unit = {},
+    val onVoiceDetail: (VoiceDetail) -> Unit = {},
+    val onLaneGuidance: (Boolean) -> Unit = {},
+    val onWarnings: (WarningPrefs) -> Unit = {},
     val onSaveMyPlace: (MyPlace) -> Unit = {},
     val onRemoveMyPlace: (String) -> Unit = {},
     val onMoveMyPlace: (String, Int) -> Unit = { _, _ -> },
@@ -134,11 +164,13 @@ fun MenuRoute(
     settings: AppSettings,
     navigating: Boolean,
     appViewModel: AppViewModel,
+    addPlace: Boolean = false,
     onClose: () -> Unit,
     onStopNavigation: () -> Unit,
     onEditSaved: (SavedPlace) -> Unit,
     showDeveloper: Boolean,
     onAddStop: () -> Unit = {},
+    onNearDestination: (PlaceCategory) -> Unit = {},
     onMyPlaceAddress: (String) -> Unit = {},
 ) {
     val stops by appViewModel.stops.collectAsStateWithLifecycle()
@@ -154,6 +186,7 @@ fun MenuRoute(
                 ?.let(appViewModel::loadTrack)
         }
     MenuScreen(
+        addPlace = addPlace,
         state =
             MenuUiState(
                 themes = themes,
@@ -180,6 +213,9 @@ fun MenuRoute(
                 activeVehicleId = settings.activeVehicleId,
                 myPlaces = settings.myPlaces,
                 routePreference = settings.routePreference,
+                voiceDetail = settings.voiceDetail,
+                laneGuidance = settings.laneGuidance,
+                warnings = settings.warnings,
             ),
         actions =
             MenuActions(
@@ -200,10 +236,14 @@ fun MenuRoute(
                 onSimulationSpeed = appViewModel::setSimulationSpeed,
                 onTestRange = appViewModel::setTestRangeKm,
                 onAddStop = onAddStop,
+                onNearDestination = onNearDestination,
                 onSelectVehicle = appViewModel::setActiveVehicle,
                 onSaveVehicle = appViewModel::saveVehicle,
                 onRemoveVehicle = appViewModel::removeVehicle,
                 onRoutePreference = appViewModel::setRoutePreference,
+                onVoiceDetail = appViewModel::setVoiceDetail,
+                onLaneGuidance = appViewModel::setLaneGuidance,
+                onWarnings = appViewModel::setWarnings,
                 onSaveMyPlace = appViewModel::saveMyPlace,
                 onRemoveMyPlace = appViewModel::removeMyPlace,
                 onMoveMyPlace = appViewModel::moveMyPlace,
@@ -237,6 +277,8 @@ enum class MenuPage(val title: String) {
     VEHICLE("Voertuig"),
     PLACES("Mijn plaatsen"),
     PLACE("Plaats"),
+    VOICE("Gesproken instructies"),
+    WARNING("Waarschuwing"),
     ;
 
     /** Where back goes. */
@@ -245,6 +287,7 @@ enum class MenuPage(val title: String) {
             when (this) {
                 VEHICLE -> VEHICLES
                 PLACE -> PLACES
+                WARNING -> WARNINGS
                 else -> MAIN
             }
 
@@ -253,15 +296,23 @@ enum class MenuPage(val title: String) {
 }
 
 @Composable
-fun MenuScreen(state: MenuUiState, actions: MenuActions, initialPage: MenuPage = MenuPage.MAIN) {
+fun MenuScreen(
+    state: MenuUiState,
+    actions: MenuActions,
+    initialPage: MenuPage = MenuPage.MAIN,
+    /** Open the editor for a new place in My places; back leads to the list of places. */
+    addPlace: Boolean = false,
+) {
     val t = BrumiTheme.current
-    var page by rememberSaveable { mutableStateOf(initialPage) }
+    var page by rememberSaveable { mutableStateOf(if (addPlace) MenuPage.PLACE else initialPage) }
     // The vehicle being edited; a new one has an id that is not in the list yet.
     var editing by remember { mutableStateOf(state.vehicles.firstOrNull()) }
     // The place being edited, by id so it survives choosing its address in the search; a new one is a draft until
     // it is saved.
-    var placeId by rememberSaveable { mutableStateOf<String?>(null) }
-    var draft by remember { mutableStateOf<MyPlace?>(null) }
+    val newPlace = remember { if (addPlace) newMyPlace() else null }
+    var placeId by rememberSaveable { mutableStateOf(newPlace?.id) }
+    var draft by remember { mutableStateOf(newPlace) }
+    var warningType by rememberSaveable { mutableStateOf(ReportType.SPEED_CAMERA) }
     BackHandler(enabled = page != MenuPage.MAIN) { page = page.parent }
     ThemedBackground(Modifier.fillMaxSize()) {
         Column(
@@ -316,6 +367,7 @@ fun MenuScreen(state: MenuUiState, actions: MenuActions, initialPage: MenuPage =
                             ToggleRow("Tol vermijden", state.avoidTolls, actions.onAvoidTolls)
                             ToggleRow("Veerboten vermijden", state.avoidFerries, actions.onAvoidFerries)
                         }
+                        MenuPage.VOICE -> VoicePage(state, actions)
                         MenuPage.MAP -> {
                             ToggleRow("Laadpalen tonen", state.showCharging, actions.onShowCharging)
                             ToggleRow("Tankstations tonen", state.showFuel, actions.onShowFuel)
@@ -333,7 +385,12 @@ fun MenuScreen(state: MenuUiState, actions: MenuActions, initialPage: MenuPage =
                                 state.askReportConfirmation,
                                 actions.onAskReportConfirmation,
                             )
+                            WarningKinds(state) {
+                                warningType = it
+                                page = MenuPage.WARNING
+                            }
                         }
+                        MenuPage.WARNING -> WarningPage(warningType, state, actions)
                         MenuPage.DEVELOPER -> DeveloperPage(state, actions)
                         MenuPage.ABOUT -> AboutPage(state)
                         MenuPage.VEHICLES ->
@@ -405,6 +462,24 @@ private fun MainPage(state: MenuUiState, actions: MenuActions, open: (MenuPage) 
             iconKey = "pin_add",
             onClick = actions.onAddStop,
         )
+        ListRow(
+            title = "Parkeren bij je bestemming",
+            subtitle = "Kies een plek en je rijdt er meteen heen",
+            iconKey = "parking",
+            onClick = { actions.onNearDestination(PlaceCategory.PARKING) },
+        )
+        if (state.vehicles
+                .firstOrNull { it.id == state.activeVehicleId }
+                ?.drive
+                ?.charges == true
+        ) {
+            ListRow(
+                title = "Laden bij je bestemming",
+                subtitle = "Laadpunten met een passende stekker",
+                iconKey = "charge",
+                onClick = { actions.onNearDestination(PlaceCategory.CHARGING) },
+            )
+        }
         if (state.stops.isNotEmpty()) {
             ListRow(
                 title = "Tussenstop verwijderen",
@@ -430,6 +505,14 @@ private fun MainPage(state: MenuUiState, actions: MenuActions, open: (MenuPage) 
 
     GroupTitle("Snel")
     ToggleRow("Gesproken instructies", state.spokenInstructions, actions.onSpoken)
+    ListRow(
+        title = "Instructies: ${state.voiceDetail.label.lowercase()}",
+        subtitle = state.voiceDetail.description,
+        iconKey = "volume",
+        trailing = "Kiezen ›",
+        onClick = { open(MenuPage.VOICE) },
+    )
+    ToggleRow("Rijstrookbegeleiding", state.laneGuidance, actions.onLaneGuidance)
     ToggleRow("Geluid bij te hard rijden", state.speedWarningSound, actions.onSpeedWarningSound)
 
     GroupTitle("Mijn plaatsen")
@@ -607,7 +690,7 @@ private fun VehicleEditor(vehicle: Vehicle, isNew: Boolean, onSave: (Vehicle) ->
     TextInputRow("Kenteken", plate, placeholder = "AB-123-C", capitals = true)
 
     GroupTitle("Soort voertuig")
-    Choices(VehicleType.entries, type, { it.label }, { it.icon }) { type = it }
+    TileGrid(VehicleType.entries, { it == type }, { it.label }, { it.icon }) { type = if (it == type) null else it }
 
     GroupTitle("Brandstof")
     Choices(Drive.entries, drive, { it.label }, { null }) { drive = it }
@@ -619,8 +702,8 @@ private fun VehicleEditor(vehicle: Vehicle, isNew: Boolean, onSave: (Vehicle) ->
             style = t.typography.caption,
             color = t.colors.onPanel,
         )
-        PLUG_ORDER.forEach { c ->
-            ToggleRow(c.longLabel, c in plugs, { on -> plugs = if (on) plugs + c else plugs - c })
+        TileGrid(PLUG_ORDER, { it in plugs }, { it.longLabel }, { it.icon }) { c ->
+            plugs = if (c in plugs) plugs - c else plugs + c
         }
     }
 
@@ -655,7 +738,7 @@ private fun VehicleEditor(vehicle: Vehicle, isNew: Boolean, onSave: (Vehicle) ->
     }
 }
 
-/** My places in their order: tap to change, arrows to move, a button to add one (up to [MAX_MY_PLACES]). */
+/** My places in their order: tap to change, drag the handle to move, a button to add one (up to [MAX_MY_PLACES]). */
 @Composable
 private fun PlacesPage(state: MenuUiState, actions: MenuActions, onEdit: (MyPlace) -> Unit) {
     val t = BrumiTheme.current
@@ -665,38 +748,89 @@ private fun PlacesPage(state: MenuUiState, actions: MenuActions, onEdit: (MyPlac
         style = t.typography.body,
         color = t.colors.onPanel,
     )
-    state.myPlaces.forEachIndexed { i, p ->
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    // Drag a row by its handle to move it; the others make room while it moves.
+    val places = state.myPlaces
+    val current by rememberUpdatedState(places)
+    var dragging by remember { mutableStateOf<String?>(null) }
+    var offset by remember { mutableFloatStateOf(0f) }
+    val tops = remember { mutableStateMapOf<String, Float>() }
+    val step = if (places.size > 1) (tops[places[1].id] ?: 0f) - (tops[places[0].id] ?: 0f) else 0f
+    val from = places.indexOfFirst { it.id == dragging }
+    val target =
+        if (from < 0 ||
+            step <= 0f
+        ) {
+            from
+        } else {
+            (from + (offset / step).roundToInt()).coerceIn(0, places.lastIndex)
+        }
+    places.forEachIndexed { i, p ->
+        val shift =
+            when {
+                p.id == dragging -> offset
+                from < 0 -> 0f
+                i in (from + 1)..target -> -step
+                i in target until from -> step
+                else -> 0f
+            }
+        Row(
+            Modifier
+                .zIndex(if (p.id == dragging) 1f else 0f)
+                .onGloballyPositioned { if (dragging == null) tops[p.id] = it.positionInParent().y }
+                .graphicsLayer { translationY = shift },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
             ListRow(
                 title = p.name.ifEmpty { "Plaats" },
                 subtitle = p.place?.let { addressOf(it) } ?: "Nog geen adres",
                 iconKey = p.icon,
+                selected = p.id == dragging,
                 onClick = { onEdit(p) },
                 modifier = Modifier.weight(1f),
             )
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (i > 0) {
-                    t.slots.actionButton(
-                        ActionButtonParams(
-                            null,
-                            "up",
-                            { actions.onMoveMyPlace(p.id, -1) },
-                            contentDescription = "${p.name} omhoog",
-                        ),
-                        Modifier,
-                    )
-                }
-                if (i < state.myPlaces.lastIndex) {
-                    t.slots.actionButton(
-                        ActionButtonParams(
-                            null,
-                            "down",
-                            { actions.onMoveMyPlace(p.id, 1) },
-                            contentDescription = "${p.name} omlaag",
-                        ),
-                        Modifier,
-                    )
-                }
+            Box(
+                Modifier
+                    .size(52.dp)
+                    .pointerInput(p.id) {
+                        detectDragGestures(
+                            onDragStart = {
+                                dragging = p.id
+                                offset = 0f
+                            },
+                            onDragEnd = {
+                                val list = current
+                                val start = list.indexOfFirst { it.id == p.id }
+                                val gap = if (list.size > 1) (tops[list[1].id] ?: 0f) - (tops[list[0].id] ?: 0f) else 0f
+                                if (start >= 0 && gap > 0f) {
+                                    val end = (start + (offset / gap).roundToInt()).coerceIn(0, list.lastIndex)
+                                    if (end != start) actions.onMoveMyPlace(p.id, end - start)
+                                }
+                                dragging = null
+                                offset = 0f
+                            },
+                            onDragCancel = {
+                                dragging = null
+                                offset = 0f
+                            },
+                            onDrag = { change, amount ->
+                                change.consume()
+                                offset += amount.y
+                            },
+                        )
+                    }.semantics {
+                        contentDescription = "${p.name} verslepen"
+                        customActions =
+                            listOfNotNull(
+                                CustomAccessibilityAction("Omhoog") { actions.onMoveMyPlace(p.id, -1).let { true } }
+                                    .takeIf { i > 0 },
+                                CustomAccessibilityAction("Omlaag") { actions.onMoveMyPlace(p.id, 1).let { true } }
+                                    .takeIf { i < places.lastIndex },
+                            )
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                ThemedIcon("menu", t.colors.onPanel, size = 24.dp)
             }
         }
     }
@@ -705,7 +839,7 @@ private fun PlacesPage(state: MenuUiState, actions: MenuActions, onEdit: (MyPlac
             ActionButtonParams(
                 "Plaats toevoegen",
                 "pin_add",
-                { onEdit(MyPlace(id = UUID.randomUUID().toString(), name = "", icon = "star")) },
+                { onEdit(newMyPlace()) },
             ),
             Modifier.fillMaxWidth(),
         )
@@ -808,26 +942,44 @@ private fun <T> Choices(
     }
 }
 
+/** Square tiles, three to a row, with the icon above the name; [selected] tells which are on. */
+@Composable
+private fun <T> TileGrid(
+    options: List<T>,
+    selected: (T) -> Boolean,
+    label: (T) -> String,
+    icon: (T) -> String?,
+    onTap: (T) -> Unit,
+) {
+    val t = BrumiTheme.current
+    options.chunked(TILES_PER_ROW).forEach { row ->
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            row.forEach { o ->
+                t.slots.actionButton(
+                    ActionButtonParams(label(o), icon(o), { onTap(o) }, selected = selected(o), stacked = true),
+                    Modifier.weight(1f).aspectRatio(1f),
+                )
+            }
+            repeat(TILES_PER_ROW - row.size) { Box(Modifier.weight(1f)) }
+        }
+    }
+}
+
+private const val TILES_PER_ROW = 3
+
 private val PLUG_ORDER =
     listOf(Connector.CCS2, Connector.TYPE2, Connector.CHADEMO, Connector.TESLA, Connector.TYPE1, Connector.CCS1)
 
 private val Connector.longLabel: String
     get() =
         when (this) {
-            Connector.CCS2 -> "CCS (snelladen)"
-            Connector.TYPE2 -> "Type 2 (laadpaal)"
-            Connector.CHADEMO -> "CHAdeMO (snelladen)"
+            Connector.CCS2 -> "CCS snelladen"
+            Connector.TYPE2 -> "Type 2 laadpaal"
+            Connector.CHADEMO -> "CHAdeMO snelladen"
             Connector.TESLA -> "Tesla"
             Connector.TYPE1 -> "Type 1"
             Connector.CCS1 -> "CCS1"
         }
-
-/** A heading for a group of rows. */
-@Composable
-private fun GroupTitle(text: String) {
-    val t = BrumiTheme.current
-    Text(t.typography.transform(text), style = t.typography.title, color = t.colors.onPanel)
-}
 
 /** A row that opens a page, with its current settings below the name. */
 @Composable
@@ -910,5 +1062,96 @@ private fun ThemeTile(spec: ThemeSpec, selected: Boolean, isNight: Boolean, onCl
             }
         }
         Text(spec.name, style = outer.typography.caption, color = outer.colors.onPanel, maxLines = 2)
+    }
+}
+
+/** An empty place for My places, with a fresh id. */
+private fun newMyPlace() = MyPlace(id = UUID.randomUUID().toString(), name = "", icon = "star")
+
+/** Every kind of warning, with what the driver chose for it; tap one to change it. */
+@Composable
+private fun WarningKinds(state: MenuUiState, onOpen: (ReportType) -> Unit) {
+    val t = BrumiTheme.current
+    GroupTitle("Per soort")
+    Text(
+        "Kies per soort of je hem op de kaart ziet en wat je hoort. Zo hou je alleen over wat jij belangrijk vindt.",
+        style = t.typography.caption,
+        color = t.colors.onPanel,
+    )
+    WARNING_ORDER.forEach { type ->
+        val pref = state.warnings[type]
+        ListRow(
+            title = type.label,
+            subtitle = warningSummary(pref),
+            trailing = "›",
+            onClick = { onOpen(type) },
+        )
+    }
+}
+
+/** On the map or not, and no sound, a tone, or a tone with a spoken line, for one kind of warning. */
+@Composable
+private fun WarningPage(type: ReportType, state: MenuUiState, actions: MenuActions) {
+    val t = BrumiTheme.current
+    val pref = state.warnings[type]
+    GroupTitle(type.label)
+    ToggleRow(
+        "Op de kaart tonen",
+        pref.onMap,
+        { on -> actions.onWarnings(state.warnings.with(type, pref.copy(onMap = on))) },
+    )
+    GroupTitle("Wat je hoort")
+    WarningSound.entries.forEach { sound ->
+        ListRow(
+            title = sound.label,
+            subtitle = sound.description,
+            selected = sound == pref.sound,
+            onClick = { actions.onWarnings(state.warnings.with(type, pref.copy(sound = sound))) },
+        )
+    }
+    if (type.isEnforcement) {
+        Text(
+            "In Duitsland toont Brumi geen flitsers en controles, wat je hier ook kiest.",
+            style = t.typography.caption,
+            color = t.colors.onPanel,
+        )
+    }
+}
+
+private fun warningSummary(pref: WarningPref): String =
+    listOf(if (pref.onMap) "Op de kaart" else "Niet op de kaart", pref.sound.label.lowercase()).joinToString(" · ")
+
+private val WARNING_ORDER =
+    listOf(
+        ReportType.SPEED_CAMERA,
+        ReportType.AVERAGE_SPEED_CHECK,
+        ReportType.POLICE,
+        ReportType.TRAFFIC_JAM,
+        ReportType.ACCIDENT,
+        ReportType.ROAD_CLOSED,
+        ReportType.ROADWORK,
+        ReportType.HAZARD,
+        ReportType.STOPPED_VEHICLE,
+        ReportType.BREAKDOWN,
+        ReportType.BAD_ROAD,
+    )
+
+/** Kort, normaal or uitgebreid, each with sample prompts made by the voice guide itself. */
+@Composable
+private fun VoicePage(state: MenuUiState, actions: MenuActions) {
+    val t = BrumiTheme.current
+    VoiceDetail.entries.forEach { d ->
+        ListRow(
+            title = d.label,
+            subtitle = d.description,
+            selected = d == state.voiceDetail,
+            onClick = { actions.onVoiceDetail(d) },
+        )
+        Text(
+            VoiceGuide.examples(d).joinToString("\n") { "“$it”" },
+            style = t.typography.caption,
+            color = t.colors.onPanelMuted,
+            modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 8.dp),
+        )
     }
 }

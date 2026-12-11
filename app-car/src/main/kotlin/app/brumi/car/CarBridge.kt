@@ -9,6 +9,7 @@ import app.brumi.core.model.Place
 import app.brumi.core.model.ReportType
 import app.brumi.core.model.RerouteOffer
 import app.brumi.core.model.Route
+import app.brumi.core.model.SoundMode
 import app.brumi.core.model.ToastMessage
 import app.brumi.core.model.VehicleEnergy
 import app.brumi.core.navigation.NavigationUpdate
@@ -38,6 +39,18 @@ interface CarBridge {
 
     /** Route choices to [to] from the own position; the first is chosen. */
     suspend fun plan(to: Place): List<CarRouteChoice>
+
+    /** Levels of curvy roads (Licht bochtig … Extreem bochtig); empty when the server plans no curvy routes. */
+    val curvyLevels: List<CarCurvyLevel>
+
+    /** The level chosen last, on the phone or in the car. */
+    suspend fun curvyLevel(): CarCurvyLevel?
+
+    /**
+     * The curvy route at [level] to the destination of the last [plan], remembering the level; null when it
+     * goes no real other way than the fastest route, or fails.
+     */
+    suspend fun curvy(level: CarCurvyLevel): CarRouteChoice?
 
     /** The driver picked [route] in the route preview. */
     fun choose(route: Route)
@@ -71,8 +84,10 @@ interface CarBridge {
 
     fun dismissReroute()
 
-    val spoken: StateFlow<Boolean>
+    /** Where the sound button stands: off, or spoken with a level of detail. */
+    val sound: StateFlow<SoundMode>
 
+    /** Steps to the next [SoundMode]. */
     fun toggleSound()
 
     /** True in debug builds: the route preview offers a simulated drive. */
@@ -120,7 +135,10 @@ data class CarPlace(val label: String, val place: Place, val iconKey: String)
 
 data class CarStopCategory(val id: String, val label: String, val iconKey: String)
 
-data class CarRouteChoice(val label: String, val route: Route)
+/** [detail] says more than the duration and distance ("Zeer bochtig · 2,1× zo bochtig"). */
+data class CarRouteChoice(val label: String, val route: Route, val detail: String? = null)
+
+data class CarCurvyLevel(val id: String, val label: String, val description: String)
 
 data class CarTrip(
     val route: Route,

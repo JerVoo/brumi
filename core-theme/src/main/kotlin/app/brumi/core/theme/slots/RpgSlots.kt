@@ -64,12 +64,13 @@ private fun RpgHud(p: NavigationHudParams, modifier: Modifier) {
                 t.slots.instructionBanner(InstructionParams(p.instruction), Modifier.fillMaxWidth())
                 QuestCard(p, Modifier.fillMaxWidth())
                 p.sectionCheck?.let { t.slots.sectionCheck(SectionCheckParams(it), Modifier.fillMaxWidth()) }
-                p.matrixBoard?.let { t.slots.matrixBoard(MatrixBoardParams(it), Modifier) }
                 p.debugContent?.invoke()
                 Spacer(Modifier.weight(1f))
                 DialogBox(p, Modifier.fillMaxWidth())
             }
             Box(Modifier.weight(1f).fillMaxHeight()) {
+                // Above the road, as in every theme.
+                p.matrixBoard?.let { t.slots.matrixBoard(MatrixBoardParams(it), Modifier.align(Alignment.TopCenter)) }
                 RpgBottomLeft(p, Modifier.align(Alignment.BottomStart))
                 CommandMenu(p, Modifier.align(Alignment.BottomEnd))
             }
@@ -196,7 +197,7 @@ private fun CommandMenu(p: NavigationHudParams, modifier: Modifier) {
     val items =
         listOf(
             t.spec.word("report", "Melden") to p.actions.onReport,
-            (if (p.spokenInstructions) "Geluid uit" else "Geluid aan") to p.actions.onToggleSound,
+            p.sound.next().label to p.actions.onToggleSound,
             "Menu" to p.actions.onMenu,
             t.spec.word("stop", "Stop") to p.actions.onStop,
         )

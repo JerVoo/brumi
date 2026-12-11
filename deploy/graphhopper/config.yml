@@ -1,0 +1,37 @@
+# One profile: curvy roads by car or motorbike. The rest of Brumi's routes come from Valhalla.
+graphhopper:
+  datareader.file: /data/region.osm.pbf
+  graph.location: /data/graph-cache
+  # curvature: straight-line distance divided by road length per edge, 1 = straight.
+  graph.encoded_values: car_access, car_average_speed, road_access, road_class, road_environment, toll, max_speed, curvature
+  import.osm.ignored_highways: footway, cycleway, path, pedestrian, steps, bridleway, corridor, platform
+  profiles:
+    - name: curvy
+      custom_model_files: [car.json, curvy.json]
+  profiles_ch: []
+  # Landmarks keep requests fast and still allow the app to make roads less attractive per request.
+  profiles_lm:
+    - profile: curvy
+  prepare.lm.landmarks: 16
+  # Memory-mapped: the graph for NL, BE, LU and DE does not have to fit in the heap.
+  graph.dataaccess.default_type: MMAP
+  routing.non_ch.max_waypoint_distance: 1000000
+  routing.max_visited_nodes: 3000000
+
+server:
+  application_connectors:
+    - type: http
+      port: 8989
+      bind_host: 0.0.0.0
+  admin_connectors:
+    - type: http
+      port: 8990
+      bind_host: localhost
+  # No request log: routes of drivers are not stored (privacy rule).
+  request_log:
+    appenders: []
+
+logging:
+  appenders:
+    - type: console
+      threshold: INFO

@@ -4,6 +4,8 @@ import app.brumi.core.model.Format
 import app.brumi.core.model.Hazard
 import app.brumi.core.model.ReportType
 import app.brumi.core.model.SectionCheck
+import app.brumi.core.model.WarningPrefs
+import app.brumi.core.model.WarningSound
 
 /** The sound of a warning on the way; each kind has its own, so the driver knows what it is without looking. */
 enum class AlertSound {
@@ -41,7 +43,8 @@ class HazardAlerts {
 
     /**
      * The alerts for this moment. [speakAll] is the driver's choice for spoken instructions: off, only cameras
-     * and sections are spoken. [sectionTone] is the speed warning setting.
+     * and sections are spoken. [sectionTone] is the speed warning setting. [warnings] says per kind whether there is
+     * a sound, and whether a spoken line may follow it.
      */
     fun next(
         hazardId: String?,
@@ -52,10 +55,18 @@ class HazardAlerts {
         marginKmh: Int,
         speakAll: Boolean,
         sectionTone: Boolean,
+        warnings: WarningPrefs = WarningPrefs(),
     ): List<Alert> {
         val alerts = mutableListOf<Alert>()
         if (hazardId != null && hazardId != lastHazardId && hazard != null) {
-            alerts += alert(hazard, speedKmh, roadLimitKmh, marginKmh, speakAll)
+            alert(
+                hazard,
+                speedKmh,
+                roadLimitKmh,
+                marginKmh,
+                speakAll,
+                warnings[hazard.type].sound,
+            )?.let { alerts += it }
         }
         lastHazardId = hazardId
 
@@ -68,23 +79,28 @@ class HazardAlerts {
     }
 
     companion object {
-        /** The sound and spoken line for one hazard. */
+        /**
+         * The sound and spoken line for one hazard, or null when the driver chose no sound for its kind ([choice]).
+         * Cameras and sections are spoken whenever the driver chose speech; other kinds only with spoken
+         * instructions on.
+         */
         fun alert(
             hazard: Hazard,
             speedKmh: Int,
             roadLimitKmh: Int?,
             marginKmh: Int,
             speakAll: Boolean,
-        ): Alert {
+            choice: WarningSound = hazard.type.let { WarningPrefs()[it].sound },
+        ): Alert? {
+            if (choice == WarningSound.NONE) return null
             val type = hazard.type
             val sound = sound(type)
             val speech =
                 when {
+                    choice != WarningSound.SPOKEN -> null
                     type == ReportType.SPEED_CAMERA || type == ReportType.AVERAGE_SPEED_CHECK ->
                         enforcement(hazard, speedKmh, hazard.limitKmh ?: roadLimitKmh, marginKmh)
-                    speakAll && type in SERIOUS -> "Let op: ${spokenName(
-                        type,
-                    )} over ${Format.distance(hazard.distanceMeters)}"
+                    speakAll -> "Let op: ${spokenName(type)} over ${Format.distance(hazard.distanceMeters)}"
                     else -> null
                 }
             return Alert(sound, speech)
@@ -111,6 +127,7 @@ class HazardAlerts {
                 ReportType.STOPPED_VEHICLE,
                 ReportType.TRAFFIC_JAM,
                 ReportType.ROAD_CLOSED,
+                ReportType.ROADWORK,
             )
 
         /**
@@ -151,6 +168,7 @@ class HazardAlerts {
                 ReportType.STOPPED_VEHICLE -> "stilstaand voertuig"
                 ReportType.TRAFFIC_JAM -> "file"
                 ReportType.ROAD_CLOSED -> "weg afgesloten"
+                ReportType.ROADWORK -> "werkzaamheden"
                 ReportType.HAZARD -> "gevaar"
                 ReportType.ACCIDENT -> "ongeluk"
                 else -> type.label.lowercase()

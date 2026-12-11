@@ -5,32 +5,35 @@
   "day": "licht",
   "night": "donker",
   "fonts": {
-    "display": "inter",
-    "body": "inter",
-    "displayWeight": 800
+    "display": "unbounded",
+    "body": "figtree",
+    "number": "unbounded",
+    "sign": "figtree",
+    "displayWeight": 700
   },
   "shapes": {
     "panel": {
-      "type": "rounded",
-      "size": 22
+      "type": "tab",
+      "size": 16
     },
     "control": {
       "type": "rounded",
-      "size": 16
+      "size": 12
     },
     "badge": {
       "type": "rounded",
-      "size": 8
+      "size": 6
     },
     "chip": {
       "type": "pill"
     }
   },
-  "borderWidth": 0,
+  "borderWidth": 2.5,
   "effect": {
-    "type": "shadow",
-    "color": "#40000000",
-    "size": 6
+    "type": "hard",
+    "color": "#FF17142B",
+    "dx": 3,
+    "dy": 3
   },
   "mapDecor": "classic"
 }

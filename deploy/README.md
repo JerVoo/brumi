@@ -1,13 +1,14 @@
 # Brumi-server installeren
 
 Alles op één Linux-machine met Docker: de Brumi-server (meldingen, verkeer, config) met PostgreSQL/PostGIS,
-Valhalla (routes) en Photon (zoeken) voor Nederland, België, Luxemburg en Duitsland. Een kleine proxy (Caddy) zet
+Valhalla (routes), GraphHopper (bochtige routes) en Photon (zoeken) voor Nederland, België, Luxemburg en Duitsland. Een kleine proxy (Caddy) zet
 alles onder één hostnaam:
 
 | Pad | Dienst |
 |---|---|
 | `/v1/…`, `/admin` | Brumi-server |
-| `/valhalla/…` | Valhalla (`/route`, `/trace_attributes`) |
+| `/valhalla/…` | Valhalla (`/route`, `/trace_attributes`, `/sources_to_targets`) |
+| `/graphhopper/…` | GraphHopper (`/route`, profiel `curvy`: bochtige wegen) |
 | `/photon/…` | Photon (`/api`, `/reverse`) |
 
 HTTPS regelt een reverse proxy ervoor (bijvoorbeeld Nginx Proxy Manager). De server geeft via `/v1/config` de
@@ -31,7 +32,8 @@ docker compose up -d --build
 ```
 
 De eerste start duurt lang: Valhalla bouwt de routegraaf (ongeveer een uur) en Photon bouwt de zoekindex uit de
-landendumps van GraphHopper (ook ongeveer een uur). Volgen met `docker compose logs -f valhalla photon`.
+landendumps van GraphHopper (ook ongeveer een uur). GraphHopper voegt de OSM-extracten samen en bouwt daarna
+zijn eigen graaf voor bochtige routes (een tot twee uur, ±6 GB geheugen). Volgen met `docker compose logs -f valhalla photon`.
 
 ## Bijwerken
 

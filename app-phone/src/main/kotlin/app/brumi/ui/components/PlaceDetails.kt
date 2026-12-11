@@ -2,10 +2,12 @@ package app.brumi.ui.components
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
@@ -31,7 +33,7 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
- * A page with everything known about a charging location or fuel station tapped on the map, and a button to drive
+ * A sheet at the bottom with everything known about a charging location or fuel station tapped on the map, and a button to drive
  * there ([primaryLabel]). Fuel: name, brand, address and fuels. Charging: location, operator, address, free points,
  * power, plugs and every fee.
  */
@@ -46,13 +48,14 @@ fun PlaceDetailsPage(
     val t = BrumiTheme.current
     val charging = place.kind == PlaceKind.CHARGING
     BackHandler(onBack = onClose)
-    ThemedBackground(Modifier.fillMaxSize()) {
+    // A sheet at the bottom over the map, like the other sheets; the map stays visible and usable above it.
+    BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().padding(12.dp)) {
+        val landscape = maxWidth > maxHeight
         Column(
             Modifier
-                .align(Alignment.TopCenter)
-                .safeDrawingPadding()
-                .padding(12.dp)
-                .widthIn(max = 640.dp)
+                .align(if (landscape) Alignment.BottomStart else Alignment.BottomCenter)
+                .widthIn(max = if (landscape) 400.dp else 640.dp)
+                .heightIn(max = maxHeight * if (landscape) 1f else 0.6f)
                 .fillMaxWidth()
                 .themedSurface()
                 .verticalScroll(rememberScrollState())
@@ -60,8 +63,11 @@ fun PlaceDetailsPage(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                t.slots.actionButton(ActionButtonParams(null, "back", onClose, contentDescription = "Terug"), Modifier)
                 SectionTitle(if (charging) "Laadlocatie" else "Tankstation", Modifier.weight(1f))
+                t.slots.actionButton(
+                    ActionButtonParams(null, "close", onClose, contentDescription = "Sluiten"),
+                    Modifier,
+                )
             }
             ListRow(
                 title = displayName(place),
