@@ -5,6 +5,7 @@
     { "else_if": "road_class == TRUNK", "multiply_by": "0.4" },
     { "if": "road_class == RESIDENTIAL || road_class == LIVING_STREET || road_class == SERVICE || road_class == TRACK", "multiply_by": "0.3" },
     { "if": "urban_density != RURAL && (road_class == UNCLASSIFIED || road_class == RESIDENTIAL || road_class == LIVING_STREET || road_class == SERVICE)", "multiply_by": "0.2" },
+    { "if": "(road_class == UNCLASSIFIED || road_class == RESIDENTIAL || road_class == LIVING_STREET || road_class == SERVICE) && curvature < 0.6", "multiply_by": "0.2" },
     { "if": "curvature > 0.98", "multiply_by": "0.55" },
     { "else_if": "curvature > 0.94", "multiply_by": "0.75" },
     { "else_if": "curvature > 0.88", "multiply_by": "0.9" }
