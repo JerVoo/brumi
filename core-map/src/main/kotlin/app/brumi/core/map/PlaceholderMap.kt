@@ -73,6 +73,8 @@ fun MapSample(
     places: List<MapPlaceParams> = emptyList(),
     /** Draw the hazard's stretch along the road from its place, as roadworks and closures are drawn. */
     stretch: Boolean = false,
+    /** A second callout where the stretch ends ("Einde trajectcontrole"). */
+    end: Hazard? = null,
 ) = MapScene(
     modifier,
     PlaceholderScene.City,
@@ -82,9 +84,11 @@ fun MapSample(
     showVehicle = false,
     anchor = MapAnchor(),
     zoom = 1f,
-    focus = CityWorld.hazard to Offset(HAZARD_AT, 0.5f),
+    // With a callout at the end too, the start goes up so both fit.
+    focus = CityWorld.hazard to Offset(HAZARD_AT, if (end != null && stretch) 0.28f else 0.5f),
     places = places.zip(PLACE_SPOTS),
     stretch = stretch,
+    end = end,
 )
 
 /** How far a sample stretch runs down the road, in world units. */
@@ -109,6 +113,7 @@ private fun MapScene(
     /** Places with where they stand in the box (fractions). */
     places: List<Pair<MapPlaceParams, Offset>> = emptyList(),
     stretch: Boolean = false,
+    end: Hazard? = null,
 ) {
     val theme = BrumiTheme.current
     val measurer = rememberTextMeasurer()
@@ -187,6 +192,12 @@ private fun MapScene(
         places.forEach { (params, spot) ->
             val at = Offset((spot.x * w - origin.x) / scale, (spot.y * h - origin.y) / scale)
             Placed(at, scale, origin) { theme.slots.mapPlace(params, Modifier) }
+        }
+        if (end != null && stretch) {
+            val dot = with(LocalDensity.current) { CALLOUT_DOT.toPx() }
+            Placed(world.hazard + Offset(0f, STRETCH_LENGTH), scale, origin, pointX = dot / 2) {
+                theme.slots.mapCallout(MapCalloutParams(hazard = end), Modifier)
+            }
         }
         if (hazard != null) {
             // As on the real map: a callout beside the road, its dot on the place.

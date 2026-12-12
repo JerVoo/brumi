@@ -26,6 +26,9 @@ enum class AlertSound {
 
     /** A matrix sign ahead shows another limit than the one that holds now, or its limit changed. */
     MATRIX,
+
+    /** Driving faster than the limit (plus the margin). */
+    OVERSPEED,
 }
 
 /** A sound, followed by [speech] when set. */
@@ -171,7 +174,7 @@ class HazardAlerts {
                 ReportType.ROADWORK -> "werkzaamheden"
                 ReportType.HAZARD -> "gevaar"
                 ReportType.ACCIDENT -> "ongeluk"
-                else -> type.label.lowercase()
+                else -> type.fullName.lowercase()
             }
     }
 }

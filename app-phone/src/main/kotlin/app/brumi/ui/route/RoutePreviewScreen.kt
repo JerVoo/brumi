@@ -182,10 +182,10 @@ class RoutePreviewViewModel
             viewModelScope.launch {
                 val level = options.curvyLevel
                 val found = mutableMapOf(level to planner.curvy(from, to, options, level))
-                var differs = found[level]?.let { RoutePlanner.differs(fastest, it) } == true
+                var differs = found[level]?.let { RoutePlanner.worthOffering(fastest, it) } == true
                 if (!differs && level != CurvyLevel.EXTREME) {
                     found[CurvyLevel.EXTREME] = planner.curvy(from, to, options, CurvyLevel.EXTREME)
-                    differs = found[CurvyLevel.EXTREME]?.let { RoutePlanner.differs(fastest, it) } == true
+                    differs = found[CurvyLevel.EXTREME]?.let { RoutePlanner.worthOffering(fastest, it) } == true
                 }
                 if (!differs) return@launch
                 // Only offered: the preview stays on the ordinary choices until the driver opens the tab.

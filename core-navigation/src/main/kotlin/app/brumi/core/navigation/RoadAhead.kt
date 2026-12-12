@@ -170,7 +170,7 @@ class RoadAhead(
                         r.report.point,
                         Hazard(
                             r.report.type,
-                            label(r.report),
+                            mapLabel(r),
                             (r.alongMeters - alongMeters).coerceAtLeast(0.0).toInt(),
                         ),
                         focus = r.report.id == nearest?.second,
@@ -195,6 +195,7 @@ class RoadAhead(
                             },
                         )
                     } +
+                sectionMarks(visibleReports, alongMeters) +
                 jamsAhead
                     .filter { ahead(it.startAlongMeters, MARK_REACH) }
                     .mapNotNull { j ->
@@ -230,7 +231,38 @@ class RoadAhead(
         )
     }
 
+    /**
+     * An average speed check whose start is near or passed and whose end is still ahead: the section as a line along
+     * the road, and a callout "Einde trajectcontrole" where it ends, so the driver sees how far it runs.
+     */
+    private fun sectionMarks(
+        visible: List<RouteReport>,
+        alongMeters: Double,
+    ): List<MapMark> =
+        visible
+            .filter { it.report.type == ReportType.AVERAGE_SPEED_CHECK }
+            .mapNotNull { r -> r.endAlongMeters?.let { end -> r to end } }
+            .filter { (r, end) -> end - alongMeters >= -MARK_BEHIND && r.alongMeters - alongMeters <= MARK_REACH }
+            .flatMap { (r, end) ->
+                listOfNotNull(
+                    stretchAlong(line, r.alongMeters, end - r.alongMeters, ReportType.AVERAGE_SPEED_CHECK),
+                    (pointAt(end) ?: r.report.end)?.let { p ->
+                        MapMark.Report(
+                            p,
+                            Hazard(
+                                ReportType.AVERAGE_SPEED_CHECK,
+                                SECTION_END,
+                                (end - alongMeters).coerceAtLeast(0.0).toInt(),
+                            ),
+                        )
+                    },
+                )
+            }
+
     companion object {
+        /** The callout where an average speed check ends. */
+        const val SECTION_END = "Einde trajectcontrole"
+
         const val MOTORWAY_REACH = 2_000.0
         const val TOWN_REACH = 800.0
         const val PORTAL_REACH = 1_200.0
@@ -278,6 +310,16 @@ class RoadAhead(
             } else {
                 description
             }
+
+        /** A report's callout on the map; an average speed check with its length: "Trajectcontrole · 4,2 km". */
+        fun mapLabel(r: RouteReport): String {
+            val end = r.endAlongMeters
+            return if (r.report.type == ReportType.AVERAGE_SPEED_CHECK && end != null && end > r.alongMeters) {
+                "${label(r.report)} · ${Format.distance((end - r.alongMeters).roundToInt())}"
+            } else {
+                label(r.report)
+            }
+        }
 
         fun label(r: RoadReport): String = r.subtype?.let { "${r.type.fullName} · $it" } ?: r.type.fullName
 

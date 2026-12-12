@@ -471,6 +471,10 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
         shoot("menu-waarschuwing-werk") { Menu(MenuPage.WARNING, warning = ReportType.ROADWORK) }
 
     @Test
+    fun menuWarningSection() =
+        shoot("menu-waarschuwing-traject") { Menu(MenuPage.WARNING, warning = ReportType.AVERAGE_SPEED_CHECK) }
+
+    @Test
     fun menuMap() = shoot("menu-kaart") { Menu(MenuPage.MAP) }
 
     @Test

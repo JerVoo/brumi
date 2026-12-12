@@ -6,13 +6,13 @@ import android.media.AudioFocusRequest
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
-import android.media.ToneGenerator
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import app.brumi.core.navigation.Alert
+import app.brumi.core.navigation.AlertSound
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.Locale
 import javax.inject.Inject
@@ -68,6 +68,25 @@ class VoiceSpeaker
 
         private val main = Handler(Looper.getMainLooper())
 
+        /** The warning sound playing now, and the spoken line still waiting for it to end. */
+        private var playing: AudioTrack? = null
+        private var pendingLine: Runnable? = null
+
+        /**
+         * Stops whatever is sounding: the warning sound, its line still to come and speech. For the samples in the
+         * settings, so a new one never plays over the one before.
+         */
+        fun hush() {
+            pendingLine?.let { main.removeCallbacks(it) }
+            pendingLine = null
+            playing?.let { track ->
+                runCatching { track.stop() }
+                track.release()
+            }
+            playing = null
+            stop()
+        }
+
         /**
          * A warning on the way: its own sound, then [alert]'s spoken line after the sound. The line is queued
          * behind an instruction that is being spoken, so neither cuts the other off.
@@ -93,28 +112,28 @@ class VoiceSpeaker
                 track.write(samples, 0, samples.size)
                 audio.requestAudioFocus(focus)
                 track.play()
+                playing = track
                 main.postDelayed({
+                    if (playing === track) playing = null
                     track.release()
                     if (alert.speech == null && tts?.isSpeaking != true) audio.abandonAudioFocusRequest(focus)
                 }, ms + 150)
             } catch (_: RuntimeException) {
                 // No audio output available: the spoken line still follows.
             }
-            alert.speech?.let { line -> main.postDelayed({ say(line, TextToSpeech.QUEUE_ADD) }, ms + 100) }
-        }
-
-        /** Short double tone, e.g. when driving over the speed limit. */
-        fun beep() {
-            try {
-                ToneGenerator(AudioManager.STREAM_NOTIFICATION, BEEP_VOLUME).apply {
-                    startTone(ToneGenerator.TONE_PROP_BEEP2, BEEP_MILLIS)
-                    // Release after the tone has played.
-                    main.postDelayed({ release() }, BEEP_MILLIS + 200L)
-                }
-            } catch (_: RuntimeException) {
-                // No tone generator available (some emulators): stay silent.
+            alert.speech?.let { line ->
+                val speak =
+                    Runnable {
+                        pendingLine = null
+                        say(line, TextToSpeech.QUEUE_ADD)
+                    }
+                pendingLine = speak
+                main.postDelayed(speak, ms + 100)
             }
         }
+
+        /** The soft tone for driving over the speed limit, in the same round sound as the warnings. */
+        fun beep() = alert(Alert(AlertSound.OVERSPEED))
 
         fun stop() {
             tts?.stop()
@@ -150,7 +169,5 @@ class VoiceSpeaker
 
         private companion object {
             val DUTCH: Locale = Locale.forLanguageTag("nl-NL")
-            const val BEEP_VOLUME = 80
-            const val BEEP_MILLIS = 300
         }
     }

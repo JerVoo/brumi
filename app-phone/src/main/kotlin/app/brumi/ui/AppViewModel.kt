@@ -303,8 +303,17 @@ class AppViewModel
 
         fun setWarnings(warnings: WarningPrefs) = launch { settingsRepository.setWarnings(warnings) }
 
+        /** The tone for driving too fast, as it sounds during a trip. */
+        fun previewSpeeding() {
+            speaker.hush()
+            speaker.beep()
+        }
+
         /** The sample prompts of [detail], spoken as during a trip. */
-        fun previewVoice(detail: VoiceDetail) = speaker.speak(VoiceGuide.examples(detail).joinToString(" "))
+        fun previewVoice(detail: VoiceDetail) {
+            speaker.hush()
+            speaker.speak(VoiceGuide.examples(detail).joinToString(" "))
+        }
 
         /**
          * A [type] warning 500 m ahead with the driver's [sound]: the same tone and spoken line as on the way
@@ -314,6 +323,8 @@ class AppViewModel
             type: ReportType,
             sound: WarningSound,
         ) {
+            // A new sample cuts off the one still playing.
+            speaker.hush()
             val camera = type == ReportType.SPEED_CAMERA || type == ReportType.AVERAGE_SPEED_CHECK
             val hazard = Hazard(type, type.label, PREVIEW_DISTANCE_M, limitKmh = if (camera) PREVIEW_LIMIT else null)
             HazardAlerts

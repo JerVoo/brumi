@@ -135,7 +135,7 @@ class PhoneCarBridge
             val curvy = CurvyLevel.valueOf(level.id)
             settings.setCurvyLevel(curvy)
             val route = planner.curvy(p.from, p.to, settings.settings.first().routeOptions, curvy) ?: return null
-            if (!RoutePlanner.differs(fastest, route)) return null
+            if (!RoutePlanner.worthOffering(fastest, route)) return null
             preferences = preferences + (route to RoutePreference.CURVY)
             val detail = listOfNotNull(curvy.label, RoutePlanner.curvinessLabel(fastest, route)).joinToString(" · ")
             return CarRouteChoice("Bochtig", route, detail)
