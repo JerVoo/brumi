@@ -42,9 +42,29 @@ enum class LaneDirection(val iconKey: String) {
     THROUGH("lane_through"),
     SLIGHT_RIGHT("lane_slight_right"),
     RIGHT("lane_right"),
+    ;
+
+    /** This direction as a branch off the shared stem of a lane with more directions. */
+    val branchKey: String get() = "lane_branch_" + name.lowercase()
 }
 
-data class Lane(val directions: List<LaneDirection>, val recommended: Boolean)
+data class Lane(val directions: List<LaneDirection>, val recommended: Boolean) {
+    /**
+     * The icons that draw this lane, one over the other. One direction is its own arrow; more directions are one
+     * arrow with a shared stem and a branch per direction, as painted on the road, when the icon set has them
+     * ([available]). Whole arrows laid over each other would cross.
+     */
+    fun iconKeys(available: (String) -> Boolean): List<String> =
+        if (directions.size > 1 && available(LANE_STEM)) {
+            listOf(LANE_STEM) + directions.map { it.branchKey }
+        } else {
+            directions.map { it.iconKey }
+        }
+
+    companion object {
+        const val LANE_STEM = "lane_branch_stem"
+    }
+}
 
 /** The lane layout at one junction on the route. */
 data class LanePoint(val point: GeoPoint, val lanes: List<Lane>)

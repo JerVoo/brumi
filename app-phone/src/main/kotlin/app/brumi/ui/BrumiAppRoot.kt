@@ -212,6 +212,8 @@ fun BrumiAppRoot(themes: ThemeRegistry, appViewModel: AppViewModel = hiltViewMod
                 RoutePreviewRoute(
                     showSimulate = true,
                     onBack = { nav.popBackStack() },
+                    satellite = settings.satellite,
+                    onToggleSatellite = { appViewModel.setSatellite(!settings.satellite) },
                     onStart = { mode -> nav.navigate(LiveNavigationDest(mode.name)) { popUpTo(HomeDest) } },
                 )
             }

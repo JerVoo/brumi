@@ -406,6 +406,7 @@ class NavigationRun(
                 sectionTone = s.speedWarningSound,
                 warnings = s.warnings,
             ).forEach(speaker::alert)
+        alerts.finished?.let { toast(ToastMessage(HazardAlerts.sectionSummary(it))) }
         // Like the other warning tones: always, also with spoken instructions off.
         matrixAlerts.next(road.nextSign, u.state.speed.limitKmh)?.let(speaker::alert)
         ask(road, askNow = !turnNear)

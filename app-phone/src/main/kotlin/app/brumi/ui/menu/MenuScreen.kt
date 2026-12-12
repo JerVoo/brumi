@@ -34,7 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -106,6 +106,8 @@ import app.brumi.ui.components.StepperRow
 import app.brumi.ui.components.TextInputRow
 import app.brumi.ui.components.ThemedBackground
 import app.brumi.ui.components.ToggleRow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.UUID
 import kotlin.math.roundToInt
 
@@ -119,6 +121,7 @@ data class MenuUiState(
     val navigating: Boolean,
     val avoidTolls: Boolean = false,
     val avoidFerries: Boolean = false,
+    val avoidEnforcement: Boolean = false,
     val home: Place? = null,
     val work: Place? = null,
     val speedMarginKmh: Int = 2,
@@ -157,10 +160,12 @@ data class MenuActions(
     val onShowCharging: (Boolean) -> Unit = {},
     val onShowFuel: (Boolean) -> Unit = {},
     val onAvoidFerries: (Boolean) -> Unit = {},
+    val onAvoidEnforcement: (Boolean) -> Unit = {},
     val onEditSaved: (SavedPlace) -> Unit = {},
     val onSpeedMargin: (Int) -> Unit = {},
     val onSpeedWarningSound: (Boolean) -> Unit = {},
     val onPreviewSpeeding: () -> Unit = {},
+    val onPreviewSectionEnd: (WarningSound) -> Unit = {},
     val onSimulationSpeed: (Float) -> Unit = {},
     val onTestRange: (Int) -> Unit = {},
     val onLoadTrack: () -> Unit = {},
@@ -221,6 +226,7 @@ fun MenuRoute(
                 navigating = navigating,
                 avoidTolls = settings.avoidTolls,
                 avoidFerries = settings.avoidFerries,
+                avoidEnforcement = settings.avoidEnforcement,
                 home = settings.home,
                 work = settings.work,
                 speedMarginKmh = settings.speedMarginKmh,
@@ -253,10 +259,12 @@ fun MenuRoute(
                 onShowCharging = appViewModel::setShowCharging,
                 onShowFuel = appViewModel::setShowFuel,
                 onAvoidFerries = appViewModel::setAvoidFerries,
+                onAvoidEnforcement = appViewModel::setAvoidEnforcement,
                 onEditSaved = onEditSaved,
                 onSpeedMargin = appViewModel::setSpeedMargin,
                 onSpeedWarningSound = appViewModel::setSpeedWarningSound,
                 onPreviewSpeeding = appViewModel::previewSpeeding,
+                onPreviewSectionEnd = appViewModel::previewSectionEnd,
                 onSimulationSpeed = appViewModel::setSimulationSpeed,
                 onTestRange = appViewModel::setTestRangeKm,
                 onAddStop = onAddStop,
@@ -321,6 +329,14 @@ enum class MenuPage(val title: String) {
     val depth: Int get() = if (this == MAIN) 0 else parent.depth + 1
 }
 
+private const val AVOID_ENFORCEMENT_TEXT =
+    "Brumi rijdt om flitsers, politiecontroles en trajectcontroles heen, hoe ver dat ook omrijden is. " +
+        "Alleen als er geen weg omheen is, blijft de route zoals hij is. " +
+        "In Duitsland niet: daar gebruikt Brumi geen flitsers en controles."
+
+/** How long returning to a page waits for it to be laid out before scrolling back. */
+private const val RESTORE_WAIT_MS = 1_000L
+
 @Composable
 fun MenuScreen(
     state: MenuUiState,
@@ -353,9 +369,15 @@ fun MenuScreen(
         page = to
     }
     LaunchedEffect(page) {
-        // After the new page is laid out, so a position further down than the old page was long still fits.
-        withFrameNanos { }
-        scroll.scrollTo(if (returning) positions[page] ?: 0 else 0)
+        val target = if (returning) positions[page] ?: 0 else 0
+        if (target == 0) {
+            scroll.scrollTo(0)
+            return@LaunchedEffect
+        }
+        // The page grows to its full height while it slides in: wait until it is long enough to scroll back to
+        // where it was (or give up after the animation), else the position is cut short.
+        withTimeoutOrNull(RESTORE_WAIT_MS) { snapshotFlow { scroll.maxValue }.first { it >= target } }
+        scroll.scrollTo(target)
     }
     BackHandler(enabled = page != MenuPage.MAIN) { open(page.parent) }
     ThemedBackground(Modifier.fillMaxSize()) {
@@ -406,6 +428,14 @@ fun MenuScreen(
                             ToggleRow("Snelwegen vermijden", state.avoidMotorways, actions.onAvoidMotorways)
                             ToggleRow("Tol vermijden", state.avoidTolls, actions.onAvoidTolls)
                             ToggleRow("Veerboten vermijden", state.avoidFerries, actions.onAvoidFerries)
+                            ToggleRow(
+                                "Flitsers en controles vermijden",
+                                state.avoidEnforcement,
+                                actions.onAvoidEnforcement,
+                            )
+                            if (state.avoidEnforcement) {
+                                Explanation(AVOID_ENFORCEMENT_TEXT, muted = true)
+                            }
                         }
                         MenuPage.VOICE -> VoicePage(state, actions)
                         MenuPage.MAP -> {
@@ -426,7 +456,7 @@ fun MenuScreen(
                                 state.askReportConfirmation,
                                 actions.onAskReportConfirmation,
                             )
-                            WarningKinds(state) {
+                            WarningKinds(state, actions) {
                                 warningType = it
                                 open(MenuPage.WARNING)
                             }
@@ -1041,6 +1071,7 @@ private fun MenuUiState.routeSummary(): String =
         "geen snelwegen".takeIf { avoidMotorways },
         "geen tol".takeIf { avoidTolls },
         "geen veerboten".takeIf { avoidFerries },
+        "geen controles".takeIf { avoidEnforcement },
     ).joinToString(", ").replaceFirstChar { it.uppercase() }
 
 private fun MenuUiState.mapSummary(): String =
@@ -1118,7 +1149,11 @@ private fun newMyPlace() = MyPlace(id = UUID.randomUUID().toString(), name = "",
 
 /** Every kind of warning, with what the driver chose for it; tap one to change it. */
 @Composable
-private fun WarningKinds(state: MenuUiState, onOpen: (ReportType) -> Unit) {
+private fun WarningKinds(
+    state: MenuUiState,
+    actions: MenuActions,
+    onOpen: (ReportType) -> Unit,
+) {
     val t = BrumiTheme.current
     GroupTitle("Per soort")
     Explanation(
@@ -1131,6 +1166,10 @@ private fun WarningKinds(state: MenuUiState, onOpen: (ReportType) -> Unit) {
             subtitle = warningSummary(pref),
             trailing = "›",
             onClick = { onOpen(type) },
+            // Hear what this kind sounds like now, without opening it.
+            actionIcon = "volume".takeIf { pref.sound != WarningSound.NONE },
+            actionLabel = "Beluister ${type.fullName.lowercase()}",
+            onAction = { actions.onPreviewWarning(type, pref.sound) }.takeIf { pref.sound != WarningSound.NONE },
         )
     }
 }
@@ -1167,6 +1206,22 @@ private fun WarningPage(type: ReportType, state: MenuUiState, actions: MenuActio
             actionIcon = "volume".takeIf { audible },
             actionLabel = "Beluister ${sound.label.lowercase()}".takeIf { audible },
             onAction = { actions.onPreviewWarning(type, sound) }.takeIf { audible },
+        )
+    }
+    // The end of a section follows the same choice: a closing tone, the average spoken, and a summary in view.
+    if (type == ReportType.AVERAGE_SPEED_CHECK && pref.sound != WarningSound.NONE) {
+        GroupTitle("Aan het einde")
+        ListRow(
+            title = "Einde trajectcontrole",
+            subtitle =
+                if (pref.sound == WarningSound.SPOKEN) {
+                    "Een toon, je gemiddelde snelheid gesproken en in beeld"
+                } else {
+                    "Een toon en je gemiddelde snelheid in beeld"
+                },
+            actionIcon = "volume",
+            actionLabel = "Beluister het einde",
+            onAction = { actions.onPreviewSectionEnd(pref.sound) },
         )
     }
     if (type.isEnforcement) {

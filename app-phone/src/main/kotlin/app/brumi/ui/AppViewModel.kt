@@ -26,6 +26,7 @@ import app.brumi.core.model.MapPlace
 import app.brumi.core.model.Place
 import app.brumi.core.model.ReportType
 import app.brumi.core.model.RoadClosure
+import app.brumi.core.model.SectionCheck
 import app.brumi.core.model.SoundMode
 import app.brumi.core.model.VoiceDetail
 import app.brumi.core.model.WarningPrefs
@@ -271,6 +272,8 @@ class AppViewModel
 
         fun setAvoidFerries(on: Boolean) = launch { settingsRepository.setAvoidFerries(on) }
 
+        fun setAvoidEnforcement(on: Boolean) = launch { settingsRepository.setAvoidEnforcement(on) }
+
         fun setSpeedMargin(kmh: Int) = launch { settingsRepository.setSpeedMargin(kmh) }
 
         fun setSpeedWarningSound(on: Boolean) = launch { settingsRepository.setSpeedWarningSound(on) }
@@ -332,6 +335,14 @@ class AppViewModel
                 ?.let { speaker.alert(it) }
         }
 
+        /** The end of an average speed check, as it sounds after a section driven at 97 km/h. */
+        fun previewSectionEnd(sound: WarningSound) {
+            speaker.hush()
+            HazardAlerts
+                .sectionEnd(SectionCheck(PREVIEW_SECTION_M, PREVIEW_LIMIT, PREVIEW_AVERAGE, 0), sound)
+                ?.let { speaker.alert(it) }
+        }
+
         fun setRoutePreference(preference: RoutePreference) =
             launch {
                 settingsRepository.setRoutePreference(
@@ -377,3 +388,5 @@ private const val CLOSURES_REFRESH_MS = 5 * 60_000L
 /** The sample warning in the settings: this far ahead, cameras with this limit. */
 private const val PREVIEW_DISTANCE_M = 500
 private const val PREVIEW_LIMIT = 100
+private const val PREVIEW_AVERAGE = 97
+private const val PREVIEW_SECTION_M = 4_200

@@ -29,10 +29,13 @@ object AlertTones {
         mapOf(
             AlertSound.CAMERA to listOf(n(G5, 140), n(G5, 140), n(C6, 220)),
             AlertSound.SECTION to listOf(n(C5, 140), n(E5, 140), n(G5, 240)),
+            // The section's own rising notes, falling back: done.
+            AlertSound.SECTION_END to listOf(n(G5, 140), n(E5, 140), n(C5, 260)),
             AlertSound.SECTION_OVER to List(3) { listOf(n(A5, 100), n(E5, 100)) }.flatten(),
             AlertSound.POLICE to listOf(n(B5, 160), n(G5, 160), n(B5, 160), n(G5, 160)),
             AlertSound.ACCIDENT to listOf(n(E6, 150), n(E6, 150), n(B5, 240)),
-            AlertSound.HAZARD to listOf(n(D6, 190), n(A5, 260)),
+            // A falling minor third, twice: "pay attention", calm but not cheerful.
+            AlertSound.HAZARD to listOf(n(A5, 160), n(F5, 200), n(A5, 160), n(F5, 280)),
             AlertSound.ROADWORK to listOf(n(E5, 180), n(E5, 180)),
             AlertSound.JAM to listOf(n(G5, 190), n(E5, 260)),
             AlertSound.CLOSED to listOf(n(C5, 160), n(G4, 160), n(E4, 260)),
@@ -101,6 +104,7 @@ object AlertTones {
     private const val G4 = 392.0
     private const val C5 = 523.25
     private const val E5 = 659.25
+    private const val F5 = 698.46
     private const val G5 = 783.99
     private const val A5 = 880.0
     private const val B5 = 987.77

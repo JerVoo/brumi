@@ -94,6 +94,8 @@ data class RouteOptions(
     val avoid: List<GeoPoint> = emptyList(),
     /** For [RoutePreference.CURVY]. */
     val curvyLevel: CurvyLevel = CurvyLevel.CURVY,
+    /** Around speed cameras, police and average speed checks, however far ([EnforcementAvoidingRouter]). */
+    val avoidEnforcement: Boolean = false,
 )
 
 interface Router {
