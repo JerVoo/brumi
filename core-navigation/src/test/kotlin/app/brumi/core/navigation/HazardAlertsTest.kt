@@ -109,4 +109,48 @@ class HazardAlertsTest {
         assertEquals(0, next(null, 100).size)
         assertEquals(listOf(Alert(AlertSound.SECTION_OVER)), next(null, 103))
     }
+
+    @Test
+    fun `the end of a section closes with a tone, the average and a summary`() {
+        val alerts = HazardAlerts()
+
+        fun next(
+            section: SectionCheck?,
+            sound: WarningSound = WarningSound.SPOKEN,
+        ) = alerts.next(
+            null,
+            null,
+            section,
+            speedKmh = 100,
+            roadLimitKmh = 100,
+            marginKmh = 2,
+            speakAll = true,
+            sectionTone = true,
+            warnings =
+                WarningPrefs().with(
+                    ReportType.AVERAGE_SPEED_CHECK,
+                    WarningPrefs()[ReportType.AVERAGE_SPEED_CHECK].copy(sound = sound),
+                ),
+        )
+        next(SectionCheck(4_200, 100, 97, 2_000))
+        next(SectionCheck(4_200, 100, 97, 40))
+        val end = next(null)
+        assertEquals(
+            listOf(Alert(AlertSound.SECTION_END, "Einde trajectcontrole. Je reed gemiddeld 97 kilometer per uur.")),
+            end,
+        )
+        assertEquals(
+            "Einde trajectcontrole · gemiddeld 97 km/u (max 100)",
+            alerts.finished?.let(HazardAlerts::sectionSummary),
+        )
+        // Only once.
+        assertEquals(0, next(null).size)
+        assertNull(alerts.finished)
+        // Turned off halfway: no end.
+        next(SectionCheck(4_200, 100, 97, 2_000))
+        assertEquals(0, next(null).size)
+        // A tone only when no speech was chosen.
+        next(SectionCheck(4_200, 100, 97, 40), WarningSound.TONE)
+        assertEquals(listOf(Alert(AlertSound.SECTION_END)), next(null, WarningSound.TONE))
+    }
 }

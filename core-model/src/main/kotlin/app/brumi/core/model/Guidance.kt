@@ -42,9 +42,29 @@ enum class LaneDirection(val iconKey: String) {
     THROUGH("lane_through"),
     SLIGHT_RIGHT("lane_slight_right"),
     RIGHT("lane_right"),
+    ;
+
+    /** This direction as a branch off the shared stem of a lane with more directions. */
+    val branchKey: String get() = "lane_branch_" + name.lowercase()
 }
 
-data class Lane(val directions: List<LaneDirection>, val recommended: Boolean)
+data class Lane(val directions: List<LaneDirection>, val recommended: Boolean) {
+    /**
+     * The icons that draw this lane, one over the other. One direction is its own arrow; more directions are one
+     * arrow with a shared stem and a branch per direction, as painted on the road, when the icon set has them
+     * ([available]). Whole arrows laid over each other would cross.
+     */
+    fun iconKeys(available: (String) -> Boolean): List<String> =
+        if (directions.size > 1 && available(LANE_STEM)) {
+            listOf(LANE_STEM) + directions.map { it.branchKey }
+        } else {
+            directions.map { it.iconKey }
+        }
+
+    companion object {
+        const val LANE_STEM = "lane_branch_stem"
+    }
+}
 
 /** The lane layout at one junction on the route. */
 data class LanePoint(val point: GeoPoint, val lanes: List<Lane>)
@@ -144,6 +164,29 @@ sealed interface MapMark {
 
     /** A charging location or fuel station; shown from a city zoom level on. */
     data class Place(override val point: GeoPoint, val place: MapPlace) : MapMark
+
+    /** Where roadworks or a closure of [type] run along the road, from start to end; drawn as a line, not a marker. */
+    data class Stretch(val points: List<GeoPoint>, val type: ReportType) : MapMark {
+        override val point: GeoPoint get() = points.first()
+    }
+}
+
+/** Shorter than this, a stretch is only its marker: a line of a few metres says nothing. */
+const val MIN_STRETCH_METERS = 50.0
+
+/**
+ * The stretch of a [type] event from [fromMeters] along [line] for [lengthMeters], or null when it is too short to
+ * draw.
+ */
+fun stretchAlong(
+    line: List<GeoPoint>,
+    fromMeters: Double,
+    lengthMeters: Double,
+    type: ReportType,
+): MapMark.Stretch? {
+    if (lengthMeters < MIN_STRETCH_METERS) return null
+    val points = line.between(fromMeters, fromMeters + lengthMeters)
+    return if (points.size >= 2) MapMark.Stretch(points, type) else null
 }
 
 /**

@@ -20,18 +20,25 @@ import app.brumi.core.data.update.AvailableUpdate
 import app.brumi.core.data.update.UpdateCheck
 import app.brumi.core.model.DayNightMode
 import app.brumi.core.model.GeoPoint
+import app.brumi.core.model.Hazard
 import app.brumi.core.model.MapArea
 import app.brumi.core.model.MapPlace
 import app.brumi.core.model.Place
+import app.brumi.core.model.ReportType
 import app.brumi.core.model.RoadClosure
+import app.brumi.core.model.SectionCheck
 import app.brumi.core.model.SoundMode
 import app.brumi.core.model.VoiceDetail
 import app.brumi.core.model.WarningPrefs
+import app.brumi.core.model.WarningSound
+import app.brumi.core.navigation.HazardAlerts
 import app.brumi.core.navigation.TrackReplay
+import app.brumi.core.navigation.VoiceGuide
 import app.brumi.trip.IncomingLinks
 import app.brumi.trip.LocationSource
 import app.brumi.trip.NavigationSession
 import app.brumi.trip.TripRepository
+import app.brumi.trip.VoiceSpeaker
 import app.brumi.update.ApkInstaller
 import app.brumi.update.InstallState
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -73,6 +80,7 @@ class AppViewModel
         private val updates: UpdateCheck,
         private val installer: ApkInstaller,
         private val placesLoader: MapPlacesLoader,
+        private val speaker: VoiceSpeaker,
     ) : ViewModel() {
         val installState: StateFlow<InstallState> = installer.state
         val installConfirm: StateFlow<Intent?> = installer.confirm
@@ -264,6 +272,8 @@ class AppViewModel
 
         fun setAvoidFerries(on: Boolean) = launch { settingsRepository.setAvoidFerries(on) }
 
+        fun setAvoidEnforcement(on: Boolean) = launch { settingsRepository.setAvoidEnforcement(on) }
+
         fun setSpeedMargin(kmh: Int) = launch { settingsRepository.setSpeedMargin(kmh) }
 
         fun setSpeedWarningSound(on: Boolean) = launch { settingsRepository.setSpeedWarningSound(on) }
@@ -295,6 +305,43 @@ class AppViewModel
         fun setVoiceDetail(detail: VoiceDetail) = launch { settingsRepository.setVoiceDetail(detail) }
 
         fun setWarnings(warnings: WarningPrefs) = launch { settingsRepository.setWarnings(warnings) }
+
+        /** The tone for driving too fast, as it sounds during a trip. */
+        fun previewSpeeding() {
+            speaker.hush()
+            speaker.beep()
+        }
+
+        /** The sample prompts of [detail], spoken as during a trip. */
+        fun previewVoice(detail: VoiceDetail) {
+            speaker.hush()
+            speaker.speak(VoiceGuide.examples(detail).joinToString(" "))
+        }
+
+        /**
+         * A [type] warning 500 m ahead with the driver's [sound]: the same tone and spoken line as on the way
+         * (cameras with a limit of 100).
+         */
+        fun previewWarning(
+            type: ReportType,
+            sound: WarningSound,
+        ) {
+            // A new sample cuts off the one still playing.
+            speaker.hush()
+            val camera = type == ReportType.SPEED_CAMERA || type == ReportType.AVERAGE_SPEED_CHECK
+            val hazard = Hazard(type, type.label, PREVIEW_DISTANCE_M, limitKmh = if (camera) PREVIEW_LIMIT else null)
+            HazardAlerts
+                .alert(hazard, speedKmh = 0, roadLimitKmh = null, marginKmh = 0, speakAll = true, choice = sound)
+                ?.let { speaker.alert(it) }
+        }
+
+        /** The end of an average speed check, as it sounds after a section driven at 97 km/h. */
+        fun previewSectionEnd(sound: WarningSound) {
+            speaker.hush()
+            HazardAlerts
+                .sectionEnd(SectionCheck(PREVIEW_SECTION_M, PREVIEW_LIMIT, PREVIEW_AVERAGE, 0), sound)
+                ?.let { speaker.alert(it) }
+        }
 
         fun setRoutePreference(preference: RoutePreference) =
             launch {
@@ -337,3 +384,9 @@ class AppViewModel
     }
 
 private const val CLOSURES_REFRESH_MS = 5 * 60_000L
+
+/** The sample warning in the settings: this far ahead, cameras with this limit. */
+private const val PREVIEW_DISTANCE_M = 500
+private const val PREVIEW_LIMIT = 100
+private const val PREVIEW_AVERAGE = 97
+private const val PREVIEW_SECTION_M = 4_200

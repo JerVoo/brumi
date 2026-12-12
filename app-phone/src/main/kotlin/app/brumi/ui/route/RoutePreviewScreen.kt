@@ -44,8 +44,12 @@ import app.brumi.core.model.MapMark
 import app.brumi.core.model.Place
 import app.brumi.core.model.ReportType
 import app.brumi.core.model.Route
+import app.brumi.core.model.RouteReport
 import app.brumi.core.model.TrafficAlong
+import app.brumi.core.model.WarningPrefs
+import app.brumi.core.model.stretchAlong
 import app.brumi.core.model.untilLabel
+import app.brumi.core.navigation.RoadAhead
 import app.brumi.core.theme.BrumiTheme
 import app.brumi.core.theme.components.themedSurface
 import app.brumi.core.theme.slots.ActionButtonParams
@@ -145,7 +149,7 @@ class RoutePreviewViewModel
                                 .routeOptions
                                 .copy(via = trip.stops.value)
                         val choices = planner.choices(start.point, destination, options)
-                        // The driver's standard kind of route is chosen first.
+                        // The driver's standard kind of route is chosen first; never a curvy one (its own tab).
                         val first = choices.indexOfFirst { options.preference in it.preferences }.coerceAtLeast(0)
                         trip.route = choices[first].route
                         countOnRoute(choices)
@@ -180,15 +184,14 @@ class RoutePreviewViewModel
             viewModelScope.launch {
                 val level = options.curvyLevel
                 val found = mutableMapOf(level to planner.curvy(from, to, options, level))
-                var differs = found[level]?.let { RoutePlanner.differs(fastest, it) } == true
+                var differs = found[level]?.let { RoutePlanner.worthOffering(fastest, it) } == true
                 if (!differs && level != CurvyLevel.EXTREME) {
                     found[CurvyLevel.EXTREME] = planner.curvy(from, to, options, CurvyLevel.EXTREME)
-                    differs = found[CurvyLevel.EXTREME]?.let { RoutePlanner.differs(fastest, it) } == true
+                    differs = found[CurvyLevel.EXTREME]?.let { RoutePlanner.worthOffering(fastest, it) } == true
                 }
                 if (!differs) return@launch
+                // Only offered: the preview stays on the ordinary choices until the driver opens the tab.
                 _state.update { it.copy(curvyOffered = true, curvyLevel = level, curvyRoutes = it.curvyRoutes + found) }
-                // The driver's standard kind of route is curvy: open on it.
-                if (options.preference == RoutePreference.CURVY) showCurvy(true)
             }
         }
 
@@ -233,13 +236,17 @@ class RoutePreviewViewModel
             if (!reports.available && !traffic.available) return
             choices.forEachIndexed { i, c ->
                 viewModelScope.launch {
-                    val cameras =
+                    val enforcement =
                         runCatching { if (reports.available) reports.along(c.route) else emptyList() }
                             .getOrDefault(emptyList())
-                            .count { it.report.type.isEnforcement && !Germany.enforcementRestricted(it.report.point) }
+                            .filter { it.report.type.isEnforcement && !Germany.enforcementRestricted(it.report.point) }
+                    val cameras = enforcement.size
                     val along = runCatching { if (traffic.available) traffic.along(c.route) else null }.getOrNull()
                     val works = along?.events.orEmpty().count { it.type == ReportType.ROADWORK }
-                    val marks = along?.let { delayMarks(c.route, it) }.orEmpty()
+                    val warnings = settings.settings.first().warnings
+                    val marks =
+                        along?.let { delayMarks(c.route, it) }.orEmpty() +
+                            enforcementMarks(c.route, enforcement, warnings)
                     val delay = along?.jams.orEmpty().sumOf { it.delaySeconds } / 60
                     _state.update { it.copy(onRoute = it.onRoute + (i to OnRoute(cameras, works, delay, marks))) }
                 }
@@ -319,6 +326,8 @@ fun RoutePreviewRoute(
     showSimulate: Boolean,
     onBack: () -> Unit,
     onStart: (TripMode) -> Unit,
+    satellite: Boolean = false,
+    onToggleSatellite: () -> Unit = {},
     viewModel: RoutePreviewViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -331,6 +340,8 @@ fun RoutePreviewRoute(
         onCurvyTab = viewModel::showCurvy,
         onCurvyLevel = viewModel::selectLevel,
         onPlanEnergy = viewModel::planEnergyStops,
+        satellite = satellite,
+        onToggleSatellite = onToggleSatellite,
         onStart = { mode ->
             viewModel.started()
             onStart(mode)
@@ -382,6 +393,8 @@ fun RoutePreviewScreen(
     onPlanEnergy: () -> Unit = {},
     onCurvyTab: (Boolean) -> Unit = {},
     onCurvyLevel: (CurvyLevel) -> Unit = {},
+    satellite: Boolean = false,
+    onToggleSatellite: () -> Unit = {},
     /** The time the arrival is counted from; fixed in screenshot tests. */
     now: LocalTime = LocalTime.now(),
 ) {
@@ -419,6 +432,17 @@ fun RoutePreviewScreen(
             t.slots.actionButton(
                 ActionButtonParams(null, "back", onBack, contentDescription = "Terug"),
                 Modifier.align(Alignment.TopStart),
+            )
+            // As on the home screen: judge the route by what the roads really look like.
+            t.slots.actionButton(
+                ActionButtonParams(
+                    null,
+                    "satellite",
+                    onToggleSatellite,
+                    contentDescription = "Satellietweergave",
+                    selected = satellite,
+                ),
+                Modifier.align(Alignment.TopEnd),
             )
             Column(
                 Modifier
@@ -557,11 +581,50 @@ fun RoutePreviewScreen(
     }
 }
 
+/**
+ * Cameras, police and average speed checks along [route] (already without Germany), as during the trip: a section
+ * with its length, its line and its end. Kinds the driver keeps off the map stay off here too.
+ */
+internal fun enforcementMarks(route: Route, along: List<RouteReport>, warnings: WarningPrefs): List<MapMark> =
+    along.filter { warnings[it.report.type].onMap }.flatMap { r ->
+        val start =
+            MapMark.Report(
+                r.report.point,
+                Hazard(r.report.type, RoadAhead.mapLabel(r), 0, limitKmh = r.report.limitKmh),
+            )
+        val end = r.endAlongMeters?.takeIf { r.report.type == ReportType.AVERAGE_SPEED_CHECK && it > r.alongMeters }
+        if (end == null) {
+            listOf(start)
+        } else {
+            listOfNotNull(
+                start,
+                stretchAlong(route.points, r.alongMeters, end - r.alongMeters, r.report.type),
+                MapMark.Report(
+                    pointAlong(route.points, end),
+                    Hazard(r.report.type, RoadAhead.SECTION_END, 0),
+                ),
+            )
+        }
+    }
+
 /** Jams (with the minutes they cost), closures, roadworks and accidents along [route], as callouts. */
 internal fun delayMarks(route: Route, along: TrafficAlong): List<MapMark> {
     val events =
-        along.events.filter { it.type in DELAY_TYPES }.map { e ->
-            MapMark.Report(e.point, Hazard(e.type, e.description, 0, until = untilLabel(e.until)))
+        along.events.filter { it.type in DELAY_TYPES }.flatMap { e ->
+            listOfNotNull(
+                MapMark.Report(
+                    e.point,
+                    Hazard(
+                        e.type,
+                        RoadAhead.eventLabel(e.type, e.description, e.lengthMeters),
+                        0,
+                        until = untilLabel(e.until),
+                    ),
+                ),
+                e.takeIf { it.type in RoadAhead.STRETCH_TYPES }?.let {
+                    stretchAlong(route.points, it.alongMeters, it.lengthMeters, it.type)
+                },
+            )
         }
     val jams =
         along.jams.filter { it.jam || it.delaySeconds >= MIN_SHOWN_DELAY_S }.map { j ->

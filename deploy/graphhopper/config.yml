@@ -3,7 +3,17 @@ graphhopper:
   datareader.file: /data/region.osm.pbf
   graph.location: /data/graph-cache
   # curvature: straight-line distance divided by road length per edge, 1 = straight.
-  graph.encoded_values: car_access, car_average_speed, road_access, road_class, road_environment, toll, max_speed, curvature
+  # A small street with a curvature far below 1 is a loop or a U (industrial estates, new estates), not a winding
+  # road: curvy.json makes those unattractive.
+  # urban_density: whether a road lies in a built-up area (RESIDENTIAL, CITY) or outside (RURAL), from how many roads
+  # are around it. Curvy routes keep out of the small streets of towns and industrial estates with it, but not out of
+  # the small country roads, which are just as "unclassified" in OSM.
+  graph.encoded_values: car_access, car_average_speed, road_access, road_class, road_environment, toll, max_speed, curvature, urban_density
+  graph.urban_density.threads: 4
+  graph.urban_density.residential_radius: 400
+  graph.urban_density.residential_sensitivity: 6000
+  graph.urban_density.city_radius: 1500
+  graph.urban_density.city_sensitivity: 1000
   import.osm.ignored_highways: footway, cycleway, path, pedestrian, steps, bridleway, corridor, platform
   profiles:
     - name: curvy

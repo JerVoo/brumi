@@ -178,7 +178,8 @@ class VoiceGuide(
             val text =
                 when {
                     withDistance -> "Over ${distance(d)} $short"
-                    m.maneuver == Maneuver.ROUNDABOUT -> short
+                    // A turn is already an order on its own ("rechts afslaan"); an exit needs the "now".
+                    m.maneuver == Maneuver.ROUNDABOUT || m.maneuver in SELF_EVIDENT -> short
                     else -> "Nu $short"
                 }
             return text.replaceFirstChar { it.uppercase() }
@@ -299,7 +300,20 @@ class VoiceGuide(
             }
         }
 
-        /** The bare action, for "kort" and for what follows: "rechtsaf", "rotonde, tweede afslag", "afrit 12". */
+        /** Short actions that need no "now" in front: they are an order on their own. */
+        private val SELF_EVIDENT =
+            setOf(
+                Maneuver.STRAIGHT,
+                Maneuver.SLIGHT_LEFT,
+                Maneuver.SLIGHT_RIGHT,
+                Maneuver.LEFT,
+                Maneuver.RIGHT,
+                Maneuver.SHARP_LEFT,
+                Maneuver.SHARP_RIGHT,
+                Maneuver.U_TURN,
+            )
+
+        /** The bare action, for "kort" and for what follows: "rechts afslaan", "rotonde, tweede afslag", "afrit 12". */
         fun shortAction(m: RouteManeuver): String {
             if (m.entersMotorway) {
                 return m.road.takeIf { it.isNotBlank() && !it.startsWith("Afrit") }?.let { "de $it op" }
@@ -309,10 +323,10 @@ class VoiceGuide(
                 Maneuver.STRAIGHT -> "rechtdoor"
                 Maneuver.SLIGHT_LEFT -> "links aanhouden"
                 Maneuver.SLIGHT_RIGHT -> "rechts aanhouden"
-                Maneuver.LEFT -> "linksaf"
-                Maneuver.RIGHT -> "rechtsaf"
-                Maneuver.SHARP_LEFT -> "scherp linksaf"
-                Maneuver.SHARP_RIGHT -> "scherp rechtsaf"
+                Maneuver.LEFT -> "links afslaan"
+                Maneuver.RIGHT -> "rechts afslaan"
+                Maneuver.SHARP_LEFT -> "scherp links afslaan"
+                Maneuver.SHARP_RIGHT -> "scherp rechts afslaan"
                 Maneuver.U_TURN -> "omkeren"
                 Maneuver.EXIT_LEFT -> m.exitNumber?.let { "afrit $it" } ?: "afrit links"
                 Maneuver.EXIT_RIGHT -> m.exitNumber?.let { "afrit $it" } ?: "afrit rechts"

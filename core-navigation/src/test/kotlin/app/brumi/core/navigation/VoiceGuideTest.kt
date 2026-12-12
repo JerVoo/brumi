@@ -153,7 +153,7 @@ class VoiceGuideTest {
     fun `short, normal and full say the same turn in more words`() {
         val printed = VoiceDetail.entries.associateWith { VoiceGuide.examples(it) }
         assertEquals(
-            listOf("Over 200 meter rechtsaf.", "Nu rechtsaf.", "Over 200 meter rotonde, tweede afslag."),
+            listOf("Over 200 meter rechts afslaan.", "Rechts afslaan.", "Over 200 meter rotonde, tweede afslag."),
             printed[VoiceDetail.SHORT],
         )
         assertEquals(

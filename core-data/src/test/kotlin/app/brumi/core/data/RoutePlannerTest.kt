@@ -72,14 +72,51 @@ class RoutePlannerTest {
         assertTrue(RoutePlanner.differs(fastest, north))
     }
 
+    /** A road that swings 55 m to either side every 600 m, about 7 km long: a winding country road. */
+    private val winding =
+        line(
+            *Array(350) { i ->
+                GeoPoint(52.0 + 0.0005 * kotlin.math.sin(i * 20.0 / 600.0 * 2 * Math.PI), 5.0 + i * 20.0 / 68_600.0)
+            },
+        )
+
+    /** Straight, with a block of side streets (100 m in, 100 m along, 100 m out) every 400 m. */
+    private fun sideStreets(): Route {
+        val points = mutableListOf<GeoPoint>()
+        val lon = 1 / 68_600.0
+        val lat = 1 / 111_320.0
+        for (k in 0 until 17) {
+            val x = k * 400.0
+            points += GeoPoint(52.0, 5.0 + x * lon)
+            points += GeoPoint(52.0, 5.0 + (x + 200) * lon)
+            points += GeoPoint(52.0 + 100 * lat, 5.0 + (x + 200) * lon)
+            points += GeoPoint(52.0 + 100 * lat, 5.0 + (x + 300) * lon)
+            points += GeoPoint(52.0, 5.0 + (x + 300) * lon)
+        }
+        points += GeoPoint(52.0, 5.0 + 6_800 * lon)
+        return line(*points.toTypedArray())
+    }
+
     @Test
     fun `a winding road measures more curviness than a straight one`() {
         val straight = line(GeoPoint(52.0, 5.0), GeoPoint(52.0, 5.1))
-        // A zigzag of 200 m legs between two parallel lines, about 7 km long.
-        val zigzag = line(*Array(40) { i -> GeoPoint(52.0 + if (i % 2 == 0) 0.0 else 0.0015, 5.0 + i * 0.0025) })
         assertEquals(0.0, RoutePlanner.curviness(straight), 0.01)
-        assertTrue(RoutePlanner.curviness(zigzag) > 100)
+        assertTrue(RoutePlanner.curviness(winding) > 100)
         assertEquals(null, RoutePlanner.curvinessLabel(straight, straight))
-        assertTrue(RoutePlanner.curvinessLabel(zigzag, zigzag) == null)
+        assertTrue(RoutePlanner.curvinessLabel(winding, winding) == null)
+    }
+
+    @Test
+    fun `turning through side streets is no curvy route`() {
+        // A main road with a few gentle bends.
+        val fastest =
+            line(
+                *Array(35) { i -> GeoPoint(52.0 + 0.0002 * kotlin.math.sin(i * 0.9), 5.0 + i * 200.0 / 68_600.0) },
+            )
+        val side = RoutePlanner.curviness(sideStreets())
+        val wind = RoutePlanner.curviness(winding)
+        val main = RoutePlanner.curviness(fastest)
+        assertTrue("side $side wind $wind main $main", side < wind / 2)
+        assertFalse(RoutePlanner.worthOffering(fastest, sideStreets()))
     }
 }

@@ -109,35 +109,73 @@ class RoutePlanner
             }
 
             /** Samples this far apart smooth out the small kinks in a road's geometry. */
-            private const val CURVE_SAMPLE_M = 50.0
+            private const val CURVE_SAMPLE_M = 25.0
 
             /** A change of direction smaller than this between samples is a straight road, not a bend. */
-            private const val STRAIGHT_DEG = 4.0
-            private const val MAX_TURN_DEG = 90.0
+            private const val STRAIGHT_DEG = 2.0
 
             /**
-             * How winding [route] is: degrees of bend per kilometre, measured every [CURVE_SAMPLE_M]. A sharp turn at
-             * a junction counts at most [MAX_TURN_DEG], so a route through a town does not look like a mountain pass.
+             * More than this between two samples is turning off at a junction, not a road that winds: it does not
+             * count, so a detour through the side streets of an industrial estate is not "curvy".
+             */
+            private const val BEND_MAX_DEG = 40.0
+
+            /** Two samples together turning more than this are a corner at a junction as well. */
+            private const val CORNER_DEG = 60.0
+
+            /** A curvy route must wind at least this much more than the fastest to be worth offering. */
+            private const val MIN_WINDING_GAIN = 1.3
+
+            /**
+             * How winding [route] is: degrees of bend per kilometre, measured every [CURVE_SAMPLE_M]. Only the
+             * road's own bends count; turning off at junctions ([BEND_MAX_DEG]) does not.
              */
             fun curviness(route: Route): Double {
                 val samples = sample(route.points, CURVE_SAMPLE_M)
                 if (samples.size < 3 || route.lengthMeters <= 0) return 0.0
                 val bearings = samples.zipWithNext { a, b -> a.bearingTo(b) }
+                // Signed: left negative, right positive.
+                val turns = bearings.zipWithNext { a, b -> ((b - a) % 360 + 540) % 360 - 180 }
+
+                // A corner can fall between two samples and split over both: together they are still a junction.
+                fun sharp(i: Int) =
+                    abs(turns[i]) > BEND_MAX_DEG ||
+                        (i > 0 && abs(turns[i - 1] + turns[i]) > CORNER_DEG) ||
+                        (i < turns.lastIndex && abs(turns[i] + turns[i + 1]) > CORNER_DEG)
                 val degrees =
-                    bearings
-                        .zipWithNext { a, b ->
-                            val turn = abs(((b - a) % 360 + 540) % 360 - 180)
-                            if (turn < STRAIGHT_DEG) 0.0 else minOf(turn, MAX_TURN_DEG)
-                        }.sum()
+                    turns.indices.sumOf { i ->
+                        if (abs(turns[i]) < STRAIGHT_DEG ||
+                            sharp(i)
+                        ) {
+                            0.0
+                        } else {
+                            abs(turns[i])
+                        }
+                    }
                 return degrees / (route.lengthMeters / 1000.0)
+            }
+
+            /** How many times as winding [curvy] is as [fastest]; null when the fastest has no bends at all. */
+            private fun windingGain(fastest: Route, curvy: Route): Double? {
+                val base = curviness(fastest)
+                return if (base > 0) curviness(curvy) / base else null
+            }
+
+            /**
+             * Whether [curvy] is worth offering next to [fastest]: another way ([differs]) that really winds more.
+             * Bends that add nothing (only turns through side streets) are no choice.
+             */
+            fun worthOffering(fastest: Route, curvy: Route): Boolean {
+                if (!differs(fastest, curvy)) return false
+                val gain = windingGain(fastest, curvy) ?: return curviness(curvy) > 0
+                return gain >= MIN_WINDING_GAIN
             }
 
             /**
              * "2,1× zo bochtig" against [fastest], or null when [curvy] is hardly more winding.
              */
             fun curvinessLabel(fastest: Route, curvy: Route): String? {
-                val base = curviness(fastest)
-                val ratio = if (base > 0) curviness(curvy) / base else return null
+                val ratio = windingGain(fastest, curvy) ?: return null
                 if (ratio < 1.1) return null
                 return "${"%.1f".format(java.util.Locale.forLanguageTag("nl"), ratio)}× zo bochtig"
             }

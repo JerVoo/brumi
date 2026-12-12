@@ -14,6 +14,9 @@ enum class AlertSound {
 
     /** The average speed in a section went over the limit. */
     SECTION_OVER,
+
+    /** The end of an average speed check, driven to the end. */
+    SECTION_END,
     POLICE,
     ACCIDENT,
     HAZARD,
@@ -26,6 +29,9 @@ enum class AlertSound {
 
     /** A matrix sign ahead shows another limit than the one that holds now, or its limit changed. */
     MATRIX,
+
+    /** Driving faster than the limit (plus the margin). */
+    OVERSPEED,
 }
 
 /** A sound, followed by [speech] when set. */
@@ -40,6 +46,11 @@ data class Alert(val sound: AlertSound, val speech: String? = null)
 class HazardAlerts {
     private var lastHazardId: String? = null
     private var sectionOver = false
+    private var lastSection: SectionCheck? = null
+
+    /** The section just driven to its end, set for one moment only, with its final average: for the summary. */
+    var finished: SectionCheck? = null
+        private set
 
     /**
      * The alerts for this moment. [speakAll] is the driver's choice for spoken instructions: off, only cameras
@@ -75,10 +86,43 @@ class HazardAlerts {
         val over = average != null && limit != null && average > limit + marginKmh
         if (over && !sectionOver && sectionTone) alerts += Alert(AlertSound.SECTION_OVER)
         sectionOver = over
+        // Left the section at its end (not by turning off halfway): a closing tone and, by choice, the average.
+        val ended =
+            lastSection?.takeIf {
+                section == null && it.remainingMeters <= SECTION_END_REACH_M && it.averageKmh != null
+            }
+        val choice = warnings[ReportType.AVERAGE_SPEED_CHECK].sound
+        finished = ended?.takeIf { choice != WarningSound.NONE }
+        ended?.let { sectionEnd(it, choice) }?.let { alerts += it }
+        lastSection = section
         return alerts
     }
 
     companion object {
+        /** How close to its end the section must have been when it left the route ahead, to count as driven. */
+        private const val SECTION_END_REACH_M = 300
+
+        /**
+         * The closing tone at the end of a section, with "Einde trajectcontrole. Je reed gemiddeld 97 kilometer per
+         * uur." when the driver chose speech; null without sound.
+         */
+        fun sectionEnd(section: SectionCheck, choice: WarningSound): Alert? {
+            if (choice == WarningSound.NONE) return null
+            val speech =
+                section.averageKmh
+                    ?.takeIf { choice == WarningSound.SPOKEN }
+                    ?.let { "Einde trajectcontrole. Je reed gemiddeld $it kilometer per uur." }
+            return Alert(AlertSound.SECTION_END, speech)
+        }
+
+        /** "Einde trajectcontrole · gemiddeld 97 km/u (max 100)": the summary on screen. */
+        fun sectionSummary(section: SectionCheck): String =
+            buildString {
+                append("Einde trajectcontrole")
+                section.averageKmh?.let { append(" · gemiddeld $it km/u") }
+                section.limitKmh?.let { append(" (max $it)") }
+            }
+
         /**
          * The sound and spoken line for one hazard, or null when the driver chose no sound for its kind ([choice]).
          * Cameras and sections are spoken whenever the driver chose speech; other kinds only with spoken
@@ -171,7 +215,7 @@ class HazardAlerts {
                 ReportType.ROADWORK -> "werkzaamheden"
                 ReportType.HAZARD -> "gevaar"
                 ReportType.ACCIDENT -> "ongeluk"
-                else -> type.label.lowercase()
+                else -> type.fullName.lowercase()
             }
     }
 }

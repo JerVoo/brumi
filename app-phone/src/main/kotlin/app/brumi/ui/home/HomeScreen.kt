@@ -498,21 +498,32 @@ private fun RecentSheet(recent: List<RecentDestination>, actions: HomeActions) {
         return
     }
     // Compact: only the last destination, with a button to the rest. The map keeps as much room as possible.
-    Row(
-        Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    Column(
+        Modifier.fillMaxWidth().themedSurface().padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        ListRow(
-            title = last.name,
-            subtitle = "${last.address} · ${visitedLabel(last.visitedAtEpochMillis)}",
-            trailing = Format.distance(last.distanceMeters),
-            iconKey = "clock",
-            onClick = { actions.onRecent(last) },
-            modifier = Modifier.weight(1f),
-        )
-        t.slots.actionButton(
-            ActionButtonParams("Meer", null, actions.onShowHistory, contentDescription = "Alle recente bestemmingen"),
-            Modifier.fillMaxHeight(),
-        )
+        Text(t.typography.transform("Recent"), style = t.typography.label, color = t.colors.onPanel)
+        Row(
+            Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            ListRow(
+                title = last.name,
+                subtitle = "${last.address} · ${visitedLabel(last.visitedAtEpochMillis)}",
+                trailing = Format.distance(last.distanceMeters),
+                iconKey = "clock",
+                onClick = { actions.onRecent(last) },
+                modifier = Modifier.weight(1f),
+            )
+            t.slots.actionButton(
+                ActionButtonParams(
+                    "Meer",
+                    null,
+                    actions.onShowHistory,
+                    contentDescription = "Alle recente bestemmingen",
+                ),
+                Modifier.fillMaxHeight(),
+            )
+        }
     }
 }

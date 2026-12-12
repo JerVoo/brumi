@@ -38,6 +38,28 @@ data class GeoPoint(val lat: Double, val lon: Double) {
     }
 }
 
+/** The part of this line from [from] to [to] metres along it, cut at both ends. */
+fun List<GeoPoint>.between(
+    from: Double,
+    to: Double,
+): List<GeoPoint> {
+    val out = mutableListOf<GeoPoint>()
+    var along = 0.0
+    for (i in 1 until size) {
+        val a = this[i - 1]
+        val b = this[i]
+        val d = a.distanceTo(b)
+        val end = along + d
+        if (end >= from && along <= to && d > 0) {
+            if (out.isEmpty()) out += a.lerp(b, ((from - along) / d).coerceIn(0.0, 1.0))
+            out += if (end <= to) b else a.lerp(b, (to - along) / d)
+        }
+        along = end
+        if (along > to) break
+    }
+    return out
+}
+
 private fun Double.toRad() = this * PI / 180
 
 private fun Double.toDeg() = this * 180 / PI

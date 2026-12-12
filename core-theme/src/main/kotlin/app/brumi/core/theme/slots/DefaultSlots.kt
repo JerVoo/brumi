@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -796,32 +797,45 @@ private fun DefaultCurrentSpeed(p: CurrentSpeedParams, modifier: Modifier) {
 @Composable
 private fun DefaultLaneGuidance(p: LaneGuidanceParams, modifier: Modifier) {
     val t = BrumiTheme.current
-    Row(
-        modifier
-            .themedSurface(SurfaceRole.Control, shape = t.shapes.controlShape)
-            .padding(horizontal = 8.dp, vertical = 6.dp)
-            .semantics { contentDescription = "Rijstroken" },
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        p.lanes.forEach { lane ->
-            val boxModifier =
-                if (lane.recommended) {
-                    Modifier.themedSurface(
-                        SurfaceRole.Accent,
-                        shape = t.shapes.badgeShape,
-                        border = false,
-                        withEffect = false,
-                    )
-                } else {
-                    Modifier.alpha(0.4f)
+    // Lanes shrink to fit a narrow column (a HUD with the lanes beside the speed), never below a readable size.
+    BoxWithConstraints(modifier) {
+        val n = p.lanes.size.coerceAtLeast(1)
+        val room = if (constraints.hasBoundedWidth) (maxWidth - 16.dp - 4.dp * (n - 1)) / n else LANE_WIDTH
+        val cell = room.coerceIn(LANE_MIN_WIDTH, LANE_WIDTH)
+        Row(
+            Modifier
+                .themedSurface(SurfaceRole.Control, shape = t.shapes.controlShape)
+                .padding(horizontal = 8.dp, vertical = 6.dp)
+                .semantics { contentDescription = "Rijstroken" },
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            p.lanes.forEach { lane ->
+                val boxModifier =
+                    if (lane.recommended) {
+                        Modifier.themedSurface(
+                            SurfaceRole.Accent,
+                            shape = t.shapes.badgeShape,
+                            border = false,
+                            withEffect = false,
+                        )
+                    } else {
+                        Modifier.alpha(0.4f)
+                    }
+                Box(
+                    Modifier.size(width = cell, height = 38.dp).then(boxModifier),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val tint = if (lane.recommended) t.colors.onAccent else t.colors.onPanel
+                    val icon = minOf(28.dp, cell - 4.dp)
+                    lane.iconKeys { t.icons[it] != null }.forEach { key -> ThemedIcon(key, tint, size = icon) }
                 }
-            Box(Modifier.size(width = 34.dp, height = 38.dp).then(boxModifier), contentAlignment = Alignment.Center) {
-                val tint = if (lane.recommended) t.colors.onAccent else t.colors.onPanel
-                lane.directions.forEach { d -> ThemedIcon(d.iconKey, tint, size = 28.dp) }
             }
         }
     }
 }
+
+private val LANE_WIDTH = 34.dp
+private val LANE_MIN_WIDTH = 22.dp
 
 @Composable
 private fun DefaultMatrixBoard(p: MatrixBoardParams, modifier: Modifier) {

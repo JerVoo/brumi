@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -24,6 +25,7 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -32,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -58,12 +61,21 @@ import app.brumi.core.data.settings.MyPlace
 import app.brumi.core.data.settings.PLACE_ICONS
 import app.brumi.core.data.settings.SavedPlace
 import app.brumi.core.map.IMAGERY_CREDITS
+import app.brumi.core.map.MapSample
 import app.brumi.core.map.PlaceholderMap
 import app.brumi.core.map.PlaceholderScene
 import app.brumi.core.model.Connector
 import app.brumi.core.model.DayNightMode
 import app.brumi.core.model.Drive
+import app.brumi.core.model.GeoPoint
+import app.brumi.core.model.Hazard
+import app.brumi.core.model.Instruction
+import app.brumi.core.model.Lane
+import app.brumi.core.model.LaneDirection
+import app.brumi.core.model.Maneuver
+import app.brumi.core.model.MapPlace
 import app.brumi.core.model.Place
+import app.brumi.core.model.PlaceKind
 import app.brumi.core.model.ReportType
 import app.brumi.core.model.Vehicle
 import app.brumi.core.model.VehicleType
@@ -71,6 +83,7 @@ import app.brumi.core.model.VoiceDetail
 import app.brumi.core.model.WarningPref
 import app.brumi.core.model.WarningPrefs
 import app.brumi.core.model.WarningSound
+import app.brumi.core.navigation.RoadAhead
 import app.brumi.core.navigation.VoiceGuide
 import app.brumi.core.theme.BrumiTheme
 import app.brumi.core.theme.ThemeSpec
@@ -79,8 +92,13 @@ import app.brumi.core.theme.components.ThemedIcon
 import app.brumi.core.theme.components.themedSurface
 import app.brumi.core.theme.slots.ActionButtonParams
 import app.brumi.core.theme.slots.ButtonEmphasis
+import app.brumi.core.theme.slots.InstructionParams
+import app.brumi.core.theme.slots.LaneGuidanceParams
+import app.brumi.core.theme.slots.MapPlaceParams
 import app.brumi.core.theme.slots.VehicleParams
 import app.brumi.ui.AppViewModel
+import app.brumi.ui.components.BACK_BUTTON
+import app.brumi.ui.components.Explanation
 import app.brumi.ui.components.GroupTitle
 import app.brumi.ui.components.ListRow
 import app.brumi.ui.components.SectionTitle
@@ -88,6 +106,8 @@ import app.brumi.ui.components.StepperRow
 import app.brumi.ui.components.TextInputRow
 import app.brumi.ui.components.ThemedBackground
 import app.brumi.ui.components.ToggleRow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.UUID
 import kotlin.math.roundToInt
 
@@ -101,6 +121,7 @@ data class MenuUiState(
     val navigating: Boolean,
     val avoidTolls: Boolean = false,
     val avoidFerries: Boolean = false,
+    val avoidEnforcement: Boolean = false,
     val home: Place? = null,
     val work: Place? = null,
     val speedMarginKmh: Int = 2,
@@ -124,6 +145,10 @@ data class MenuUiState(
 )
 
 data class MenuActions(
+    /** Plays the sample prompts of a level of spoken instructions. */
+    val onPreviewVoice: (VoiceDetail) -> Unit = { _ -> },
+    /** Plays what a kind of warning sounds like with the chosen sound. */
+    val onPreviewWarning: (ReportType, WarningSound) -> Unit = { _, _ -> },
     val onTheme: (String) -> Unit = {},
     val onDayNight: (DayNightMode) -> Unit = {},
     val onSpoken: (Boolean) -> Unit = {},
@@ -135,9 +160,12 @@ data class MenuActions(
     val onShowCharging: (Boolean) -> Unit = {},
     val onShowFuel: (Boolean) -> Unit = {},
     val onAvoidFerries: (Boolean) -> Unit = {},
+    val onAvoidEnforcement: (Boolean) -> Unit = {},
     val onEditSaved: (SavedPlace) -> Unit = {},
     val onSpeedMargin: (Int) -> Unit = {},
     val onSpeedWarningSound: (Boolean) -> Unit = {},
+    val onPreviewSpeeding: () -> Unit = {},
+    val onPreviewSectionEnd: (WarningSound) -> Unit = {},
     val onSimulationSpeed: (Float) -> Unit = {},
     val onTestRange: (Int) -> Unit = {},
     val onLoadTrack: () -> Unit = {},
@@ -198,6 +226,7 @@ fun MenuRoute(
                 navigating = navigating,
                 avoidTolls = settings.avoidTolls,
                 avoidFerries = settings.avoidFerries,
+                avoidEnforcement = settings.avoidEnforcement,
                 home = settings.home,
                 work = settings.work,
                 speedMarginKmh = settings.speedMarginKmh,
@@ -230,9 +259,12 @@ fun MenuRoute(
                 onShowCharging = appViewModel::setShowCharging,
                 onShowFuel = appViewModel::setShowFuel,
                 onAvoidFerries = appViewModel::setAvoidFerries,
+                onAvoidEnforcement = appViewModel::setAvoidEnforcement,
                 onEditSaved = onEditSaved,
                 onSpeedMargin = appViewModel::setSpeedMargin,
                 onSpeedWarningSound = appViewModel::setSpeedWarningSound,
+                onPreviewSpeeding = appViewModel::previewSpeeding,
+                onPreviewSectionEnd = appViewModel::previewSectionEnd,
                 onSimulationSpeed = appViewModel::setSimulationSpeed,
                 onTestRange = appViewModel::setTestRangeKm,
                 onAddStop = onAddStop,
@@ -242,6 +274,8 @@ fun MenuRoute(
                 onRemoveVehicle = appViewModel::removeVehicle,
                 onRoutePreference = appViewModel::setRoutePreference,
                 onVoiceDetail = appViewModel::setVoiceDetail,
+                onPreviewVoice = appViewModel::previewVoice,
+                onPreviewWarning = appViewModel::previewWarning,
                 onLaneGuidance = appViewModel::setLaneGuidance,
                 onWarnings = appViewModel::setWarnings,
                 onSaveMyPlace = appViewModel::saveMyPlace,
@@ -295,11 +329,21 @@ enum class MenuPage(val title: String) {
     val depth: Int get() = if (this == MAIN) 0 else parent.depth + 1
 }
 
+private const val AVOID_ENFORCEMENT_TEXT =
+    "Brumi rijdt om flitsers, politiecontroles en trajectcontroles heen, hoe ver dat ook omrijden is. " +
+        "Alleen als er geen weg omheen is, blijft de route zoals hij is. " +
+        "In Duitsland niet: daar gebruikt Brumi geen flitsers en controles."
+
+/** How long returning to a page waits for it to be laid out before scrolling back. */
+private const val RESTORE_WAIT_MS = 1_000L
+
 @Composable
 fun MenuScreen(
     state: MenuUiState,
     actions: MenuActions,
     initialPage: MenuPage = MenuPage.MAIN,
+    /** The kind of warning on the warning page, when it opens there. */
+    initialWarning: ReportType = ReportType.SPEED_CAMERA,
     /** Open the editor for a new place in My places; back leads to the list of places. */
     addPlace: Boolean = false,
 ) {
@@ -312,8 +356,30 @@ fun MenuScreen(
     val newPlace = remember { if (addPlace) newMyPlace() else null }
     var placeId by rememberSaveable { mutableStateOf(newPlace?.id) }
     var draft by remember { mutableStateOf(newPlace) }
-    var warningType by rememberSaveable { mutableStateOf(ReportType.SPEED_CAMERA) }
-    BackHandler(enabled = page != MenuPage.MAIN) { page = page.parent }
+    var warningType by rememberSaveable { mutableStateOf(initialWarning) }
+    // Each page keeps where it was scrolled to: back returns there, a page opened anew starts at the top.
+    val scroll = rememberScrollState()
+    val positions = remember { mutableMapOf<MenuPage, Int>() }
+    var returning by remember { mutableStateOf(false) }
+
+    fun open(to: MenuPage) {
+        positions[page] = scroll.value
+        returning = to.depth < page.depth
+        if (!returning) positions.remove(to)
+        page = to
+    }
+    LaunchedEffect(page) {
+        val target = if (returning) positions[page] ?: 0 else 0
+        if (target == 0) {
+            scroll.scrollTo(0)
+            return@LaunchedEffect
+        }
+        // The page grows to its full height while it slides in: wait until it is long enough to scroll back to
+        // where it was (or give up after the animation), else the position is cut short.
+        withTimeoutOrNull(RESTORE_WAIT_MS) { snapshotFlow { scroll.maxValue }.first { it >= target } }
+        scroll.scrollTo(target)
+    }
+    BackHandler(enabled = page != MenuPage.MAIN) { open(page.parent) }
     ThemedBackground(Modifier.fillMaxSize()) {
         Column(
             Modifier
@@ -323,24 +389,20 @@ fun MenuScreen(
                 .widthIn(max = 640.dp)
                 .fillMaxWidth()
                 .themedSurface()
-                .verticalScroll(rememberScrollState())
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (page != MenuPage.MAIN) {
                     t.slots.actionButton(
-                        ActionButtonParams(null, "back", { page = page.parent }, contentDescription = "Terug"),
-                        Modifier,
+                        ActionButtonParams(null, "back", { open(page.parent) }, contentDescription = "Terug"),
+                        Modifier.size(BACK_BUTTON),
                     )
                 }
-                SectionTitle(page.title, Modifier.weight(1f))
-                t.slots.actionButton(
-                    ActionButtonParams("Klaar", null, actions.onClose, ButtonEmphasis.Primary),
-                    Modifier,
-                )
+                SectionTitle(page.title, Modifier.weight(1f), large = true)
             }
             AnimatedContent(
+                modifier = Modifier.weight(1f, fill = false).verticalScroll(scroll),
                 targetState = page,
                 transitionSpec = {
                     val forward = targetState.depth > initialState.depth
@@ -350,11 +412,11 @@ fun MenuScreen(
             ) { target ->
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     when (target) {
-                        MenuPage.MAIN -> MainPage(state, actions) { page = it }
+                        MenuPage.MAIN -> MainPage(state, actions) { open(it) }
                         MenuPage.DISPLAY -> DisplayPage(state, actions)
                         MenuPage.ROUTE -> {
                             GroupTitle("Standaard route")
-                            RoutePreference.entries.forEach { p ->
+                            RoutePreference.standard.forEach { p ->
                                 ListRow(
                                     title = p.label,
                                     subtitle = p.description,
@@ -366,11 +428,20 @@ fun MenuScreen(
                             ToggleRow("Snelwegen vermijden", state.avoidMotorways, actions.onAvoidMotorways)
                             ToggleRow("Tol vermijden", state.avoidTolls, actions.onAvoidTolls)
                             ToggleRow("Veerboten vermijden", state.avoidFerries, actions.onAvoidFerries)
+                            ToggleRow(
+                                "Flitsers en controles vermijden",
+                                state.avoidEnforcement,
+                                actions.onAvoidEnforcement,
+                            )
+                            if (state.avoidEnforcement) {
+                                Explanation(AVOID_ENFORCEMENT_TEXT, muted = true)
+                            }
                         }
                         MenuPage.VOICE -> VoicePage(state, actions)
                         MenuPage.MAP -> {
                             ToggleRow("Laadpalen tonen", state.showCharging, actions.onShowCharging)
                             ToggleRow("Tankstations tonen", state.showFuel, actions.onShowFuel)
+                            PlacesSample(state)
                         }
                         MenuPage.WARNINGS -> {
                             StepperRow(
@@ -379,15 +450,15 @@ fun MenuScreen(
                                 onMinus = { actions.onSpeedMargin(state.speedMarginKmh - 1) },
                                 onPlus = { actions.onSpeedMargin(state.speedMarginKmh + 1) },
                             )
-                            ToggleRow("Geluid bij te hard rijden", state.speedWarningSound, actions.onSpeedWarningSound)
+                            SpeedingRow(state, actions)
                             ToggleRow(
                                 "Vragen of meldingen kloppen",
                                 state.askReportConfirmation,
                                 actions.onAskReportConfirmation,
                             )
-                            WarningKinds(state) {
+                            WarningKinds(state, actions) {
                                 warningType = it
-                                page = MenuPage.WARNING
+                                open(MenuPage.WARNING)
                             }
                         }
                         MenuPage.WARNING -> WarningPage(warningType, state, actions)
@@ -399,7 +470,7 @@ fun MenuScreen(
                                 actions,
                                 onEdit = {
                                     editing = it
-                                    page = MenuPage.VEHICLE
+                                    open(MenuPage.VEHICLE)
                                 },
                             )
                         MenuPage.PLACES ->
@@ -409,7 +480,7 @@ fun MenuScreen(
                                 onEdit = {
                                     draft = it
                                     placeId = it.id
-                                    page = MenuPage.PLACE
+                                    open(MenuPage.PLACE)
                                 },
                             )
                         MenuPage.PLACE ->
@@ -421,11 +492,11 @@ fun MenuScreen(
                                         onAddress = actions.onMyPlaceAddress,
                                         onSave = {
                                             actions.onSaveMyPlace(it)
-                                            page = MenuPage.PLACES
+                                            open(MenuPage.PLACES)
                                         },
                                         onDelete = {
                                             actions.onRemoveMyPlace(place.id)
-                                            page = MenuPage.PLACES
+                                            open(MenuPage.PLACES)
                                         },
                                     )
                                 }
@@ -436,17 +507,22 @@ fun MenuScreen(
                                     isNew = state.vehicles.none { it.id == vehicle.id },
                                     onSave = {
                                         actions.onSaveVehicle(it)
-                                        page = MenuPage.VEHICLES
+                                        open(MenuPage.VEHICLES)
                                     },
                                     onDelete = {
                                         actions.onRemoveVehicle(vehicle.id)
-                                        page = MenuPage.VEHICLES
+                                        open(MenuPage.VEHICLES)
                                     },
                                 )
                             }
                     }
                 }
             }
+            // Below the page, always in reach: everything is stored as it is chosen, this closes the menu.
+            t.slots.actionButton(
+                ActionButtonParams("Klaar", null, actions.onClose, ButtonEmphasis.Primary),
+                Modifier.fillMaxWidth(),
+            )
         }
     }
 }
@@ -505,15 +581,19 @@ private fun MainPage(state: MenuUiState, actions: MenuActions, open: (MenuPage) 
 
     GroupTitle("Snel")
     ToggleRow("Gesproken instructies", state.spokenInstructions, actions.onSpoken)
-    ListRow(
-        title = "Instructies: ${state.voiceDetail.label.lowercase()}",
-        subtitle = state.voiceDetail.description,
-        iconKey = "volume",
-        trailing = "Kiezen ›",
-        onClick = { open(MenuPage.VOICE) },
-    )
+    // Which instructions only matters while they are spoken.
+    if (state.spokenInstructions) {
+        ListRow(
+            title = "Instructies: ${state.voiceDetail.label.lowercase()}",
+            subtitle = state.voiceDetail.description,
+            iconKey = "volume",
+            trailing = "Kiezen ›",
+            onClick = { open(MenuPage.VOICE) },
+        )
+    }
     ToggleRow("Rijstrookbegeleiding", state.laneGuidance, actions.onLaneGuidance)
-    ToggleRow("Geluid bij te hard rijden", state.speedWarningSound, actions.onSpeedWarningSound)
+    LanesSample(state.laneGuidance)
+    SpeedingRow(state, actions)
 
     GroupTitle("Mijn plaatsen")
     ListRow(
@@ -697,10 +777,8 @@ private fun VehicleEditor(vehicle: Vehicle, isNew: Boolean, onSave: (Vehicle) ->
 
     if (drive?.charges == true) {
         GroupTitle("Stekkers")
-        Text(
+        Explanation(
             "Kies alle stekkers die passen. Zonder keuze toont de kaart alle laadpunten.",
-            style = t.typography.caption,
-            color = t.colors.onPanel,
         )
         TileGrid(PLUG_ORDER, { it in plugs }, { it.longLabel }, { it.icon }) { c ->
             plugs = if (c in plugs) plugs - c else plugs + c
@@ -993,6 +1071,7 @@ private fun MenuUiState.routeSummary(): String =
         "geen snelwegen".takeIf { avoidMotorways },
         "geen tol".takeIf { avoidTolls },
         "geen veerboten".takeIf { avoidFerries },
+        "geen controles".takeIf { avoidEnforcement },
     ).joinToString(", ").replaceFirstChar { it.uppercase() }
 
 private fun MenuUiState.mapSummary(): String =
@@ -1070,21 +1149,27 @@ private fun newMyPlace() = MyPlace(id = UUID.randomUUID().toString(), name = "",
 
 /** Every kind of warning, with what the driver chose for it; tap one to change it. */
 @Composable
-private fun WarningKinds(state: MenuUiState, onOpen: (ReportType) -> Unit) {
+private fun WarningKinds(
+    state: MenuUiState,
+    actions: MenuActions,
+    onOpen: (ReportType) -> Unit,
+) {
     val t = BrumiTheme.current
     GroupTitle("Per soort")
-    Text(
+    Explanation(
         "Kies per soort of je hem op de kaart ziet en wat je hoort. Zo hou je alleen over wat jij belangrijk vindt.",
-        style = t.typography.caption,
-        color = t.colors.onPanel,
     )
     WARNING_ORDER.forEach { type ->
         val pref = state.warnings[type]
         ListRow(
-            title = type.label,
+            title = type.fullName,
             subtitle = warningSummary(pref),
             trailing = "›",
             onClick = { onOpen(type) },
+            // Hear what this kind sounds like now, without opening it.
+            actionIcon = "volume".takeIf { pref.sound != WarningSound.NONE },
+            actionLabel = "Beluister ${type.fullName.lowercase()}",
+            onAction = { actions.onPreviewWarning(type, pref.sound) }.takeIf { pref.sound != WarningSound.NONE },
         )
     }
 }
@@ -1094,29 +1179,169 @@ private fun WarningKinds(state: MenuUiState, onOpen: (ReportType) -> Unit) {
 private fun WarningPage(type: ReportType, state: MenuUiState, actions: MenuActions) {
     val t = BrumiTheme.current
     val pref = state.warnings[type]
-    GroupTitle(type.label)
+    GroupTitle(type.fullName)
     ToggleRow(
         "Op de kaart tonen",
         pref.onMap,
         { on -> actions.onWarnings(state.warnings.with(type, pref.copy(onMap = on))) },
     )
+    MapPreview(
+        if (pref.onMap) "Zo staat het op de kaart." else "Niet op de kaart.",
+        hazard = if (pref.onMap) sampleHazard(type) else null,
+        stretch = pref.onMap && (type in RoadAhead.STRETCH_TYPES || type == ReportType.AVERAGE_SPEED_CHECK),
+        end =
+            Hazard(type, RoadAhead.SECTION_END, 0).takeIf {
+                pref.onMap && type == ReportType.AVERAGE_SPEED_CHECK
+            },
+    )
     GroupTitle("Wat je hoort")
+    // Every choice with a sound can be heard before choosing it, with the speaker at the end of its row.
     WarningSound.entries.forEach { sound ->
+        val audible = sound != WarningSound.NONE
         ListRow(
             title = sound.label,
             subtitle = sound.description,
             selected = sound == pref.sound,
             onClick = { actions.onWarnings(state.warnings.with(type, pref.copy(sound = sound))) },
+            actionIcon = "volume".takeIf { audible },
+            actionLabel = "Beluister ${sound.label.lowercase()}".takeIf { audible },
+            onAction = { actions.onPreviewWarning(type, sound) }.takeIf { audible },
+        )
+    }
+    // The end of a section follows the same choice: a closing tone, the average spoken, and a summary in view.
+    if (type == ReportType.AVERAGE_SPEED_CHECK && pref.sound != WarningSound.NONE) {
+        GroupTitle("Aan het einde")
+        ListRow(
+            title = "Einde trajectcontrole",
+            subtitle =
+                if (pref.sound == WarningSound.SPOKEN) {
+                    "Een toon, je gemiddelde snelheid gesproken en in beeld"
+                } else {
+                    "Een toon en je gemiddelde snelheid in beeld"
+                },
+            actionIcon = "volume",
+            actionLabel = "Beluister het einde",
+            onAction = { actions.onPreviewSectionEnd(pref.sound) },
         )
     }
     if (type.isEnforcement) {
-        Text(
+        Explanation(
             "In Duitsland toont Brumi geen flitsers en controles, wat je hier ook kiest.",
-            style = t.typography.caption,
-            color = t.colors.onPanel,
         )
     }
 }
+
+/** The switch for the tone when driving too fast, with a speaker to hear it first. */
+@Composable
+private fun SpeedingRow(state: MenuUiState, actions: MenuActions) {
+    ToggleRow(
+        "Geluid bij te hard rijden",
+        state.speedWarningSound,
+        actions.onSpeedWarningSound,
+        actionIcon = "volume",
+        actionLabel = "Beluister de toon",
+        onAction = actions.onPreviewSpeeding,
+    )
+}
+
+/** What lane guidance adds: the instruction as the trip shows it, with the lanes below it when it is on. */
+@Composable
+private fun LanesSample(on: Boolean) {
+    val t = BrumiTheme.current
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        t.slots.instructionBanner(InstructionParams(SAMPLE_TURN), Modifier.fillMaxWidth())
+        if (on) t.slots.laneGuidance(LaneGuidanceParams(SAMPLE_LANES), Modifier)
+        Explanation(
+            if (on) "Zo zie je bij een afslag welke rijstroken je kunt nemen." else "Zonder rijstroken bij de afslag.",
+            muted = true,
+        )
+    }
+}
+
+private val SAMPLE_TURN = Instruction(Maneuver.SLIGHT_RIGHT, 600, "A12", towards = "Utrecht", exitNumber = "16")
+private val SAMPLE_LANES =
+    listOf(
+        Lane(listOf(LaneDirection.THROUGH), recommended = false),
+        Lane(listOf(LaneDirection.THROUGH), recommended = false),
+        Lane(listOf(LaneDirection.THROUGH, LaneDirection.SLIGHT_RIGHT), recommended = true),
+        Lane(listOf(LaneDirection.SLIGHT_RIGHT), recommended = true),
+    )
+
+/** The charging locations and fuel stations the switches put on the map, as the map draws them zoomed in. */
+@Composable
+private fun PlacesSample(state: MenuUiState) {
+    val places =
+        listOfNotNull(
+            SAMPLE_CHARGER.takeIf { state.showCharging },
+            SAMPLE_FUEL.takeIf { state.showFuel },
+        )
+    MapPreview(
+        if (places.isEmpty()) {
+            "Geen laadpalen of tankstations op de kaart."
+        } else {
+            "Zo staan ze op de kaart als je inzoomt: vrije plekken, vermogen en prijs, en dichtbij de beheerder of het merk."
+        },
+        places = places.map { MapPlaceParams(it, expanded = true, count = true) },
+    )
+}
+
+/** A small piece of map in the theme with [hazard] or [places] on it, and what it shows in words. */
+@Composable
+private fun MapPreview(
+    caption: String,
+    hazard: Hazard? = null,
+    places: List<MapPlaceParams> = emptyList(),
+    stretch: Boolean = false,
+    end: Hazard? = null,
+) {
+    val t = BrumiTheme.current
+    GroupTitle("Voorbeeld")
+    MapSample(
+        Modifier
+            .fillMaxWidth()
+            .height(150.dp)
+            .clip(t.shapes.controlShape),
+        hazard = hazard,
+        places = places,
+        stretch = stretch,
+        end = end,
+    )
+    Explanation(
+        caption,
+        muted = true,
+        modifier = Modifier.padding(top = 6.dp, bottom = 4.dp),
+    )
+}
+
+/**
+ * A warning of [type] with the text the map gives it: a jam its delay (as RoadAhead), roadworks and closures the
+ * description from NDW with how long they last, a driver's report its kind.
+ */
+private fun sampleHazard(type: ReportType) =
+    when (type) {
+        ReportType.TRAFFIC_JAM -> Hazard(type, "Vertraging +8 min", 0)
+        ReportType.ROADWORK ->
+            Hazard(type, RoadAhead.eventLabel(type, "Werkzaamheden", 1_200.0), 0, until = "tot vr 18:00")
+        ReportType.AVERAGE_SPEED_CHECK -> Hazard(type, "${type.fullName} · 4,2 km", 0)
+        ReportType.ROAD_CLOSED ->
+            Hazard(type, RoadAhead.eventLabel(type, "Weg dicht", 800.0), 0, until = "tot morgen 06:00")
+        else -> Hazard(type, type.fullName, 0)
+    }
+
+private val SAMPLE_CHARGER =
+    MapPlace(
+        id = "sample-charger",
+        kind = PlaceKind.CHARGING,
+        point = GeoPoint(0.0, 0.0),
+        name = "Fastned",
+        available = 3,
+        total = 8,
+        maxKw = 300,
+        pricePerKwh = 0.59,
+    )
+
+private val SAMPLE_FUEL =
+    MapPlace(id = "sample-fuel", kind = PlaceKind.FUEL, point = GeoPoint(0.0, 0.0), name = "Shell")
 
 private fun warningSummary(pref: WarningPref): String =
     listOf(if (pref.onMap) "Op de kaart" else "Niet op de kaart", pref.sound.label.lowercase()).joinToString(" · ")
@@ -1146,6 +1371,9 @@ private fun VoicePage(state: MenuUiState, actions: MenuActions) {
             subtitle = d.description,
             selected = d == state.voiceDetail,
             onClick = { actions.onVoiceDetail(d) },
+            actionIcon = "volume",
+            actionLabel = "Beluister ${d.label.lowercase()}",
+            onAction = { actions.onPreviewVoice(d) },
         )
         Text(
             VoiceGuide.examples(d).joinToString("\n") { "“$it”" },

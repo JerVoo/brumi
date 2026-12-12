@@ -464,6 +464,20 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
     fun menuWarnings() = shoot("menu-waarschuwingen") { Menu(MenuPage.WARNINGS) }
 
     @Test
+    fun menuWarning() = shoot("menu-waarschuwing") { Menu(MenuPage.WARNING) }
+
+    @Test
+    fun menuWarningRoadwork() =
+        shoot("menu-waarschuwing-werk") { Menu(MenuPage.WARNING, warning = ReportType.ROADWORK) }
+
+    @Test
+    fun menuWarningSection() =
+        shoot("menu-waarschuwing-traject") { Menu(MenuPage.WARNING, warning = ReportType.AVERAGE_SPEED_CHECK) }
+
+    @Test
+    fun menuMap() = shoot("menu-kaart") { Menu(MenuPage.MAP) }
+
+    @Test
     fun searchMyPlaces() =
         shoot("zoeken") {
             SearchScreen(
@@ -486,7 +500,10 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
         }
 
     @Composable
-    private fun Menu(page: MenuPage) {
+    private fun Menu(
+        page: MenuPage,
+        warning: ReportType = ReportType.SPEED_CAMERA,
+    ) {
         MenuScreen(
             MenuUiState(
                 themes = registry.themes,
@@ -498,6 +515,7 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
                 navigating = true,
                 avoidTolls = true,
                 showCharging = true,
+                showFuel = true,
                 home = Place("Thuis", "Biltstraat 120, Utrecht", GeoPoint(52.093, 5.135)),
                 appVersion = "0.1.11",
                 vehicles = SAMPLE_VEHICLES,
@@ -506,6 +524,7 @@ class ScreenScreenshotTest(private val themeId: String, private val night: Boole
             ),
             MenuActions(),
             initialPage = page,
+            initialWarning = warning,
         )
     }
 

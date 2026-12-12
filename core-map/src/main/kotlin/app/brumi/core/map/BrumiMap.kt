@@ -313,6 +313,11 @@ private fun BrumiMap(
             traffic ?: MapStyle.linesGeoJson(emptyList()),
         )
     }
+    LaunchedEffect(style, marks) {
+        style?.getSourceAs<GeoJsonSource>(MapStyle.STRETCH_SOURCE)?.setGeoJson(
+            MapStyle.stretchesGeoJson(marks.filterIsInstance<MapMark.Stretch>().map { it.points }),
+        )
+    }
     LaunchedEffect(style, alternatives) {
         style?.getSourceAs<GeoJsonSource>(MapStyle.ALTERNATIVES_SOURCE)?.setGeoJson(MapStyle.linesGeoJson(alternatives))
     }
@@ -418,6 +423,8 @@ private fun BrumiMap(
                     tick()
                     val zoom = m.cameraPosition.zoom
                     marks.filter { mark ->
+                        // Stretches are lines in the map's own style, not markers.
+                        if (mark is MapMark.Stretch) return@filter false
                         if (mark is MapMark.Place && zoom < PLACE_ZOOM) return@filter false
                         if (mark is MapMark.Report && mark.ambient && zoom < AMBIENT_ZOOM) return@filter false
                         val screen = m.projection.toScreenLocation(LatLng(mark.point.lat, mark.point.lon))
@@ -471,6 +478,7 @@ private fun BrumiMap(
                                     },
                                 )
                             }
+                        is MapMark.Stretch -> Unit
                     }
                 }
             }

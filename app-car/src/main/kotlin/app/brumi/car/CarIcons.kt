@@ -68,8 +68,8 @@ internal class CarIcons(private val spec: ThemeSpec, private val night: Boolean)
         return icon(cell * lanes.size, cell) {
             lanes.forEachIndexed { i, lane ->
                 val tint = if (lane.recommended) onCard.onPanel else onCard.onPanelMuted
-                lane.directions.forEach { d ->
-                    val glyph = spec.icons[d.iconKey] ?: spec.icons["straight"] ?: return@forEach
+                lane.iconKeys { spec.icons[it] != null }.forEach { key ->
+                    val glyph = spec.icons[key] ?: spec.icons["straight"] ?: return@forEach
                     drawContext.transform.translate(i * cell.toFloat(), 0f)
                     scale(cell / size.height, cell / size.height, pivot = Offset.Zero) {
                         drawGlyph(glyph, tint)

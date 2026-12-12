@@ -44,6 +44,7 @@ data class AppSettings(
     val avoidMotorways: Boolean = false,
     val avoidTolls: Boolean = false,
     val avoidFerries: Boolean = false,
+    val avoidEnforcement: Boolean = false,
     val askReportConfirmation: Boolean = true,
     val showTraffic: Boolean = true,
     /** Charging locations on the map (free points, power, price). */
@@ -106,6 +107,7 @@ class SettingsRepository
                     avoidMotorways = p[AVOID_MOTORWAYS] ?: false,
                     avoidTolls = p[AVOID_TOLLS] ?: false,
                     avoidFerries = p[AVOID_FERRIES] ?: false,
+                    avoidEnforcement = p[AVOID_ENFORCEMENT] ?: false,
                     askReportConfirmation = p[ASK_CONFIRM] ?: true,
                     showTraffic = p[SHOW_TRAFFIC] ?: true,
                     showCharging = p[SHOW_CHARGING] ?: false,
@@ -121,7 +123,7 @@ class SettingsRepository
                     vehicles = p[VEHICLES]?.let(::decodeVehicles).orEmpty(),
                     activeVehicleId = p[ACTIVE_VEHICLE],
                     routePreference =
-                        p[ROUTE_PREFERENCE]?.let { v -> RoutePreference.entries.firstOrNull { it.name == v } }
+                        p[ROUTE_PREFERENCE]?.let { v -> RoutePreference.standard.firstOrNull { it.name == v } }
                             ?: RoutePreference.FASTEST,
                     voiceDetail =
                         p[VOICE_DETAIL]?.let { v -> VoiceDetail.entries.firstOrNull { it.name == v } }
@@ -189,6 +191,10 @@ class SettingsRepository
 
         suspend fun setAvoidFerries(on: Boolean) {
             store.edit { it[AVOID_FERRIES] = on }
+        }
+
+        suspend fun setAvoidEnforcement(on: Boolean) {
+            store.edit { it[AVOID_ENFORCEMENT] = on }
         }
 
         suspend fun setAskReportConfirmation(on: Boolean) {
@@ -376,6 +382,7 @@ class SettingsRepository
             val AVOID_MOTORWAYS = booleanPreferencesKey("avoid_motorways")
             val AVOID_TOLLS = booleanPreferencesKey("avoid_tolls")
             val AVOID_FERRIES = booleanPreferencesKey("avoid_ferries")
+            val AVOID_ENFORCEMENT = booleanPreferencesKey("avoid_enforcement")
             val ASK_CONFIRM = booleanPreferencesKey("ask_report_confirmation")
             val SHOW_TRAFFIC = booleanPreferencesKey("show_traffic")
             val SHOW_CHARGING = booleanPreferencesKey("show_charging")
@@ -389,7 +396,14 @@ class SettingsRepository
 val AppSettings.routeOptions: app.brumi.core.data.routing.RouteOptions
     get() =
         app.brumi.core.data.routing
-            .RouteOptions(avoidMotorways, avoidTolls, avoidFerries, routePreference, curvyLevel = curvyLevel)
+            .RouteOptions(
+                avoidMotorways,
+                avoidTolls,
+                avoidFerries,
+                routePreference,
+                curvyLevel = curvyLevel,
+                avoidEnforcement = avoidEnforcement,
+            )
 
 internal fun encodeVehicles(list: List<Vehicle>): String =
     buildJsonArray {

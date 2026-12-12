@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -21,6 +22,7 @@ import app.brumi.core.theme.BrumiTheme
 import app.brumi.core.theme.components.themedSurface
 import app.brumi.core.theme.slots.ActionButtonParams
 import app.brumi.core.theme.slots.ButtonEmphasis
+import app.brumi.ui.components.BACK_BUTTON
 import app.brumi.ui.components.ListRow
 import app.brumi.ui.components.SectionTitle
 import app.brumi.ui.components.ThemedBackground
@@ -52,9 +54,9 @@ fun HistoryScreen(history: List<RecentDestination>, actions: HistoryActions) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 t.slots.actionButton(
                     ActionButtonParams(null, "back", actions.onBack, contentDescription = "Terug"),
-                    Modifier,
+                    Modifier.size(BACK_BUTTON),
                 )
-                SectionTitle("Geschiedenis", Modifier.weight(1f))
+                SectionTitle("Geschiedenis", Modifier.weight(1f), large = true)
                 if (history.isNotEmpty()) {
                     t.slots.actionButton(
                         // Only the icon, so the title keeps its room.

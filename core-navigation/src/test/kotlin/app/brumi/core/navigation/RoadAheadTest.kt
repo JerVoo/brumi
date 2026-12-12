@@ -55,10 +55,67 @@ class RoadAheadTest {
     }
 
     @Test
+    fun `roadworks are drawn along the route from start to end`() {
+        // A straight route east along the 52nd parallel, about 6.9 km per 0.1 degree.
+        ahead.line = listOf(GeoPoint(52.0, 5.0), GeoPoint(52.0, 5.1))
+        val stretch =
+            ahead
+                .at(0.0, true, true)
+                .marks
+                .filterIsInstance<MapMark.Stretch>()
+                .single()
+        assertEquals(ReportType.ROADWORK, stretch.type)
+        val length = stretch.points.zipWithNext { a, b -> a.distanceTo(b) }.sum()
+        assertEquals(400.0, length, 1.0)
+        assertEquals(2_600.0, GeoPoint(52.0, 5.0).distanceTo(stretch.points.first()), 1.0)
+        ahead.line = emptyList()
+    }
+
+    @Test
+    fun `an average speed check shows its length, its line and where it ends`() {
+        val section =
+            RoadAhead { false }.apply {
+                line = listOf(GeoPoint(52.0, 5.0), GeoPoint(52.0, 5.2))
+                pointAt = { m -> GeoPoint(52.0, 5.0 + m / 6_860.0 * 0.1) }
+                reports =
+                    listOf(
+                        RouteReport(
+                            RoadReport(
+                                "t",
+                                ReportType.AVERAGE_SPEED_CHECK,
+                                null,
+                                nl,
+                                90.0,
+                                source = "ndw",
+                                limitKmh = 100,
+                            ),
+                            1_000.0,
+                            5_200.0,
+                        ),
+                    )
+            }
+        // Halfway the section: its start is behind, but the line and its end are still on the map.
+        val marks = section.at(3_000.0, true, true).marks
+        assertEquals(listOf(RoadAhead.SECTION_END), marks.filterIsInstance<MapMark.Report>().map { it.hazard.label })
+        val stretch = marks.filterIsInstance<MapMark.Stretch>().single()
+        assertEquals(4_200.0, stretch.points.zipWithNext { a, b -> a.distanceTo(b) }.sum(), 5.0)
+        // Before it: the start with its length.
+        val labels =
+            section
+                .at(0.0, true, true)
+                .marks
+                .filterIsInstance<MapMark.Report>()
+                .map { it.hazard.label }
+        assertEquals(listOf("Trajectcontrole · 4,2 km", RoadAhead.SECTION_END), labels)
+        // Past the end: nothing left.
+        assertEquals(emptyList<MapMark>(), section.at(5_400.0, true, true).marks)
+    }
+
+    @Test
     fun `map marks ahead without enforcement in germany`() {
         val marks = ahead.at(0.0, true, true).marks
         assertEquals(
-            setOf("Flitser", "Werk in uitvoering", "File"),
+            setOf("Flitser", "Werk in uitvoering · 400 m", "File"),
             marks.filterIsInstance<MapMark.Report>().mapTo(mutableSetOf()) {
                 it.hazard.label
             },

@@ -23,6 +23,7 @@ object MapStyle {
     const val ROUTE_SOURCE = "brumi-route"
     const val ALTERNATIVES_SOURCE = "brumi-alternatives"
     const val TRAFFIC_SOURCE = "brumi-traffic"
+    const val STRETCH_SOURCE = "brumi-stretches"
 
     fun build(m: MapPalette, source: MapSource, labelFont: String = "Noto Sans Regular"): String =
         buildJsonObject {
@@ -57,6 +58,16 @@ object MapStyle {
                     )
                 }
                 putJsonObject(TRAFFIC_SOURCE) {
+                    put("type", "geojson")
+                    put(
+                        "data",
+                        buildJsonObject {
+                            put("type", "FeatureCollection")
+                            put("features", JsonArray(emptyList()))
+                        },
+                    )
+                }
+                putJsonObject(STRETCH_SOURCE) {
                     put("type", "geojson")
                     put(
                         "data",
@@ -206,6 +217,51 @@ object MapStyle {
             fun legacy(vararg parts: String) = JsonArray(parts.map { JsonPrimitive(it) })
 
             fun all(vararg filters: JsonElement) = JsonArray(listOf(JsonPrimitive("all")) + filters)
+            // Where roadworks and closures run, over the road from start to end: the hazard colour on a casing in
+            // the land colour, with a dot at both ends.
+            add(
+                layer(
+                    "stretch-casing",
+                    "line",
+                    null,
+                    source = STRETCH_SOURCE,
+                    filter = geometry("LineString"),
+                    layout = mapOf("line-cap" to JsonPrimitive("round"), "line-join" to JsonPrimitive("round")),
+                    paint = mapOf("line-color" to c(m.land), "line-width" to zoomed(8 to 5.0, 18 to 18.0)),
+                ),
+            )
+            add(
+                layer(
+                    "stretch",
+                    "line",
+                    null,
+                    source = STRETCH_SOURCE,
+                    filter = geometry("LineString"),
+                    layout = mapOf("line-cap" to JsonPrimitive("butt"), "line-join" to JsonPrimitive("round")),
+                    paint =
+                        mapOf(
+                            "line-color" to c(m.hazard),
+                            "line-width" to zoomed(8 to 3.0, 18 to 12.0),
+                            "line-dasharray" to JsonArray(listOf(JsonPrimitive(1.5), JsonPrimitive(0.75))),
+                        ),
+                ),
+            )
+            add(
+                layer(
+                    "stretch-ends",
+                    "circle",
+                    null,
+                    source = STRETCH_SOURCE,
+                    filter = geometry("Point"),
+                    paint =
+                        mapOf(
+                            "circle-color" to c(m.hazard),
+                            "circle-radius" to zoomed(8 to 3.0, 18 to 8.0),
+                            "circle-stroke-color" to c(m.land),
+                            "circle-stroke-width" to JsonPrimitive(2),
+                        ),
+                ),
+            )
             // Measured speeds: the slow road itself in the busy or jam colour, solid, as traffic maps draw it.
             add(
                 layer(
@@ -403,6 +459,18 @@ object MapStyle {
                 "rgba($r,$g,$b,${"%.3f".format(java.util.Locale.ROOT, color.alpha)})"
             },
         )
+    }
+
+    /** GeoJSON for stretches of roadworks and closures: each line, and a point at both its ends. */
+    fun stretchesGeoJson(lines: List<List<app.brumi.core.model.GeoPoint>>): String {
+        val drawn = lines.filter { it.size >= 2 }
+        val ends = drawn.flatMap { listOf(it.first(), it.last()) }
+        val features =
+            drawn.map { routeGeoJson(it) } +
+                ends.map { p ->
+                    """{"type":"Feature","properties":{},"geometry":{"type":"Point","coordinates":[${p.lon},${p.lat}]}}"""
+                }
+        return features.joinToString(",", """{"type":"FeatureCollection","features":[""", "]}")
     }
 
     /** GeoJSON with one line per route, for the alternatives in the route preview. */
