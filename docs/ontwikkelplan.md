@@ -762,7 +762,7 @@ Nu leest de server ongeveer 17.000 meetpunten in plaats van 4.200, en zag hij om
 - Snapping: op een heen-en-terugweg springt het voertuig niet meer naar de andere rijrichting.
 - Kleiner: zoeken op naam van een eigen plaats met kopjes "Mijn plaatsen" en "Zoekresultaten", rijstrookpijlen met één stam, cijfers in het titellettertype van Brumi, groter aankomstscherm en een compact recent-blok met "Meer".
 
-### 2026-12-11 — Terug-animatie, voorbeelden op de kaart, routekeuze zonder bochtig vooraf
+### 2026-12-12 — Release 0.2.2: trajectcontrole met gemiddelde, controles vermijden, duidelijkere rijstrookpijlen
 
 - Terug (knop of gebaar) schuift het scherm weg zoals de andere overgangen, in plaats van het te laten krimpen (de standaard voorspellende-terug-animatie van de navigatiebibliotheek).
 - Menu Kaart en elke soort waarschuwing tonen een voorbeeld: een stukje kaart in het thema met de laadpaal, het tankstation of de melding zoals de kaart ze tekent (dezelfde themaslots). Uitgezet blijft de kaart leeg.
